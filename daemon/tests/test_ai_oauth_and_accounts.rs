@@ -17,7 +17,11 @@ fn test_remove_active_account_promotes_next() {
         "credential": "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\"}",
         "is_active": true
     });
-    fs::write(gemini_dir.join("gemini_1.json"), serde_json::to_string_pretty(&acc1).unwrap()).unwrap();
+    fs::write(
+        gemini_dir.join("gemini_1.json"),
+        serde_json::to_string_pretty(&acc1).unwrap(),
+    )
+    .unwrap();
 
     let acc2 = serde_json::json!({
         "id": "gemini_2",
@@ -27,8 +31,16 @@ fn test_remove_active_account_promotes_next() {
         "credential": "{\"access_token\":\"tok2\",\"refresh_token\":\"ref2\"}",
         "is_active": false
     });
-    fs::write(gemini_dir.join("gemini_2.json"), serde_json::to_string_pretty(&acc2).unwrap()).unwrap();
-    fs::write(gemini_dir.join(".antigravity_last_active"), "primary@gmail.com").unwrap();
+    fs::write(
+        gemini_dir.join("gemini_2.json"),
+        serde_json::to_string_pretty(&acc2).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gemini_dir.join(".antigravity_last_active"),
+        "primary@gmail.com",
+    )
+    .unwrap();
 
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir.clone(), None);
@@ -65,7 +77,11 @@ fn test_remove_inactive_account_keeps_active() {
         "credential": "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\"}",
         "is_active": true
     });
-    fs::write(gemini_dir.join("gemini_1.json"), serde_json::to_string_pretty(&acc1).unwrap()).unwrap();
+    fs::write(
+        gemini_dir.join("gemini_1.json"),
+        serde_json::to_string_pretty(&acc1).unwrap(),
+    )
+    .unwrap();
 
     let acc2 = serde_json::json!({
         "id": "gemini_2",
@@ -75,8 +91,16 @@ fn test_remove_inactive_account_keeps_active() {
         "credential": "{\"access_token\":\"tok2\",\"refresh_token\":\"ref2\"}",
         "is_active": false
     });
-    fs::write(gemini_dir.join("gemini_2.json"), serde_json::to_string_pretty(&acc2).unwrap()).unwrap();
-    fs::write(gemini_dir.join(".antigravity_last_active"), "primary@gmail.com").unwrap();
+    fs::write(
+        gemini_dir.join("gemini_2.json"),
+        serde_json::to_string_pretty(&acc2).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gemini_dir.join(".antigravity_last_active"),
+        "primary@gmail.com",
+    )
+    .unwrap();
 
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir.clone(), None);
@@ -99,26 +123,47 @@ fn test_add_account_for_provider() {
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir.clone(), None);
 
-    let result = adapter.add_account("minimax-cn", "test_minimax_jwt_123", Some("MiniMax Work"), false);
+    let result = adapter.add_account(
+        "minimax-cn",
+        "test_minimax_jwt_123",
+        Some("MiniMax Work"),
+        false,
+    );
     assert!(result.is_ok(), "add_account failed: {:?}", result.err());
 
     let acc_dir = config_dir.join("accounts/minimax-cn");
     assert!(acc_dir.exists());
 
-    let files: Vec<_> = fs::read_dir(&acc_dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let files: Vec<_> = fs::read_dir(&acc_dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     assert_eq!(files.len(), 1);
 
     let c = fs::read_to_string(&files[0]).unwrap();
     let v: serde_json::Value = serde_json::from_str(&c).unwrap();
-    assert_eq!(v.get("provider_id").and_then(|s| s.as_str()), Some("minimax-cn"));
-    assert_eq!(v.get("label").and_then(|s| s.as_str()), Some("MiniMax Work"));
-    assert_eq!(v.get("credential").and_then(|s| s.as_str()), Some("test_minimax_jwt_123"));
+    assert_eq!(
+        v.get("provider_id").and_then(|s| s.as_str()),
+        Some("minimax-cn")
+    );
+    assert_eq!(
+        v.get("label").and_then(|s| s.as_str()),
+        Some("MiniMax Work")
+    );
+    assert_eq!(
+        v.get("credential").and_then(|s| s.as_str()),
+        Some("test_minimax_jwt_123")
+    );
 
     // Verify credentials.json was updated
     let creds_file = config_dir.join("credentials.json");
     assert!(creds_file.exists());
-    let creds: serde_json::Value = serde_json::from_str(&fs::read_to_string(creds_file).unwrap()).unwrap();
-    assert_eq!(creds.get("minimax-cn").and_then(|s| s.as_str()), Some("test_minimax_jwt_123"));
+    let creds: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(creds_file).unwrap()).unwrap();
+    assert_eq!(
+        creds.get("minimax-cn").and_then(|s| s.as_str()),
+        Some("test_minimax_jwt_123")
+    );
 }
 
 #[test]
@@ -136,7 +181,11 @@ fn test_reauth_in_place_preserves_account_id() {
         "credential": "{\"access_token\":\"old_tok\",\"refresh_token\":\"old_ref\"}",
         "is_active": false
     });
-    fs::write(gemini_dir.join("gemini_original_id.json"), serde_json::to_string_pretty(&acc1).unwrap()).unwrap();
+    fs::write(
+        gemini_dir.join("gemini_original_id.json"),
+        serde_json::to_string_pretty(&acc1).unwrap(),
+    )
+    .unwrap();
 
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir.clone(), None);
@@ -145,16 +194,26 @@ fn test_reauth_in_place_preserves_account_id() {
         "access_token": "new_access_token_123",
         "refresh_token": "new_refresh_token_456",
         "expires_in": 3600
-    }).to_string();
+    })
+    .to_string();
 
     let userinfo_resp = serde_json::json!({
         "email": "existing@gmail.com",
         "name": "Updated Name"
-    }).to_string();
+    })
+    .to_string();
 
-    let res = adapter.save_gemini_oauth_account(&token_resp, &userinfo_resp).unwrap();
-    assert_eq!(res.get("reauthenticated").and_then(|b| b.as_bool()), Some(true));
-    assert_eq!(res.get("account_id").and_then(|s| s.as_str()), Some("gemini_original_id"));
+    let res = adapter
+        .save_gemini_oauth_account(&token_resp, &userinfo_resp)
+        .unwrap();
+    assert_eq!(
+        res.get("reauthenticated").and_then(|b| b.as_bool()),
+        Some(true)
+    );
+    assert_eq!(
+        res.get("account_id").and_then(|s| s.as_str()),
+        Some("gemini_original_id")
+    );
 
     // Verify file content has updated tokens and preserves the original account file
     let c = fs::read_to_string(gemini_dir.join("gemini_original_id.json")).unwrap();
@@ -188,8 +247,14 @@ fn test_list_accounts_returns_all_configured() {
     let arr = list.as_array().unwrap();
     assert_eq!(arr.len(), 1);
     assert_eq!(arr[0].get("id").and_then(|s| s.as_str()), Some("acc_1"));
-    assert_eq!(arr[0].get("identity").and_then(|s| s.as_str()), Some("work@example.com"));
-    assert_eq!(arr[0].get("is_active").and_then(|b| b.as_bool()), Some(true));
+    assert_eq!(
+        arr[0].get("identity").and_then(|s| s.as_str()),
+        Some("work@example.com")
+    );
+    assert_eq!(
+        arr[0].get("is_active").and_then(|b| b.as_bool()),
+        Some(true)
+    );
 }
 
 #[test]
@@ -207,7 +272,11 @@ fn test_switch_provider_account_for_non_gemini_provider() {
         "credential": "oc_token_111",
         "is_active": true
     });
-    fs::write(oc_dir.join("oc_1.json"), serde_json::to_string_pretty(&acc1).unwrap()).unwrap();
+    fs::write(
+        oc_dir.join("oc_1.json"),
+        serde_json::to_string_pretty(&acc1).unwrap(),
+    )
+    .unwrap();
 
     let acc2 = serde_json::json!({
         "id": "oc_2",
@@ -217,7 +286,11 @@ fn test_switch_provider_account_for_non_gemini_provider() {
         "credential": "oc_token_222",
         "is_active": false
     });
-    fs::write(oc_dir.join("oc_2.json"), serde_json::to_string_pretty(&acc2).unwrap()).unwrap();
+    fs::write(
+        oc_dir.join("oc_2.json"),
+        serde_json::to_string_pretty(&acc2).unwrap(),
+    )
+    .unwrap();
 
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir.clone(), None);
@@ -230,17 +303,24 @@ fn test_switch_provider_account_for_non_gemini_provider() {
 
     // Switch to oc_2
     let switched = adapter.switch_provider_account("opencode-go", "oc_2");
-    assert!(switched.is_ok(), "switch_provider_account failed: {:?}", switched.err());
+    assert!(
+        switched.is_ok(),
+        "switch_provider_account failed: {:?}",
+        switched.err()
+    );
     assert_eq!(switched.unwrap(), "team@opencode.ai");
 
     // Verify oc_1 is now inactive and oc_2 is active
-    let v1: serde_json::Value = serde_json::from_str(&fs::read_to_string(oc_dir.join("oc_1.json")).unwrap()).unwrap();
-    let v2: serde_json::Value = serde_json::from_str(&fs::read_to_string(oc_dir.join("oc_2.json")).unwrap()).unwrap();
+    let v1: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(oc_dir.join("oc_1.json")).unwrap()).unwrap();
+    let v2: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(oc_dir.join("oc_2.json")).unwrap()).unwrap();
     assert_eq!(v1.get("is_active").and_then(|b| b.as_bool()), Some(false));
     assert_eq!(v2.get("is_active").and_then(|b| b.as_bool()), Some(true));
 
     // Verify get_provider_api_key resolves the newly active account's credential
-    let resolved = adapter.get_provider_api_key("opencode-go", "NON_EXISTENT_ENV_999", &["opencode-go"]);
+    let resolved =
+        adapter.get_provider_api_key("opencode-go", "NON_EXISTENT_ENV_999", &["opencode-go"]);
     assert_eq!(resolved.as_deref(), Some("oc_token_222"));
 }
 
@@ -251,16 +331,22 @@ fn test_add_account_deactivates_previous_accounts() {
     let cache_dir = temp_root.path().join("cache");
     let adapter = AiQuotaAdapter::with_dirs(cache_dir, config_dir, None);
 
-    let id1 = adapter.add_account("minimax-cn", "tok_first", Some("First"), false).unwrap();
+    let id1 = adapter
+        .add_account("minimax-cn", "tok_first", Some("First"), false)
+        .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(10));
-    let id2 = adapter.add_account("minimax-cn", "tok_second", Some("Second"), false).unwrap();
+    let id2 = adapter
+        .add_account("minimax-cn", "tok_second", Some("Second"), false)
+        .unwrap();
     assert_ne!(id1, id2);
 
     let accs = adapter.load_provider_accounts("minimax-cn");
     assert_eq!(accs.len(), 2);
     let first = accs.iter().find(|a| a.label == "First").unwrap();
     let second = accs.iter().find(|a| a.label == "Second").unwrap();
-    assert!(!first.is_active, "Previous account must be deactivated when adding a new account");
+    assert!(
+        !first.is_active,
+        "Previous account must be deactivated when adding a new account"
+    );
     assert!(second.is_active, "Newly added account must be active");
 }
-

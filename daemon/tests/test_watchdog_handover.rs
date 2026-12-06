@@ -53,7 +53,10 @@ fn the_incoming_session_waits_for_the_outgoing_restore() {
     // No lock: returns immediately.
     let start = Instant::now();
     wait_for_restore_to_finish(&dir, Duration::from_secs(5));
-    assert!(start.elapsed() < Duration::from_millis(200), "no lock must not wait");
+    assert!(
+        start.elapsed() < Duration::from_millis(200),
+        "no lock must not wait"
+    );
 
     // A live hand-back: the wait ends when the lock is released.
     fs::write(&lock, "111").unwrap();
@@ -66,16 +69,28 @@ fn the_incoming_session_waits_for_the_outgoing_restore() {
     std::thread::sleep(Duration::from_millis(300));
     let _ = fs::remove_file(&lock);
     let waited = waiter.join().unwrap();
-    assert!(waited >= Duration::from_millis(250), "the wait must observe the lock, got {waited:?}");
-    assert!(waited < Duration::from_secs(5), "the wait must end when the restore does, got {waited:?}");
+    assert!(
+        waited >= Duration::from_millis(250),
+        "the wait must observe the lock, got {waited:?}"
+    );
+    assert!(
+        waited < Duration::from_secs(5),
+        "the wait must end when the restore does, got {waited:?}"
+    );
 
     // A stale lock cannot hang startup forever: the timeout bounds it.
     fs::write(&lock, "111").unwrap();
     let start = Instant::now();
     wait_for_restore_to_finish(&dir, Duration::from_millis(400));
     let elapsed = start.elapsed();
-    assert!(elapsed >= Duration::from_millis(350), "a stale lock must be waited out, got {elapsed:?}");
-    assert!(elapsed < Duration::from_secs(3), "the timeout must bound the wait, got {elapsed:?}");
+    assert!(
+        elapsed >= Duration::from_millis(350),
+        "a stale lock must be waited out, got {elapsed:?}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(3),
+        "the timeout must bound the wait, got {elapsed:?}"
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -108,7 +123,13 @@ async fn a_slow_shell_cannot_wedge_the_shortcut_interface() {
     // A healthy shell still reports success.
     fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
     assert!(
-        run_shell_ipc_command(stub.to_str().unwrap(), &dir, &arguments, Duration::from_millis(500)).await,
+        run_shell_ipc_command(
+            stub.to_str().unwrap(),
+            &dir,
+            &arguments,
+            Duration::from_millis(500)
+        )
+        .await,
         "a healthy shell must report success"
     );
 
@@ -207,7 +228,10 @@ fn a_second_watchdog_cannot_steal_the_pid_file() {
 
     // No file yet: the first watchdog claims it.
     assert!(claim_watchdog_pid_file(&pid_file, live), "first claim");
-    assert_eq!(fs::read_to_string(&pid_file).expect("pid file"), live.to_string());
+    assert_eq!(
+        fs::read_to_string(&pid_file).expect("pid file"),
+        live.to_string()
+    );
 
     // A live *watchdog* keeps its claim. `yes` stands in for one: it ignores its
     // arguments and stays alive, so its argv is `<exe> plasma watchdog <pid>`.
@@ -243,7 +267,10 @@ fn a_second_watchdog_cannot_steal_the_pid_file() {
     // A stale entry (no such process) is replaced too.
     fs::write(&pid_file, "999999").expect("stale pid");
     assert!(claim_watchdog_pid_file(&pid_file, live), "stale claim");
-    assert_eq!(fs::read_to_string(&pid_file).expect("pid file"), live.to_string());
+    assert_eq!(
+        fs::read_to_string(&pid_file).expect("pid file"),
+        live.to_string()
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -267,12 +294,22 @@ fn only_real_watchdogs_are_signalled_from_the_pid_file() {
         "3380954"
     ])));
     // A renamed executable is still a watchdog: the subcommand is what matters.
-    assert!(is_watchdog_argv(&argv(&["/tmp/astral-plasma.hidden", "plasma", "watchdog", "1"])));
+    assert!(is_watchdog_argv(&argv(&[
+        "/tmp/astral-plasma.hidden",
+        "plasma",
+        "watchdog",
+        "1"
+    ])));
 
     // Anything else is not: the daemon itself, a plain command, and - the case
     // that used to be misread - a path that merely contains both words.
     assert!(!is_watchdog_argv(&argv(&["astral-plasma", "watch"])));
-    assert!(!is_watchdog_argv(&argv(&["astral-plasma", "plasma", "disable", "all"])));
+    assert!(!is_watchdog_argv(&argv(&[
+        "astral-plasma",
+        "plasma",
+        "disable",
+        "all"
+    ])));
     assert!(!is_watchdog_argv(&argv(&[
         "/mnt/data/workspace/astral-plasma/daemon/target/debug/deps/test_watchdog_handover-abc"
     ])));

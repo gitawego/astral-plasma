@@ -13,7 +13,11 @@ use astral_plasma::application::preinstalled::reconcile_preinstalled;
 use astral_plasma::domain::app_compat::{HostApi, APP_API_LEVEL};
 
 fn host() -> HostApi {
-    HostApi { level: APP_API_LEVEL, floor: APP_API_LEVEL, quickshell: Some("0.3.0".to_string()) }
+    HostApi {
+        level: APP_API_LEVEL,
+        floor: APP_API_LEVEL,
+        quickshell: Some("0.3.0".to_string()),
+    }
 }
 
 struct Fixture {
@@ -22,17 +26,29 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        Self { dir: tempfile::tempdir().unwrap() }
+        Self {
+            dir: tempfile::tempdir().unwrap(),
+        }
     }
-    fn data(&self) -> PathBuf { self.dir.path().join("data") }
-    fn apps(&self) -> PathBuf { self.data().join("apps") }
-    fn bundled(&self) -> PathBuf { self.dir.path().join("bundled") }
+    fn data(&self) -> PathBuf {
+        self.dir.path().join("data")
+    }
+    fn apps(&self) -> PathBuf {
+        self.data().join("apps")
+    }
+    fn bundled(&self) -> PathBuf {
+        self.dir.path().join("bundled")
+    }
 
     /// A bundled app as the package ships it: `<bundled>/Media/{manifest.json, App.qml}`.
     fn bundle(&self, id: &str) {
         let dir = self.bundled().join(bundle_dir_name(id));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("manifest.json"), manifest_json(id, "official", "preinstalled")).unwrap();
+        std::fs::write(
+            dir.join("manifest.json"),
+            manifest_json(id, "official", "preinstalled"),
+        )
+        .unwrap();
         std::fs::write(dir.join("App.qml"), "import QtQuick\nItem { }\n").unwrap();
     }
 
@@ -40,10 +56,23 @@ impl Fixture {
     fn install(&self, id: &str) -> astral_plasma::application::app_install::Installed {
         let source = self.dir.path().join(format!("src-{id}"));
         std::fs::create_dir_all(&source).unwrap();
-        std::fs::write(source.join("manifest.json"), manifest_json(id, "community", "store")).unwrap();
+        std::fs::write(
+            source.join("manifest.json"),
+            manifest_json(id, "community", "store"),
+        )
+        .unwrap();
         std::fs::write(source.join("shell.qml"), "import QtQuick\nItem { }\n").unwrap();
-        let packed = astral_plasma::application::app_sdk::pack_dir(&source, Some(self.dir.path())).unwrap();
-        install_file(&self.data(), &self.apps(), &packed.path, &host(), false, false).unwrap()
+        let packed =
+            astral_plasma::application::app_sdk::pack_dir(&source, Some(self.dir.path())).unwrap();
+        install_file(
+            &self.data(),
+            &self.apps(),
+            &packed.path,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap()
     }
 
     fn reconcile(&self) -> Vec<String> {
@@ -52,7 +81,12 @@ impl Fixture {
     }
 
     fn ids(&self) -> Vec<String> {
-        read_registry(&self.data()).unwrap().apps.iter().map(|a| a.id.clone()).collect()
+        read_registry(&self.data())
+            .unwrap()
+            .apps
+            .iter()
+            .map(|a| a.id.clone())
+            .collect()
     }
 }
 
@@ -89,11 +123,22 @@ fn a_bundled_app_cannot_be_removed_and_says_why() {
     fixture.bundle("org.astralplasma.media");
     fixture.reconcile();
 
-    let error = remove_app(&fixture.data(), &fixture.apps(), "org.astralplasma.media", false)
-        .expect_err("a bundled app is not removable");
+    let error = remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "org.astralplasma.media",
+        false,
+    )
+    .expect_err("a bundled app is not removable");
     let text = error.to_string();
-    assert!(text.contains("bundled"), "the refusal names what it is: {text}");
-    assert!(text.contains("disable"), "and names the action that does work: {text}");
+    assert!(
+        text.contains("bundled"),
+        "the refusal names what it is: {text}"
+    );
+    assert!(
+        text.contains("disable"),
+        "and names the action that does work: {text}"
+    );
 
     // Nothing moved: the record, the payload and the state are untouched.
     assert_eq!(fixture.ids(), vec!["org.astralplasma.media"]);
@@ -105,7 +150,13 @@ fn the_refusal_survives_a_reconcile_so_the_row_cannot_vanish_then_return() {
     let fixture = Fixture::new();
     fixture.bundle("org.astralplasma.media");
     fixture.reconcile();
-    assert!(remove_app(&fixture.data(), &fixture.apps(), "org.astralplasma.media", true).is_err());
+    assert!(remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "org.astralplasma.media",
+        true
+    )
+    .is_err());
     assert_eq!(fixture.reconcile(), vec!["org.astralplasma.media"]);
 }
 
@@ -122,7 +173,9 @@ fn a_bundled_app_can_be_disabled_instead() {
     // Reconciliation keeps the user's state: re-enabling is the user's decision, not boot's.
     fixture.reconcile();
     let registry = read_registry(&fixture.data()).unwrap();
-    let entry = registry.get("org.astralplasma.media").expect("still installed");
+    let entry = registry
+        .get("org.astralplasma.media")
+        .expect("still installed");
     assert!(!entry.enabled, "a disabled bundled app stays disabled");
 }
 
@@ -132,7 +185,13 @@ fn an_installed_app_is_still_removable() {
     let installed = fixture.install("io.github.alice.clock");
     assert_eq!(fixture.ids(), vec!["io.github.alice.clock"]);
 
-    let removed = remove_app(&fixture.data(), &fixture.apps(), "io.github.alice.clock", false).unwrap();
+    let removed = remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "io.github.alice.clock",
+        false,
+    )
+    .unwrap();
     assert!(removed.removed_files, "the payload went with it");
     assert!(fixture.ids().is_empty(), "and so did the record");
     assert!(!fixture.apps().join(&installed.id).join("payload").exists());
@@ -146,11 +205,23 @@ fn removal_keeps_the_apps_own_settings_unless_purged() {
     std::fs::create_dir_all(app_dir.join("config")).unwrap();
     std::fs::write(app_dir.join("config/settings.json"), "{}").unwrap();
 
-    let removed = remove_app(&fixture.data(), &fixture.apps(), "io.github.alice.clock", false).unwrap();
+    let removed = remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "io.github.alice.clock",
+        false,
+    )
+    .unwrap();
     assert!(removed.kept_data, "settings survive a plain removal");
-    assert!(app_dir.join("config/settings.json").is_file(), "settings are kept");
+    assert!(
+        app_dir.join("config/settings.json").is_file(),
+        "settings are kept"
+    );
     assert!(!app_dir.join("payload").exists(), "the payload is gone");
-    assert!(!app_dir.join("manifest.json").exists(), "the manifest is gone");
+    assert!(
+        !app_dir.join("manifest.json").exists(),
+        "the manifest is gone"
+    );
 }
 
 #[test]
@@ -161,7 +232,13 @@ fn purge_removes_the_apps_settings_too() {
     std::fs::create_dir_all(app_dir.join("config")).unwrap();
     std::fs::write(app_dir.join("config/settings.json"), "{}").unwrap();
 
-    let removed = remove_app(&fixture.data(), &fixture.apps(), "io.github.alice.clock", true).unwrap();
+    let removed = remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "io.github.alice.clock",
+        true,
+    )
+    .unwrap();
     assert!(!removed.kept_data);
     assert!(!app_dir.exists(), "--purge leaves nothing behind");
 }
@@ -169,8 +246,17 @@ fn purge_removes_the_apps_settings_too() {
 #[test]
 fn removing_an_app_that_is_not_installed_names_it() {
     let fixture = Fixture::new();
-    let error = remove_app(&fixture.data(), &fixture.apps(), "io.github.nobody.here", false).unwrap_err();
-    assert!(error.to_string().contains("io.github.nobody.here"), "got: {error}");
+    let error = remove_app(
+        &fixture.data(),
+        &fixture.apps(),
+        "io.github.nobody.here",
+        false,
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("io.github.nobody.here"),
+        "got: {error}"
+    );
 }
 
 #[test]

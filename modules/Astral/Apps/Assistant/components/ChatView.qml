@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 SmoothFlickable {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     contentWidth: width
     contentHeight: msgCol.implicitHeight + 40
@@ -16,7 +23,7 @@ SmoothFlickable {
 
     readonly property var currentMessages: {
         if (testMode && testMessages !== null) return testMessages;
-        if (typeof AssistantService !== "undefined") {
+        if (AssistantContext.assistant != null) {
             let _ = AssistantContext.assistant.messagesRevision;
             return AssistantContext.assistant.messages;
         }
@@ -30,7 +37,7 @@ SmoothFlickable {
     }
 
     Connections {
-        target: (typeof AssistantService !== "undefined") ? AssistantService : null
+        target: (AssistantContext.assistant != null) ? AssistantPort : null
         function onMessagesChanged() {
             Qt.callLater(root.scrollToBottom);
         }
@@ -106,10 +113,10 @@ SmoothFlickable {
 
     Column {
         id: msgCol
-        width: root.width - (Theme.padLarge * 2)
-        x: Theme.padLarge
-        y: Theme.padSmall
-        spacing: Theme.spaceMedium
+        width: root.width - (theme.padLarge * 2)
+        x: theme.padLarge
+        y: theme.padSmall
+        spacing: theme.spaceMedium
 
     Repeater {
         model: root.currentMessages
@@ -123,13 +130,13 @@ SmoothFlickable {
             readonly property bool isSystem: modelData.role === "system"
 
             readonly property bool isLastAssistantMessage: index === (root.currentMessages.length - 1) && modelData.role === "assistant"
-            readonly property bool isCurrentlyStreaming: isLastAssistantMessage && (typeof AssistantService !== "undefined" && AssistantContext.assistant.isStreaming)
-            readonly property int itemRevision: (typeof AssistantService !== "undefined") ? AssistantContext.assistant.messagesRevision : 0
+            readonly property bool isCurrentlyStreaming: isLastAssistantMessage && (AssistantContext.assistant != null && AssistantContext.assistant.isStreaming)
+            readonly property int itemRevision: (AssistantContext.assistant != null) ? AssistantContext.assistant.messagesRevision : 0
 
             readonly property string fullContent: {
                 let _ = itemRevision;
                 if (isCurrentlyStreaming) {
-                    let live = (typeof AssistantService !== "undefined") ? AssistantContext.assistant.activeStreamingContent : "";
+                    let live = (AssistantContext.assistant != null) ? AssistantContext.assistant.activeStreamingContent : "";
                     if (live && live.length > 0) return live;
                     return "Thinking...";
                 }
@@ -173,9 +180,9 @@ SmoothFlickable {
                                 height: isImg ? 110 : 44
                                 radius: 10
                                 clip: true
-                                color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : Colors.glassCard
+                                color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : colors.glassCard
                                 border.width: 1
-                                border.color: Colors.glassBorderSpecular
+                                border.color: colors.glassBorderSpecular
 
                                 Image {
                                     visible: isImg
@@ -197,9 +204,9 @@ SmoothFlickable {
                                         implicitWidth: 28
                                         implicitHeight: 22
                                         radius: 4
-                                        color: Qt.alpha(Colors.primary, 0.20)
+                                        color: Qt.alpha(colors.primary, 0.20)
                                         border.width: 1
-                                        border.color: Qt.alpha(Colors.primary, 0.40)
+                                        border.color: Qt.alpha(colors.primary, 0.40)
 
                                         Text {
                                             anchors.centerIn: parent
@@ -208,10 +215,10 @@ SmoothFlickable {
                                                 let parts = p.split(".");
                                                 return parts.length > 1 ? parts[parts.length - 1].toUpperCase().substring(0, 4) : "FILE";
                                             }
-                                            font.family: Theme.fontMonospace
+                                            font.family: theme.fontMonospace
                                             font.pixelSize: 9
                                             font.weight: Font.Bold
-                                            color: Colors.primary
+                                            color: colors.primary
                                         }
                                     }
 
@@ -221,9 +228,9 @@ SmoothFlickable {
                                             let parts = p.split("/");
                                             return parts[parts.length - 1];
                                         }
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 11
-                                        color: Colors.m3onSurface
+                                        color: colors.m3onSurface
                                         elide: Text.ElideMiddle
                                         Layout.fillWidth: true
                                     }
@@ -288,10 +295,10 @@ SmoothFlickable {
                                     implicitHeight: bubbleText.implicitHeight + (isUser ? 20 : (isTool ? 20 : 12))
                                     radius: isUser ? 14 : (isTool ? 8 : 0)
                                     color: isUser 
-                                        ? (Colors.isDarkMode ? Qt.tint(Qt.alpha(Colors.m3primaryContainer, 0.85), Qt.rgba(0, 0, 0, 0.20)) : Qt.alpha(Colors.m3primaryContainer, 0.90))
-                                        : (isTool ? (Colors.isDarkMode ? Qt.rgba(0.04, 0.05, 0.08, 0.60) : Qt.rgba(0.96, 0.97, 0.99, 0.70)) : "transparent")
+                                        ? (colors.isDarkMode ? Qt.tint(Qt.alpha(colors.m3primaryContainer, 0.85), Qt.rgba(0, 0, 0, 0.20)) : Qt.alpha(colors.m3primaryContainer, 0.90))
+                                        : (isTool ? (colors.isDarkMode ? Qt.rgba(0.04, 0.05, 0.08, 0.60) : Qt.rgba(0.96, 0.97, 0.99, 0.70)) : "transparent")
                                     border.width: (isUser || isTool) ? 1 : 0
-                                    border.color: isUser ? Colors.primary : (isTool ? Colors.glassBorderSpecular : "transparent")
+                                    border.color: isUser ? colors.primary : (isTool ? colors.glassBorderSpecular : "transparent")
 
                                     Text {
                                         id: bubbleText
@@ -302,10 +309,10 @@ SmoothFlickable {
                                             : (isTool ? Math.min(implicitWidth, msgCol.width * 0.95 - 24) : (msgCol.width - 8))
                                         text: isTool ? (modelData.text || "") : root.normalizeMarkdown(modelData.text || "")
                                         textFormat: isTool ? Text.PlainText : Text.MarkdownText
-                                        font.family: isTool ? Theme.fontMonospace : Theme.fontFamily
-                                        font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodySmall) ? Theme.fontBodySmall : 13
+                                        font.family: isTool ? theme.fontMonospace : theme.fontFamily
+                                        font.pixelSize: (theme.fontBodySmall) ? theme.fontBodySmall : 13
                                         lineHeight: 1.25
-                                        color: isUser ? Colors.m3onPrimaryContainer : Colors.m3onSurface
+                                        color: isUser ? colors.m3onPrimaryContainer : colors.m3onSurface
                                         wrapMode: Text.Wrap
                                     }
                                 }
@@ -318,7 +325,7 @@ SmoothFlickable {
                 Repeater {
                     model: {
                         let _ = itemRevision;
-                        if (isCurrentlyStreaming && typeof AssistantService !== "undefined") {
+                        if (isCurrentlyStreaming && AssistantContext.assistant != null) {
                             return AssistantContext.assistant.activeToolProposals || [];
                         }
                         return (modelData.tool_calls && modelData.tool_calls.length > 0) ? modelData.tool_calls : [];
@@ -326,10 +333,10 @@ SmoothFlickable {
                     delegate: ToolConfirmationCard {
                         toolProposal: modelData
                         onApproved: {
-                            if (typeof AssistantService !== "undefined") AssistantContext.assistant.approveToolCall(modelData);
+                            if (AssistantContext.assistant != null) AssistantContext.assistant.approveToolCall(modelData);
                         }
                         onDenied: {
-                            if (typeof AssistantService !== "undefined") AssistantContext.assistant.denyToolCall(modelData);
+                            if (AssistantContext.assistant != null) AssistantContext.assistant.denyToolCall(modelData);
                         }
                     }
                 }

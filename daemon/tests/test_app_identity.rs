@@ -5,10 +5,10 @@
 //! `claude-code`. A ZCode window therefore rendered as a duplicate VS Code icon
 //! and was effectively invisible to the user.
 
-use astral_plasma::domain::branding;
 use astral_plasma::domain::app_identity::{
     normalize_identity, parse_desktop_entry, AppIdentityIndex, DesktopApp,
 };
+use astral_plasma::domain::branding;
 use astral_plasma::domain::meta_resolver::{resolve_window_meta, resolve_window_meta_with};
 
 // ============================================================================
@@ -46,7 +46,11 @@ fn keeps_nodisplay_entries_for_window_identity() {
     let content = "[Desktop Entry]\nType=Application\nName=Hidden\nNoDisplay=true\n";
     let app = parse_desktop_entry(content, "hidden").expect("NoDisplay entries must still parse");
     assert!(app.no_display);
-    assert!(!parse_desktop_entry(ZCODE_DESKTOP, "zcode").unwrap().no_display);
+    assert!(
+        !parse_desktop_entry(ZCODE_DESKTOP, "zcode")
+            .unwrap()
+            .no_display
+    );
 }
 
 #[test]
@@ -96,7 +100,10 @@ fn derives_material_icons_from_categories() {
         ("", "window"),
     ];
     for (cats, want) in cases {
-        let content = format!("[Desktop Entry]\nType=Application\nName=App\nCategories={}\n", cats);
+        let content = format!(
+            "[Desktop Entry]\nType=Application\nName=App\nCategories={}\n",
+            cats
+        );
         let app = parse_desktop_entry(&content, "app").unwrap();
         assert_eq!(app.material_icon, want, "categories {cats:?}");
     }
@@ -118,7 +125,10 @@ fn normalizes_identity_strings() {
     assert_eq!(normalize_identity("ZCode"), "zcode");
     assert_eq!(normalize_identity("code.desktop"), "code");
     assert_eq!(normalize_identity("kde4/foo.desktop"), "foo");
-    assert_eq!(normalize_identity("  com.mitchellh.ghostty  "), "com.mitchellh.ghostty");
+    assert_eq!(
+        normalize_identity("  com.mitchellh.ghostty  "),
+        "com.mitchellh.ghostty"
+    );
 }
 
 // ============================================================================
@@ -139,7 +149,10 @@ fn zcode_vs_code_index() -> AppIdentityIndex {
 fn zcode_resolves_to_zcode_not_vscode() {
     let idx = zcode_vs_code_index();
     let app = idx.resolve("zcode", "zcode").expect("zcode must resolve");
-    assert_eq!(app.name, "ZCode", "a ZCode window must not be named VS Code");
+    assert_eq!(
+        app.name, "ZCode",
+        "a ZCode window must not be named VS Code"
+    );
     assert_eq!(app.icon, "zcode");
     assert_eq!(app.desktop_id, "zcode");
 }
@@ -173,7 +186,7 @@ fn resolves_by_wm_class_then_desktop_id() {
             material_icon: "window".into(),
             comment: String::new(),
             exec: String::new(),
-        no_display: false,
+            no_display: false,
         },
         DesktopApp {
             desktop_id: "declared".into(),
@@ -183,7 +196,7 @@ fn resolves_by_wm_class_then_desktop_id() {
             material_icon: "window".into(),
             comment: String::new(),
             exec: String::new(),
-        no_display: false,
+            no_display: false,
         },
     ];
     let idx = AppIdentityIndex::from_entries(entries);
@@ -216,7 +229,10 @@ fn no_display_entries_still_identify_windows_but_hide_from_the_launcher() {
         .expect("a NoDisplay entry must still resolve its window");
     assert_eq!(found.name, "DeepSeek Harness");
     assert_eq!(found.icon, "/home/u/.local/share/icons/astral-dsh-web.svg");
-    assert!(idx.entries().is_empty(), "the launcher must not list hidden entries");
+    assert!(
+        idx.entries().is_empty(),
+        "the launcher must not list hidden entries"
+    );
 }
 
 #[test]
@@ -298,7 +314,7 @@ fn identities_resolve_only_through_their_own_declared_metadata() {
             material_icon: "code".into(),
             comment: String::new(),
             exec: String::new(),
-        no_display: false,
+            no_display: false,
         },
         DesktopApp {
             desktop_id: "com.mitchellh.ghostty".into(),
@@ -308,7 +324,7 @@ fn identities_resolve_only_through_their_own_declared_metadata() {
             material_icon: "terminal".into(),
             comment: String::new(),
             exec: String::new(),
-        no_display: false,
+            no_display: false,
         },
         DesktopApp {
             desktop_id: "microsoft-edge".into(),
@@ -318,7 +334,7 @@ fn identities_resolve_only_through_their_own_declared_metadata() {
             material_icon: "language".into(),
             comment: String::new(),
             exec: String::new(),
-        no_display: false,
+            no_display: false,
         },
     ]);
 
@@ -329,12 +345,20 @@ fn identities_resolve_only_through_their_own_declared_metadata() {
     );
     // Reverse-DNS class.
     assert_eq!(
-        resolve_window_meta_with(Some(&index), "Ghostty", "com.mitchellh.ghostty", "com.mitchellh.ghostty", "").app_id,
+        resolve_window_meta_with(
+            Some(&index),
+            "Ghostty",
+            "com.mitchellh.ghostty",
+            "com.mitchellh.ghostty",
+            ""
+        )
+        .app_id,
         "com.mitchellh.ghostty"
     );
     // Hyphenated class.
     assert_eq!(
-        resolve_window_meta_with(Some(&index), "Edge", "microsoft-edge", "microsoft-edge", "").app_id,
+        resolve_window_meta_with(Some(&index), "Edge", "microsoft-edge", "microsoft-edge", "")
+            .app_id,
         "microsoft-edge"
     );
     // Nothing matches inside another word.
@@ -356,7 +380,13 @@ fn edge_wayland_reverse_dns_resolves_to_microsoft_edge() {
     }]);
 
     // On Wayland, Edge reports `com.microsoft.Edge`
-    let meta = resolve_window_meta_with(Some(&index), "Edge", "com.microsoft.Edge", "com.microsoft.Edge", "");
+    let meta = resolve_window_meta_with(
+        Some(&index),
+        "Edge",
+        "com.microsoft.Edge",
+        "com.microsoft.Edge",
+        "",
+    );
     assert_eq!(meta.app_id, "microsoft-edge");
     assert_eq!(meta.desktop_file, "microsoft-edge");
     assert_eq!(meta.app_name, "Microsoft Edge");
@@ -388,7 +418,9 @@ fn vs_code_resolves_by_exec_binary_and_never_collides_with_zcode() {
     ]);
 
     // Lookup with binary name "code" (as in pinned settings)
-    let found_code = index.resolve("code", "code").expect("code binary must resolve to VS Code");
+    let found_code = index
+        .resolve("code", "code")
+        .expect("code binary must resolve to VS Code");
     assert_eq!(found_code.desktop_id, "com.microsoft.VSCode");
 
     // ZCode window
@@ -399,7 +431,13 @@ fn vs_code_resolves_by_exec_binary_and_never_collides_with_zcode() {
     assert_ne!(meta_zcode.app_name, "Visual Studio Code");
 
     // VS Code window
-    let meta_vscode = resolve_window_meta_with(Some(&index), "Code", "com.microsoft.VSCode", "com.microsoft.VSCode", "");
+    let meta_vscode = resolve_window_meta_with(
+        Some(&index),
+        "Code",
+        "com.microsoft.VSCode",
+        "com.microsoft.VSCode",
+        "",
+    );
     assert_eq!(meta_vscode.app_id, "com.microsoft.VSCode");
     assert_eq!(meta_vscode.desktop_file, "com.microsoft.VSCode");
     assert_ne!(meta_vscode.app_id, "zcode");
@@ -425,7 +463,10 @@ fn index_loads_and_is_usable() {
     // cannot assert on content, but the empty index must still behave safely.
     assert!(idx.resolve("definitely-not-installed-xyz", "").is_none());
     if !idx.is_empty() {
-        assert!(idx.len() > 1, "an index with entries should not hold just one");
+        assert!(
+            idx.len() > 1,
+            "an index with entries should not hold just one"
+        );
     }
 }
 
@@ -433,10 +474,16 @@ fn index_loads_and_is_usable() {
 fn shared_index_is_cached_and_refreshable() {
     let a = astral_plasma::domain::app_identity::shared_index();
     let b = astral_plasma::domain::app_identity::shared_index();
-    assert!(std::sync::Arc::ptr_eq(&a, &b), "shared index must be cached");
+    assert!(
+        std::sync::Arc::ptr_eq(&a, &b),
+        "shared index must be cached"
+    );
     let refreshed = astral_plasma::domain::app_identity::refresh_shared_index();
     let c = astral_plasma::domain::app_identity::shared_index();
-    assert!(std::sync::Arc::ptr_eq(&refreshed, &c), "refresh must publish the new index");
+    assert!(
+        std::sync::Arc::ptr_eq(&refreshed, &c),
+        "refresh must publish the new index"
+    );
 }
 
 // ============================================================================
@@ -454,12 +501,19 @@ use astral_plasma::domain::app_identity::is_shell_owned_surface;
 fn quickshell_surfaces_are_recognised_as_shell_owned() {
     assert!(is_shell_owned_surface("quickshell", "", ""));
     assert!(is_shell_owned_surface("org.quickshell", "", ""));
-    assert!(is_shell_owned_surface("Quickshell", "", ""), "case-insensitive");
+    assert!(
+        is_shell_owned_surface("Quickshell", "", ""),
+        "case-insensitive"
+    );
     // Empty class but an identifying app id.
     assert!(is_shell_owned_surface("", "quickshell", ""));
     assert!(is_shell_owned_surface("", "org.quickshell", ""));
     // The settings window belongs to the shell too.
-    assert!(is_shell_owned_surface(branding::WINDOW_CLASS_SETTINGS, "", ""));
+    assert!(is_shell_owned_surface(
+        branding::WINDOW_CLASS_SETTINGS,
+        "",
+        ""
+    ));
     assert!(is_shell_owned_surface(branding::WINDOW_CLASS, "", ""));
 }
 
@@ -491,10 +545,19 @@ fn real_applications_are_not_treated_as_shell_owned() {
 fn skip_taskbar_flag_is_honoured() {
     // EWMH: a window asking not to appear in a taskbar must be excluded from the
     // active-window reporting too, not only from the window list.
-    assert!(astral_plasma::domain::app_identity::should_skip_taskbar(true, "code", "code", "VS Code"));
-    assert!(!astral_plasma::domain::app_identity::should_skip_taskbar(false, "code", "code", "VS Code"));
+    assert!(astral_plasma::domain::app_identity::should_skip_taskbar(
+        true, "code", "code", "VS Code"
+    ));
+    assert!(!astral_plasma::domain::app_identity::should_skip_taskbar(
+        false, "code", "code", "VS Code"
+    ));
     // Even without the flag, a shell surface is skipped.
-    assert!(astral_plasma::domain::app_identity::should_skip_taskbar(false, "quickshell", "", ""));
+    assert!(astral_plasma::domain::app_identity::should_skip_taskbar(
+        false,
+        "quickshell",
+        "",
+        ""
+    ));
 }
 
 // ============================================================================
@@ -516,7 +579,9 @@ fn kwin_script_filters_shell_surfaces_on_the_active_path() {
         "the shell-surface predicate must consult w.skipTaskbar"
     );
     // ...and is applied on the ACTIVE path, which is the one that leaked.
-    let notify_idx = script.find("function notifyActive").expect("notifyActive must exist");
+    let notify_idx = script
+        .find("function notifyActive")
+        .expect("notifyActive must exist");
     let body = &script[notify_idx..];
     let end = body.find("\nfunction ").unwrap_or(body.len());
     let notify_body = &body[..end];
@@ -536,7 +601,6 @@ fn kwin_script_forwards_the_skip_taskbar_flag() {
     );
 }
 
-
 // ============================================================================
 // The shell's own surface must not STEAL activation (not merely be filtered)
 // ============================================================================
@@ -549,9 +613,10 @@ fn kwin_script_forwards_the_skip_taskbar_flag() {
 
 #[test]
 fn shell_surface_does_not_request_keyboard_focus_for_drawers() {
-    let src = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../shell/UnifiedShell.qml"),
-    )
+    let src = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../shell/UnifiedShell.qml"
+    ))
     .expect("UnifiedShell.qml must be readable");
 
     let line = src

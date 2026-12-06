@@ -77,7 +77,11 @@ impl Backend {
             .spawn()
             .map_err(|e| -> DynError { format!("Cannot start whisper-server: {e}").into() })?;
         if wait_healthy(port, Duration::from_secs(180)) {
-            *current = Some(Backend { child, port, model: model.clone() });
+            *current = Some(Backend {
+                child,
+                port,
+                model: model.clone(),
+            });
             return Ok(port);
         }
         let _ = child.kill();
@@ -153,8 +157,9 @@ pub fn serve(socket_arg: String, idle_secs: u64) -> DynResult<()> {
             .map_err(|e| -> DynError { format!("Cannot create socket dir: {e}").into() })?;
     }
     let _ = std::fs::remove_file(&socket_path);
-    let listener = UnixListener::bind(&socket_path)
-        .map_err(|e| -> DynError { format!("Cannot bind {}: {e}", socket_path.display()).into() })?;
+    let listener = UnixListener::bind(&socket_path).map_err(|e| -> DynError {
+        format!("Cannot bind {}: {e}", socket_path.display()).into()
+    })?;
     listener
         .set_nonblocking(true)
         .map_err(|e| -> DynError { format!("Cannot set nonblocking: {e}").into() })?;
@@ -283,7 +288,8 @@ fn daemon_binary() -> PathBuf {
 pub fn ensure_resident_server() -> Option<PathBuf> {
     // If an explicit engine test stub or binary override is injected without an explicit server socket,
     // preserve test harness isolation and never auto-spawn the resident server.
-    if (std::env::var("ASTRAL_VOICE_ENGINE_BIN").is_ok() || std::env::var("ASTRAL_VOICE_WHISPER_BIN").is_ok())
+    if (std::env::var("ASTRAL_VOICE_ENGINE_BIN").is_ok()
+        || std::env::var("ASTRAL_VOICE_WHISPER_BIN").is_ok())
         && std::env::var("ASTRAL_VOICE_SERVER_SOCK").is_err()
     {
         return None;
@@ -360,10 +366,8 @@ fn handle(mut stream: UnixStream, backend: &mut Option<Backend>) -> DynResult<()
     reader.read_exact(&mut wav)?;
     drop(reader);
 
-    let model_path =
-        crate::infrastructure::whisper_stt_adapter::resolve_model_file(&req.model).ok_or_else(
-            || -> DynError { format!("Model '{}' is not downloaded", req.model).into() },
-        )?;
+    let model_path = crate::infrastructure::whisper_stt_adapter::resolve_model_file(&req.model)
+        .ok_or_else(|| -> DynError { format!("Model '{}' is not downloaded", req.model).into() })?;
     let port = Backend::ensure(backend, &model_path)?;
     let dir = crate::infrastructure::whisper_stt_adapter::models_dir();
     // Per-request staging: concurrent sessions must never share a path.
@@ -414,13 +418,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let sock = dir.path().join("test-resident.sock");
         let listener = UnixListener::bind(&sock).unwrap();
-        
+
         let old_env = std::env::var("ASTRAL_VOICE_SERVER_SOCK").ok();
         std::env::set_var("ASTRAL_VOICE_SERVER_SOCK", &sock);
-        
+
         let resolved = ensure_resident_server();
         assert_eq!(resolved, Some(sock.clone()));
-        
+
         if let Some(v) = old_env {
             std::env::set_var("ASTRAL_VOICE_SERVER_SOCK", v);
         } else {

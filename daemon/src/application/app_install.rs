@@ -73,7 +73,9 @@ pub fn install_file(
     let manifest = bundle.validate()?;
 
     let mut registry = read_registry(data_dir)?;
-    let previous = registry.get(&manifest.id).map(|entry| installed_app(entry, false));
+    let previous = registry
+        .get(&manifest.id)
+        .map(|entry| installed_app(entry, false));
 
     let candidate = Candidate {
         version: manifest.version.clone(),
@@ -85,8 +87,11 @@ pub fn install_file(
         from_baseline: false,
     };
 
-    let admission = decide_install(previous.as_ref(), &candidate, host, allow_downgrade)
-        .map_err(|refusal| Box::new(InstallRefusal::Policy(refusal)) as Box<dyn std::error::Error + Send + Sync>)?;
+    let admission = decide_install(previous.as_ref(), &candidate, host, allow_downgrade).map_err(
+        |refusal| {
+            Box::new(InstallRefusal::Policy(refusal)) as Box<dyn std::error::Error + Send + Sync>
+        },
+    )?;
 
     if let Some(existing) = &previous {
         let added: Vec<String> = candidate
@@ -114,6 +119,13 @@ pub fn install_file(
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&destination, contents)?;
+        if manifest.runtime == "native" && relative == &manifest.entry.root {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(0o755))?;
+            }
+        }
     }
     std::fs::write(
         staging.join("manifest.json"),
@@ -137,10 +149,7 @@ pub fn install_file(
         }
         let staged_payload = staging.join("payload");
         std::fs::rename(&staged_payload, target.join("payload"))?;
-        std::fs::rename(
-            staging.join("manifest.json"),
-            target.join("manifest.json"),
-        )?;
+        std::fs::rename(staging.join("manifest.json"), target.join("manifest.json"))?;
         let _ = std::fs::remove_dir_all(&staging);
     } else {
         std::fs::rename(&staging, &target)?;
@@ -151,6 +160,7 @@ pub fn install_file(
     entry.payload_digest = crate::domain::app_bundle::payload_digest(&target.join("payload"))?;
     upsert_entry(&mut registry, entry);
     write_registry(data_dir, &registry)?;
+    sync_native_desktop_entry(data_dir, apps_root, &manifest.id, true)?;
 
     Ok(Installed {
         id: manifest.id,
@@ -173,14 +183,65 @@ pub struct Removed {
     pub kept_data: bool,
 }
 
-/// Remove an app. Data is kept unless `purge`, because an accidental removal should
-/// not cost a user's settings (§11.3).
-pub fn remove_app(
+/// Desktop entries live beside the daemon's data directory (`XDG_DATA_HOME/applications`),
+/// which is exactly where the launcher and dock look.
+fn desktop_entry_path(data_dir: &Path, app_id: &str) -> PathBuf {
+    data_dir
+        .parent()
+        .unwrap_or(data_dir)
+        .join("applications")
+        .join(format!("astral-{app_id}.desktop"))
+}
+
+fn desktop_exec() -> String {
+    std::env::current_exe()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| "astral-plasma".to_string())
+}
+
+/// Write or remove the launcher entry for an installed native app. QML apps keep
+/// their existing shell-owned entries; only `runtime: native` needs a desktop file
+/// that runs the sandboxed launcher.
+pub fn sync_native_desktop_entry(
     data_dir: &Path,
     apps_root: &Path,
-    id: &str,
-    purge: bool,
-) -> DynResult<Removed> {
+    app_id: &str,
+    enabled: bool,
+) -> DynResult<()> {
+    let path = desktop_entry_path(data_dir, app_id);
+    let manifest_path = apps_root.join(app_id).join("manifest.json");
+    let manifest = if enabled {
+        match std::fs::read(&manifest_path) {
+            Ok(bytes) => crate::domain::app_manifest::Manifest::parse(&bytes).ok(),
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
+    let Some(manifest) = manifest.filter(|manifest| manifest.runtime == "native") else {
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        return Ok(());
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let name = manifest.name.replace(['\n', '\r'], " ");
+    let exec = desktop_exec().replace('"', "\\\"");
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName={name}\nComment=Astral native app\nExec=\"{exec}\" app launch {id}\nTryExec=\"{exec}\"\nTerminal=false\nCategories=Utility;\nX-Astral-App={id}\n",
+        name = name,
+        exec = exec,
+        id = app_id
+    );
+    std::fs::write(path, entry)?;
+    Ok(())
+}
+
+/// Remove an app. Data is kept unless `purge`, because an accidental removal should
+/// not cost a user's settings (§11.3).
+pub fn remove_app(data_dir: &Path, apps_root: &Path, id: &str, purge: bool) -> DynResult<Removed> {
     let mut registry = read_registry(data_dir)?;
     let Some(entry) = registry.get(id) else {
         return Err(format!("'{id}' is not installed").into());
@@ -219,6 +280,7 @@ pub fn remove_app(
     if registry.apps.len() != before {
         write_registry(data_dir, &registry)?;
     }
+    sync_native_desktop_entry(data_dir, apps_root, id, false)?;
 
     Ok(Removed {
         id: id.to_string(),
@@ -278,6 +340,30 @@ mod tests {
         fn apps(&self) -> PathBuf {
             self.dir.path().join("apps")
         }
+        fn native_bundle(&self, id: &str) -> PathBuf {
+            let app = self.dir.path().join(format!("native-{id}"));
+            std::fs::create_dir_all(app.join("bin")).unwrap();
+            let manifest = serde_json::json!({
+                "schema": 1,
+                "id": id,
+                "name": "Native Fixture",
+                "version": "1.0.0",
+                "kernelApi": 1,
+                "trust": "community",
+                "runtime": "native",
+                "publisher": { "name": "Alice" },
+                "entry": { "root": "bin/app" },
+                "permissions": []
+            });
+            std::fs::write(
+                app.join("manifest.json"),
+                serde_json::to_vec_pretty(&manifest).unwrap(),
+            )
+            .unwrap();
+            std::fs::write(app.join("bin/app"), b"\x7fELFfixture").unwrap();
+            pack_dir(&app, Some(self.dir.path())).unwrap().path
+        }
+
         fn bundle_for(&self, id: &str, version: &str, permissions: &[&str]) -> PathBuf {
             // A fresh source directory per bundle: the fixture packs several versions
             // of the same app, and `create_app` refuses to overwrite.
@@ -292,7 +378,11 @@ mod tests {
                 serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
             manifest["version"] = serde_json::json!(version);
             manifest["permissions"] = serde_json::json!(permissions);
-            std::fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+            std::fs::write(
+                &manifest_path,
+                serde_json::to_vec_pretty(&manifest).unwrap(),
+            )
+            .unwrap();
             pack_dir(&app, Some(self.dir.path())).unwrap().path
         }
     }
@@ -301,14 +391,25 @@ mod tests {
     fn install_extracts_activates_and_records() {
         let fixture = Fixture::new();
         let bundle = fixture.bundle_for("io.github.alice.clock", "1.0.0", &[]);
-        let installed =
-            install_file(&fixture.data(), &fixture.apps(), &bundle, &host(), false, false).unwrap();
+        let installed = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &bundle,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
 
         assert_eq!(installed.outcome, "installed");
         assert_eq!(installed.version, "1.0.0");
         assert!(installed.payload.join("shell.qml").is_file());
         assert!(
-            !fixture.apps().join(".staging").join("io.github.alice.clock").exists(),
+            !fixture
+                .apps()
+                .join(".staging")
+                .join("io.github.alice.clock")
+                .exists(),
             "staging is cleaned up"
         );
 
@@ -320,12 +421,69 @@ mod tests {
     }
 
     #[test]
+    fn a_native_app_installs_its_executable_with_the_execute_bit() {
+        let fixture = Fixture::new();
+        let bundle = fixture.native_bundle("io.github.alice.native");
+        let installed = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &bundle,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
+        let executable = installed.payload.join("bin/app");
+        assert!(executable.is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&executable).unwrap().permissions().mode();
+            assert_eq!(mode & 0o111, 0o111, "the entry must be executable");
+        }
+        let desktop = fixture
+            .data()
+            .parent()
+            .unwrap()
+            .join("applications/astral-io.github.alice.native.desktop");
+        let entry = std::fs::read_to_string(&desktop).expect("desktop entry");
+        assert!(entry.contains("Name=Native Fixture"));
+        assert!(entry.contains("app launch io.github.alice.native"));
+        remove_app(
+            &fixture.data(),
+            &fixture.apps(),
+            "io.github.alice.native",
+            false,
+        )
+        .unwrap();
+        assert!(
+            !desktop.exists(),
+            "removing the app removes its launcher entry"
+        );
+    }
+
+    #[test]
     fn installing_the_same_bundle_twice_is_up_to_date() {
         let fixture = Fixture::new();
         let bundle = fixture.bundle_for("io.github.alice.clock", "1.0.0", &[]);
-        install_file(&fixture.data(), &fixture.apps(), &bundle, &host(), false, false).unwrap();
-        let again =
-            install_file(&fixture.data(), &fixture.apps(), &bundle, &host(), false, false).unwrap();
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &bundle,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
+        let again = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &bundle,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
         assert_eq!(again.outcome, "already installed");
     }
 
@@ -333,11 +491,26 @@ mod tests {
     fn a_newer_version_updates_and_keeps_the_previous_payload() {
         let fixture = Fixture::new();
         let first = fixture.bundle_for("io.github.alice.clock", "1.0.0", &[]);
-        install_file(&fixture.data(), &fixture.apps(), &first, &host(), false, false).unwrap();
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &first,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
 
         let second = fixture.bundle_for("io.github.alice.clock", "1.1.0", &[]);
-        let updated =
-            install_file(&fixture.data(), &fixture.apps(), &second, &host(), false, false).unwrap();
+        let updated = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &second,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
         assert_eq!(updated.outcome, "updated");
         assert_eq!(
             read_registry(&fixture.data())
@@ -348,7 +521,10 @@ mod tests {
             "1.1.0"
         );
         assert!(
-            fixture.apps().join("io.github.alice.clock/.prev/shell.qml").is_file(),
+            fixture
+                .apps()
+                .join("io.github.alice.clock/.prev/shell.qml")
+                .is_file(),
             "the previous payload is kept for rollback"
         );
     }
@@ -357,11 +533,30 @@ mod tests {
     fn an_update_that_widens_permissions_needs_consent() {
         let fixture = Fixture::new();
         let first = fixture.bundle_for("io.github.alice.clock", "1.0.0", &["session.read"]);
-        install_file(&fixture.data(), &fixture.apps(), &first, &host(), false, false).unwrap();
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &first,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
 
-        let second = fixture.bundle_for("io.github.alice.clock", "2.0.0", &["session.read", "network"]);
-        let refusal =
-            install_file(&fixture.data(), &fixture.apps(), &second, &host(), false, false).unwrap_err();
+        let second = fixture.bundle_for(
+            "io.github.alice.clock",
+            "2.0.0",
+            &["session.read", "network"],
+        );
+        let refusal = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &second,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap_err();
         assert!(refusal.to_string().contains("network"), "got: {refusal}");
         assert!(
             refusal.to_string().contains("--accept-permissions"),
@@ -369,8 +564,19 @@ mod tests {
         );
 
         // With consent it installs, and the new permission is recorded as granted.
-        install_file(&fixture.data(), &fixture.apps(), &second, &host(), true, false).unwrap();
-        let granted = granted_permissions(&read_registry(&fixture.data()).unwrap(), "io.github.alice.clock");
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &second,
+            &host(),
+            true,
+            false,
+        )
+        .unwrap();
+        let granted = granted_permissions(
+            &read_registry(&fixture.data()).unwrap(),
+            "io.github.alice.clock",
+        );
         assert!(granted.contains("network"));
     }
 
@@ -381,14 +587,16 @@ mod tests {
 
         // `pack` refuses this by design, so the archive is rebuilt here the way a
         // newer SDK would have produced it.
-        let mut raw = crate::domain::app_bundle::Bundle::from_ustar(&std::fs::read(&bundle).unwrap()).unwrap();
+        let mut raw =
+            crate::domain::app_bundle::Bundle::from_ustar(&std::fs::read(&bundle).unwrap())
+                .unwrap();
         let manifest: serde_json::Value =
-            serde_json::from_str(raw.files.get("manifest.json").unwrap()).unwrap();
+            serde_json::from_slice(raw.files.get("manifest.json").unwrap()).unwrap();
         let mut bumped = manifest.clone();
         bumped["kernelApi"] = serde_json::json!(APP_API_LEVEL + 1);
         raw.files.insert(
             "manifest.json".to_string(),
-            serde_json::to_string_pretty(&bumped).unwrap(),
+            serde_json::to_string_pretty(&bumped).unwrap().into_bytes(),
         );
         let too_new = fixture.dir.path().join("too-new.astralapp");
         std::fs::write(&too_new, raw.to_ustar().unwrap()).unwrap();
@@ -398,8 +606,15 @@ mod tests {
             floor: APP_API_LEVEL,
             quickshell: None,
         };
-        let error = install_file(&fixture.data(), &fixture.apps(), &too_new, &strict, false, false)
-            .unwrap_err();
+        let error = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &too_new,
+            &strict,
+            false,
+            false,
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("API"), "got: {error}");
         assert!(
             !fixture.apps().join("io.github.alice.future").exists(),
@@ -411,16 +626,38 @@ mod tests {
     fn a_downgrade_is_refused_unless_asked_for() {
         let fixture = Fixture::new();
         let newer = fixture.bundle_for("io.github.alice.clock", "2.0.0", &[]);
-        install_file(&fixture.data(), &fixture.apps(), &newer, &host(), false, false).unwrap();
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &newer,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
         let older = fixture.bundle_for("io.github.alice.clock", "1.0.0", &[]);
 
-        let error =
-            install_file(&fixture.data(), &fixture.apps(), &older, &host(), false, false).unwrap_err();
+        let error = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &older,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("downgrade"), "got: {error}");
 
         // The generated app carries dataSchema 1, so an explicit downgrade is allowed.
-        let downgraded =
-            install_file(&fixture.data(), &fixture.apps(), &older, &host(), false, true).unwrap();
+        let downgraded = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &older,
+            &host(),
+            false,
+            true,
+        )
+        .unwrap();
         assert_eq!(downgraded.version, "1.0.0");
     }
 
@@ -433,20 +670,47 @@ mod tests {
         let broken = fixture.dir.path().join("broken.astralapp");
         std::fs::write(&broken, &bytes).unwrap();
 
-        let error =
-            install_file(&fixture.data(), &fixture.apps(), &broken, &host(), false, false).unwrap_err();
-        assert!(error.to_string().contains("entry.root") || error.to_string().contains("malformed"),
-            "got: {error}");
-        assert!(!fixture.apps().join("io.github.alice.clock").join("payload").exists());
+        let error = install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &broken,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("entry.root") || error.to_string().contains("malformed"),
+            "got: {error}"
+        );
+        assert!(!fixture
+            .apps()
+            .join("io.github.alice.clock")
+            .join("payload")
+            .exists());
     }
 
     #[test]
     fn remove_deletes_the_app_and_its_registry_entry() {
         let fixture = Fixture::new();
         let bundle = fixture.bundle_for("io.github.alice.clock", "1.0.0", &[]);
-        install_file(&fixture.data(), &fixture.apps(), &bundle, &host(), false, false).unwrap();
+        install_file(
+            &fixture.data(),
+            &fixture.apps(),
+            &bundle,
+            &host(),
+            false,
+            false,
+        )
+        .unwrap();
 
-        let removed = remove_app(&fixture.data(), &fixture.apps(), "io.github.alice.clock", false).unwrap();
+        let removed = remove_app(
+            &fixture.data(),
+            &fixture.apps(),
+            "io.github.alice.clock",
+            false,
+        )
+        .unwrap();
         assert!(removed.removed_files);
         let app_dir = fixture.apps().join("io.github.alice.clock");
         // The payload and the manifest go; the app's own settings stay unless purged, so
@@ -454,14 +718,22 @@ mod tests {
         assert!(!app_dir.join("payload").exists());
         assert!(!app_dir.join("manifest.json").exists());
         let registry = read_registry(&fixture.data()).unwrap();
-        assert!(registry.get("io.github.alice.clock").is_none(), "the record is gone");
+        assert!(
+            registry.get("io.github.alice.clock").is_none(),
+            "the record is gone"
+        );
     }
 
     #[test]
     fn removing_something_not_installed_names_it() {
         let fixture = Fixture::new();
-        let error =
-            remove_app(&fixture.data(), &fixture.apps(), "io.github.alice.ghost", false).unwrap_err();
+        let error = remove_app(
+            &fixture.data(),
+            &fixture.apps(),
+            "io.github.alice.ghost",
+            false,
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("io.github.alice.ghost"));
     }
 
@@ -469,7 +741,10 @@ mod tests {
     fn permissions_added_reports_only_the_new_ones() {
         let existing: BTreeSet<String> = ["a".to_string()].into_iter().collect();
         let candidate: BTreeSet<String> = ["a".to_string(), "b".to_string()].into_iter().collect();
-        assert_eq!(permissions_added(&existing, &candidate), vec!["b".to_string()]);
+        assert_eq!(
+            permissions_added(&existing, &candidate),
+            vec!["b".to_string()]
+        );
         assert!(permissions_added(&candidate, &existing).is_empty());
     }
 }

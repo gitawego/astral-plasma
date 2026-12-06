@@ -5,6 +5,7 @@ import "../../modules/Astral/Kernel/config"
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 // ============================================================================
 // Downloads
@@ -50,28 +51,28 @@ SettingsPage {
 
     readonly property int spaceMediumVal: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 12
 
-    // --- Effective state (Config/DownloadService, or the injected values) ---
+    // --- Effective state (Config/DownloadPort, or the injected values) ---
     readonly property bool ariaAvailable: testMode
         ? testAriaAvailable
-        : ((typeof DownloadService !== "undefined" && DownloadService)
-            ? DownloadService.ariaAvailable : true)
+        : ((typeof DownloadPort !== "undefined" && DownloadPort)
+            ? DownloadPort.ariaAvailable : true)
     readonly property string ariaVersion: testMode
         ? testAriaVersion
-        : ((typeof DownloadService !== "undefined" && DownloadService) ? DownloadService.ariaVersion : "")
+        : ((typeof DownloadPort !== "undefined" && DownloadPort) ? DownloadPort.ariaVersion : "")
     readonly property bool ariaInstallable: testMode
         ? testAriaInstallable
-        : ((typeof DownloadService !== "undefined" && DownloadService)
-            ? DownloadService.ariaInstallable : false)
+        : ((typeof DownloadPort !== "undefined" && DownloadPort)
+            ? DownloadPort.ariaInstallable : false)
     readonly property string ariaInstallCommand: testMode
         ? testAriaInstallCommand
-        : ((typeof DownloadService !== "undefined" && DownloadService && DownloadService.ariaInstallCommand)
-            ? DownloadService.ariaInstallCommand : "sudo pacman -S aria2")
+        : ((typeof DownloadPort !== "undefined" && DownloadPort && DownloadPort.ariaInstallCommand)
+            ? DownloadPort.ariaInstallCommand : "sudo pacman -S aria2")
     readonly property string installState: testMode
         ? testInstallState
-        : ((typeof DownloadService !== "undefined" && DownloadService) ? DownloadService.installState : "idle")
+        : ((typeof DownloadPort !== "undefined" && DownloadPort) ? DownloadPort.installState : "idle")
     readonly property string installMessage: testMode
         ? testInstallMessage
-        : ((typeof DownloadService !== "undefined" && DownloadService) ? DownloadService.installMessage : "")
+        : ((typeof DownloadPort !== "undefined" && DownloadPort) ? DownloadPort.installMessage : "")
     readonly property string downloadDir: testMode
         ? testDir
         : ((typeof Config !== "undefined" && Config.downloadsDir) ? Config.downloadsDir : "")
@@ -97,9 +98,9 @@ SettingsPage {
     }
 
     function downloadServiceFormat(bytesPerSec) {
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.formatBytes === "function") {
-            return DownloadService.formatBytes(bytesPerSec);
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.formatBytes === "function") {
+            return DownloadPort.formatBytes(bytesPerSec);
         }
         const units = ["B", "KiB", "MiB", "GiB"];
         let value = bytesPerSec;
@@ -153,9 +154,9 @@ SettingsPage {
             installRequests += 1;
             return;
         }
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.installEngine === "function") {
-            DownloadService.installEngine();
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.installEngine === "function") {
+            DownloadPort.installEngine();
         }
     }
 
@@ -164,18 +165,18 @@ SettingsPage {
             copyRequests += 1;
             return;
         }
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.copyToClipboard === "function") {
-            DownloadService.copyToClipboard(root.ariaInstallCommand);
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.copyToClipboard === "function") {
+            DownloadPort.copyToClipboard(root.ariaInstallCommand);
         }
     }
 
     /// A setting the engine adopts runs through one command (`apply-settings`).
     function pushToEngine() {
         if (testMode) return;
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.applyEngineSettings === "function") {
-            DownloadService.applyEngineSettings();
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.applyEngineSettings === "function") {
+            DownloadPort.applyEngineSettings();
         }
     }
 

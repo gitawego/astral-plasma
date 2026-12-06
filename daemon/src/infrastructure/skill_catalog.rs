@@ -57,7 +57,11 @@ pub fn parse_github_repositories(json: &[u8]) -> DynResult<Vec<SearchHit>> {
             let full_name = item.get("full_name")?.as_str()?;
             Some(SearchHit {
                 source: full_name.to_string(),
-                name: full_name.rsplit('/').next().unwrap_or(full_name).to_string(),
+                name: full_name
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(full_name)
+                    .to_string(),
                 description: item
                     .get("description")
                     .and_then(serde_json::Value::as_str)
@@ -103,7 +107,10 @@ pub fn parse_skills_sh_search(json: &[u8]) -> DynResult<Vec<SearchHit>> {
         .iter()
         .filter_map(|item| {
             // `source` is `owner/repo`; older rows carry only the composite `id`.
-            let id = item.get("id").and_then(serde_json::Value::as_str).unwrap_or("");
+            let id = item
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
             let source = item
                 .get("source")
                 .and_then(serde_json::Value::as_str)
@@ -129,14 +136,21 @@ pub fn parse_skills_sh_search(json: &[u8]) -> DynResult<Vec<SearchHit>> {
                     .and_then(serde_json::Value::as_str)
                     .unwrap_or("")
                     .to_string(),
-                installs: item.get("installs").and_then(serde_json::Value::as_u64).unwrap_or(0),
+                installs: item
+                    .get("installs")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
                 url: item
                     .get("url")
                     .and_then(serde_json::Value::as_str)
                     .map(str::to_string)
                     .unwrap_or_else(|| format!("https://skills.sh/{id}")),
                 kind: HitKind::Skill,
-                trust: if item.get("curated").and_then(serde_json::Value::as_bool).unwrap_or(false) {
+                trust: if item
+                    .get("curated")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false)
+                {
                     HitTrust::Official
                 } else {
                     HitTrust::Community
@@ -187,7 +201,9 @@ fn http_get(url: &str, accept: &str, bearer: Option<&str>) -> DynResult<Vec<u8>>
         command.args(["--header", &format!("Authorization: Bearer {token}")]);
     }
     command.arg(url);
-    let output = command.output().map_err(|error| format!("cannot run curl: {error}"))?;
+    let output = command
+        .output()
+        .map_err(|error| format!("cannot run curl: {error}"))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let redacted = match bearer {
@@ -225,7 +241,9 @@ fn urlencode(text: &str) -> String {
     let mut out = String::new();
     for byte in text.as_bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(*byte as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
             b' ' => out.push_str("%20"),
             other => out.push_str(&format!("%{other:02X}")),
         }
@@ -252,7 +270,10 @@ mod tests {
         assert_eq!(hits[0].name, "agent-skills");
         assert_eq!(hits[0].installs, 2410);
         assert_eq!(hits[0].kind, HitKind::Repository);
-        assert_eq!(hits[1].description, "", "a missing description is empty, not a panic");
+        assert_eq!(
+            hits[1].description, "",
+            "a missing description is empty, not a panic"
+        );
     }
 
     #[test]
@@ -278,7 +299,10 @@ mod tests {
         assert_eq!(hits[0].name, "web-design-guidelines");
         assert_eq!(hits[0].installs, 842_309);
         assert_eq!(hits[0].kind, HitKind::Skill);
-        assert_eq!(hits[0].url, "https://skills.sh/vercel-labs/agent-skills/web-design-guidelines");
+        assert_eq!(
+            hits[0].url,
+            "https://skills.sh/vercel-labs/agent-skills/web-design-guidelines"
+        );
         // A row without `source` still resolves from the composite id.
         assert_eq!(hits[1].source, "posthog/skills");
     }
@@ -289,15 +313,24 @@ mod tests {
         let error = parse_skills_sh_search(json).unwrap_err().to_string();
         assert!(error.contains("rate_limited"));
         assert!(error.contains("Slow down"));
-        assert!(parse_skills_sh_search(b"{}").is_err(), "no results key is an error");
+        assert!(
+            parse_skills_sh_search(b"{}").is_err(),
+            "no results key is an error"
+        );
     }
 
     #[test]
     fn the_search_box_recognises_sources() {
         assert!(matches!(classify_query("owner/repo"), Query::Source(_)));
-        assert!(matches!(classify_query("https://github.com/o/r"), Query::Source(_)));
+        assert!(matches!(
+            classify_query("https://github.com/o/r"),
+            Query::Source(_)
+        ));
         assert!(matches!(classify_query("~/skills"), Query::Source(_)));
-        assert_eq!(classify_query("react native design"), Query::Search("react native design".to_string()));
+        assert_eq!(
+            classify_query("react native design"),
+            Query::Search("react native design".to_string())
+        );
     }
 
     #[test]

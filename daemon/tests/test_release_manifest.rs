@@ -26,8 +26,8 @@ fn the_current_version_has_authored_release_notes() {
     let version = env!("CARGO_PKG_VERSION");
     let path = format!("docs/releases/{version}.json");
     let body = read(&path);
-    let notes: serde_json::Value = serde_json::from_str(&body)
-        .unwrap_or_else(|err| panic!("{path} is not valid JSON: {err}"));
+    let notes: serde_json::Value =
+        serde_json::from_str(&body).unwrap_or_else(|err| panic!("{path} is not valid JSON: {err}"));
 
     assert_eq!(
         notes["version"].as_str(),

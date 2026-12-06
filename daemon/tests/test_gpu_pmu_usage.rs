@@ -15,13 +15,12 @@
 //! live perf fd, so the suite runs unprivileged.
 
 use astral_plasma::domain::gpu_engine::{
-    PdevKey, bind_single_card, fold_engine_rates_by_slot, parse_pmu_event_config,
-    pci_slot_from_device_path, pmu_state_key, rates_from_state, resolve_usage,
-    resolve_usage_staged, state_is_fresh,
+    bind_single_card, fold_engine_rates_by_slot, parse_pmu_event_config, pci_slot_from_device_path,
+    pmu_state_key, rates_from_state, resolve_usage, resolve_usage_staged, state_is_fresh, PdevKey,
 };
 use astral_plasma::infrastructure::gpu_pmu_probe::{
-    CounterSource, choose_counter_source, counters_from_helper, i915_card_slots_from,
-    perf_event_open, read_pmu_devices, read_pmu_devices_from,
+    choose_counter_source, counters_from_helper, i915_card_slots_from, perf_event_open,
+    read_pmu_devices, read_pmu_devices_from, CounterSource,
 };
 use std::collections::HashMap;
 use std::io::Write;
@@ -66,7 +65,11 @@ fn discovery_reads_only_nanosecond_engine_busy_events() {
     assert_eq!(i915.counter_type, 14);
 
     let engines: Vec<&str> = i915.events.iter().map(|e| e.engine.as_str()).collect();
-    assert_eq!(engines, vec!["bcs0", "rcs0"], "engine busy counters only, sorted");
+    assert_eq!(
+        engines,
+        vec!["bcs0", "rcs0"],
+        "engine busy counters only, sorted"
+    );
     // rc6-residency/interrupts are ns/file-descriptors too, but not engine busy
     // time; actual-frequency is not nanoseconds. Counting them would inflate or
     // corrupt the utilisation.
@@ -79,8 +82,10 @@ fn a_pmu_without_a_usable_type_is_skipped() {
     let dir = tempfile::tempdir().unwrap();
     write_pmu_tree(dir.path());
     std::fs::write(dir.path().join("i915").join("type"), "not-a-number\n").unwrap();
-    assert!(read_pmu_devices_from(dir.path()).is_empty(),
-        "an unreadable perf type cannot open a counter, so the device is skipped");
+    assert!(
+        read_pmu_devices_from(dir.path()).is_empty(),
+        "an unreadable perf type cannot open a counter, so the device is skipped"
+    );
 }
 
 #[test]
@@ -96,8 +101,10 @@ fn live_sysfs_exposes_the_i915_busy_events() {
     let i915 = devices.iter().find(|d| d.pmu == "i915");
     let i915 = i915.expect("i915 PMU present on this machine must be discovered");
     assert!(i915.counter_type > 0);
-    assert!(i915.events.iter().any(|e| e.engine == "rcs0"),
-        "the render engine class must be among the discovered busy counters");
+    assert!(
+        i915.events.iter().any(|e| e.engine == "rcs0"),
+        "the render engine class must be among the discovered busy counters"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -106,12 +113,16 @@ fn live_sysfs_exposes_the_i915_busy_events() {
 
 #[test]
 fn pci_slot_is_extracted_from_sysfs_paths() {
-    assert_eq!(pci_slot_from_device_path("/sys/devices/pci0000:00/0000:00:02.0").as_deref(),
-        Some("0000:00:02.0"));
+    assert_eq!(
+        pci_slot_from_device_path("/sys/devices/pci0000:00/0000:00:02.0").as_deref(),
+        Some("0000:00:02.0")
+    );
     // Some DRM platform devices spell the slot with underscores instead of
     // colons (xe names its PMU after the device).
-    assert_eq!(pci_slot_from_device_path("/sys/bus/event_source/devices/xe_0000_00_02.0").as_deref(),
-        Some("0000:00:02.0"));
+    assert_eq!(
+        pci_slot_from_device_path("/sys/bus/event_source/devices/xe_0000_00_02.0").as_deref(),
+        Some("0000:00:02.0")
+    );
     // The i915 PMU lives on a slotless platform device: nothing to derive.
     assert_eq!(pci_slot_from_device_path("/sys/devices/i915"), None);
     assert_eq!(pci_slot_from_device_path(""), None);
@@ -122,9 +133,15 @@ fn pmu_binds_to_the_only_i915_card_or_not_at_all() {
     // Ambiguous bindings would attribute one GPU's busy time to another, so a
     // multi-GPU machine without a slot in the PMU path gets no PMU reading and
     // keeps the (safe, partial) fdinfo one.
-    assert_eq!(bind_single_card(&["0000:00:02.0".to_string()]).as_deref(), Some("0000:00:02.0"));
+    assert_eq!(
+        bind_single_card(&["0000:00:02.0".to_string()]).as_deref(),
+        Some("0000:00:02.0")
+    );
     assert_eq!(bind_single_card(&[]), None);
-    assert_eq!(bind_single_card(&["0000:00:02.0".to_string(), "0000:03:00.0".to_string()]), None);
+    assert_eq!(
+        bind_single_card(&["0000:00:02.0".to_string(), "0000:03:00.0".to_string()]),
+        None
+    );
 }
 
 #[test]
@@ -133,7 +150,10 @@ fn i915_card_slots_come_from_the_driver_uevent() {
     write_drm_tree(dir.path());
     // NVIDIA and connector entries are not i915 cards; a slotless device is
     // dropped instead of being reported as an empty slot.
-    assert_eq!(i915_card_slots_from(dir.path()), vec!["0000:00:02.0".to_string()]);
+    assert_eq!(
+        i915_card_slots_from(dir.path()),
+        vec!["0000:00:02.0".to_string()]
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -175,8 +195,7 @@ fn pmu_state_key_round_trips_through_the_state_file_format() {
     busy.insert(pmu_state_key("0000:00:02.0", "rcs0"), 1_000);
     busy.insert(pmu_state_key("0000:00:02.0", "bcs0"), 4_000);
     let encoded = astral_plasma::domain::gpu_engine::encode_engine_state(1_700_000_000_000, &busy);
-    let (ts, decoded) =
-        astral_plasma::domain::gpu_engine::parse_engine_state(&encoded).unwrap();
+    let (ts, decoded) = astral_plasma::domain::gpu_engine::parse_engine_state(&encoded).unwrap();
     assert_eq!(ts, 1_700_000_000_000);
     assert_eq!(decoded, busy);
     let rates = rates_from_state(1_700_000_000_000, &decoded, 1_700_000_001_000, &busy);
@@ -191,10 +210,14 @@ fn staged_resolution_prefers_the_complete_gt_counter() {
     // 1. GT counter (all clients, incl. the non-dumpable compositor)
     // 2. per-client fdinfo (visible clients only)
     // 3. driver fallback (Intel clock ratio - a clock, never a measurement)
-    assert!((resolve_usage_staged(Some(1.0), Some(0.51), 1.0) - 1.0).abs() < 1e-9,
-        "the GT counter must win over an under-counting fdinfo sum");
-    assert!((resolve_usage_staged(None, Some(0.51), 1.0) - 0.51).abs() < 1e-9,
-        "without CAP_PERFMON the fdinfo sum is still much better than a clock ratio");
+    assert!(
+        (resolve_usage_staged(Some(1.0), Some(0.51), 1.0) - 1.0).abs() < 1e-9,
+        "the GT counter must win over an under-counting fdinfo sum"
+    );
+    assert!(
+        (resolve_usage_staged(None, Some(0.51), 1.0) - 0.51).abs() < 1e-9,
+        "without CAP_PERFMON the fdinfo sum is still much better than a clock ratio"
+    );
     assert_eq!(resolve_usage_staged(None, None, 1.0), 1.0);
     // The single-source rule is unchanged for callers that predate staging.
     assert_eq!(resolve_usage(None, 0.25), 0.25);
@@ -209,13 +232,21 @@ fn in_process_counters_win_over_the_helper_binary() {
     // With CAP_PERFMON on the daemon itself (or full root) the perf fd is
     // opened directly: no subprocess per tick.
     let helper_path = std::path::PathBuf::from("/usr/local/libexec/x");
-    assert!(matches!(choose_counter_source(true, Some(helper_path.clone())), CounterSource::InProcess));
+    assert!(matches!(
+        choose_counter_source(true, Some(helper_path.clone())),
+        CounterSource::InProcess
+    ));
     // File capabilities cannot be honoured on a nosuid mount (this checkout
     // lives on one), so a pre-installed privileged copy steps in.
     let helper = choose_counter_source(false, Some(helper_path));
-    assert!(matches!(helper, CounterSource::Helper(ref p) if p == Path::new("/usr/local/libexec/x")));
+    assert!(
+        matches!(helper, CounterSource::Helper(ref p) if p == Path::new("/usr/local/libexec/x"))
+    );
     // Nothing privileged available: the caller falls back to fdinfo.
-    assert!(matches!(choose_counter_source(false, None), CounterSource::Unavailable));
+    assert!(matches!(
+        choose_counter_source(false, None),
+        CounterSource::Unavailable
+    ));
 }
 
 #[test]
@@ -226,7 +257,11 @@ fn helper_output_reuses_the_state_file_format() {
     let script = dir.path().join("fake-helper");
     let mut f = std::fs::File::create(&script).unwrap();
     writeln!(f, "#!/bin/sh").unwrap();
-    writeln!(f, "printf '1700000000000\\n0000:00:02.0#rcs0 500\\n0000:00:02.0#bcs0 900\\n'").unwrap();
+    writeln!(
+        f,
+        "printf '1700000000000\\n0000:00:02.0#rcs0 500\\n0000:00:02.0#bcs0 900\\n'"
+    )
+    .unwrap();
     drop(f);
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -258,7 +293,10 @@ fn perf_event_open_plumbing_reads_a_software_counter() {
     std::thread::sleep(std::time::Duration::from_millis(60));
     let second = read_counter(fd);
     unsafe { libc::close(fd) };
-    assert!(second > first, "a running task clock must advance ({first} -> {second})");
+    assert!(
+        second > first,
+        "a running task clock must advance ({first} -> {second})"
+    );
 }
 
 #[test]
@@ -268,8 +306,14 @@ fn live_i915_counter_is_either_readable_or_blocked_by_capability_alone() {
     // right and that the sole missing piece is CAP_PERFMON - which is what
     // `make gpu-pmu-perms` grants. Skips on hosts without an i915 PMU.
     let devices = read_pmu_devices(std::path::Path::new("/sys/bus/event_source/devices"));
-    let Some(i915) = devices.iter().find(|d| d.pmu == "i915") else { return };
-    let event = i915.events.iter().find(|e| e.engine == "rcs0").expect("render engine event");
+    let Some(i915) = devices.iter().find(|d| d.pmu == "i915") else {
+        return;
+    };
+    let event = i915
+        .events
+        .iter()
+        .find(|e| e.engine == "rcs0")
+        .expect("render engine event");
     match perf_event_open(i915.counter_type, event.config) {
         Ok(fd) => {
             unsafe { libc::close(fd) };
@@ -312,7 +356,11 @@ fn write_pmu_tree(root: &Path) {
         std::fs::write(pmu.join("events").join(event), config).unwrap();
     }
     for engine in ["rcs0", "bcs0"] {
-        std::fs::write(pmu.join("events").join(format!("{engine}-busy.unit")), "ns\n").unwrap();
+        std::fs::write(
+            pmu.join("events").join(format!("{engine}-busy.unit")),
+            "ns\n",
+        )
+        .unwrap();
     }
     // A second PMU that is not Intel: discovery must not open its events.
     let other = root.join("cpu_thermal");
@@ -329,7 +377,11 @@ fn write_drm_tree(root: &Path) {
     ] {
         let dev = root.join(card).join("device");
         std::fs::create_dir_all(&dev).unwrap();
-        std::fs::write(dev.join("uevent"), format!("DRIVER={driver}\nPCI_SLOT_NAME={slot}\n")).unwrap();
+        std::fs::write(
+            dev.join("uevent"),
+            format!("DRIVER={driver}\nPCI_SLOT_NAME={slot}\n"),
+        )
+        .unwrap();
     }
     std::fs::create_dir_all(root.join("card1-DP-1").join("device")).unwrap();
     std::fs::write(

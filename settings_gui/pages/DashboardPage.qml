@@ -6,6 +6,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Apps/Dashboard/DashboardTabs.js" as DashboardTabs
+import Astral.Kernel.Host 1.0
 
 SettingsPage {
     id: root
@@ -34,14 +35,14 @@ SettingsPage {
 
     readonly property bool ariaAvailable: testMode
         ? testAriaAvailable
-        : ((typeof DownloadService !== "undefined" && DownloadService) ? DownloadService.ariaAvailable : true)
+        : ((typeof DownloadPort !== "undefined" && DownloadPort) ? DownloadPort.ariaAvailable : true)
     readonly property bool ariaInstallable: testMode
         ? testAriaInstallable
-        : ((typeof DownloadService !== "undefined" && DownloadService) ? DownloadService.ariaInstallable : false)
+        : ((typeof DownloadPort !== "undefined" && DownloadPort) ? DownloadPort.ariaInstallable : false)
     readonly property string ariaInstallCommand: testMode
         ? testAriaInstallCommand
-        : ((typeof DownloadService !== "undefined" && DownloadService && DownloadService.ariaInstallCommand)
-            ? DownloadService.ariaInstallCommand : "sudo pacman -S aria2")
+        : ((typeof DownloadPort !== "undefined" && DownloadPort && DownloadPort.ariaInstallCommand)
+            ? DownloadPort.ariaInstallCommand : "sudo pacman -S aria2")
 
     /// Why a dashboard tab cannot be switched on here, or `null`.
     function tabGateReason(tabId) {
@@ -92,9 +93,9 @@ SettingsPage {
             root.lastGateInstallRequests += 1;
             return;
         }
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.installEngine === "function") {
-            DownloadService.installEngine();
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.installEngine === "function") {
+            DownloadPort.installEngine();
         }
     }
 
@@ -103,9 +104,9 @@ SettingsPage {
             root.lastGateCopyRequests += 1;
             return;
         }
-        if (typeof DownloadService !== "undefined" && DownloadService
-                && typeof DownloadService.copyToClipboard === "function") {
-            DownloadService.copyToClipboard(root.ariaInstallCommand);
+        if (typeof DownloadPort !== "undefined" && DownloadPort
+                && typeof DownloadPort.copyToClipboard === "function") {
+            DownloadPort.copyToClipboard(root.ariaInstallCommand);
         }
     }
 

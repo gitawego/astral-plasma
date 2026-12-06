@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     implicitHeight: 38
     Layout.fillWidth: true
@@ -20,7 +27,7 @@ Item {
 
     SmoothFlickable {
         anchors.fill: parent
-        contentWidth: row.implicitWidth + Theme.padLarge * 2
+        contentWidth: row.implicitWidth + theme.padLarge * 2
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
@@ -29,9 +36,9 @@ Item {
         RowLayout {
             id: row
             anchors.left: parent.left
-            anchors.leftMargin: Theme.padLarge
+            anchors.leftMargin: theme.padLarge
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.spaceSmall
+            spacing: theme.spaceSmall
 
             Repeater {
                 model: root.chips
@@ -44,9 +51,9 @@ Item {
                     Behavior on color { ColorAnimation { duration: 150 } }
                     Behavior on border.color { ColorAnimation { duration: 150 } }
 
-                    color: chipMouse.containsMouse ? Colors.glassCardHover : Colors.glassCard
+                    color: chipMouse.containsMouse ? colors.glassCardHover : colors.glassCard
                     border.width: 1
-                    border.color: chipMouse.containsMouse ? Qt.alpha(Colors.primary, 0.45) : Colors.glassBorderSpecular
+                    border.color: chipMouse.containsMouse ? Qt.alpha(colors.primary, 0.45) : colors.glassBorderSpecular
 
                     RowLayout {
                         id: chipContent
@@ -56,15 +63,15 @@ Item {
                         MaterialIcon {
                             iconName: modelData.icon
                             size: 14
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         Text {
                             text: modelData.label
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Medium
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                         }
                     }
 
@@ -74,7 +81,7 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (typeof AssistantService !== "undefined") {
+                            if (AssistantContext.assistant != null) {
                                 AssistantContext.assistant.sendMessage(modelData.prompt);
                             }
                             root.chipClicked(modelData.prompt);

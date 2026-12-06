@@ -78,7 +78,11 @@ pub fn launcher_binding(mode: &str) -> String {
 /// The overview action: bare Meta is the primary binding, except in `meta` mode
 /// where the launcher owns Meta and the overview keeps Meta+W only.
 pub fn overview_binding(mode: &str) -> String {
-    let key = if matches!(mode, "meta" | "super") { "Meta+W" } else { "Meta\tMeta+W" };
+    let key = if matches!(mode, "meta" | "super") {
+        "Meta+W"
+    } else {
+        "Meta\tMeta+W"
+    };
     format!("{key},none,{OVERVIEW_BINDING_LABEL}")
 }
 
@@ -227,15 +231,35 @@ mod tests {
         ));
         // A different mode, a half-restored configuration, a disabled plugin or
         // a legacy journal without a mode all mean the bind has to run again.
-        assert!(!claim_is_current(Some("meta"), "meta-space", Some(launcher.as_str()), true));
-        assert!(!claim_is_current(Some("meta-space"), "meta-space", None, true));
+        assert!(!claim_is_current(
+            Some("meta"),
+            "meta-space",
+            Some(launcher.as_str()),
+            true
+        ));
+        assert!(!claim_is_current(
+            Some("meta-space"),
+            "meta-space",
+            None,
+            true
+        ));
         assert!(!claim_is_current(
             Some("meta-space"),
             "meta-space",
             Some("Alt+F1,none,Activate Application Launcher"),
             true
         ));
-        assert!(!claim_is_current(Some("meta-space"), "meta-space", Some(launcher.as_str()), false));
-        assert!(!claim_is_current(None, "meta-space", Some(launcher.as_str()), true));
+        assert!(!claim_is_current(
+            Some("meta-space"),
+            "meta-space",
+            Some(launcher.as_str()),
+            false
+        ));
+        assert!(!claim_is_current(
+            None,
+            "meta-space",
+            Some(launcher.as_str()),
+            true
+        ));
     }
 }

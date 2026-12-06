@@ -85,7 +85,8 @@ struct X11Functions {
     x_close_display: unsafe extern "C" fn(*mut libc::c_void) -> libc::c_int,
     x_flush: unsafe extern "C" fn(*mut libc::c_void) -> libc::c_int,
     x_default_root_window: unsafe extern "C" fn(*mut libc::c_void) -> libc::c_ulong,
-    x_intern_atom: unsafe extern "C" fn(*mut libc::c_void, *const libc::c_char, libc::c_int) -> libc::c_ulong,
+    x_intern_atom:
+        unsafe extern "C" fn(*mut libc::c_void, *const libc::c_char, libc::c_int) -> libc::c_ulong,
     x_get_window_property: unsafe extern "C" fn(
         *mut libc::c_void,
         libc::c_ulong,
@@ -101,8 +102,17 @@ struct X11Functions {
         *mut *mut libc::c_uchar,
     ) -> libc::c_int,
     x_free: unsafe extern "C" fn(*mut libc::c_void) -> libc::c_int,
-    x_get_input_focus: unsafe extern "C" fn(*mut libc::c_void, *mut libc::c_ulong, *mut libc::c_int) -> libc::c_int,
-    x_set_input_focus: unsafe extern "C" fn(*mut libc::c_void, libc::c_ulong, libc::c_int, libc::c_ulong) -> libc::c_int,
+    x_get_input_focus: unsafe extern "C" fn(
+        *mut libc::c_void,
+        *mut libc::c_ulong,
+        *mut libc::c_int,
+    ) -> libc::c_int,
+    x_set_input_focus: unsafe extern "C" fn(
+        *mut libc::c_void,
+        libc::c_ulong,
+        libc::c_int,
+        libc::c_ulong,
+    ) -> libc::c_int,
     x_get_geometry: unsafe extern "C" fn(
         *mut libc::c_void,
         libc::c_ulong,
@@ -114,7 +124,13 @@ struct X11Functions {
         *mut libc::c_uint,
         *mut libc::c_uint,
     ) -> libc::c_int,
-    x_send_event: unsafe extern "C" fn(*mut libc::c_void, libc::c_ulong, libc::c_int, libc::c_long, *mut XEvent) -> libc::c_int,
+    x_send_event: unsafe extern "C" fn(
+        *mut libc::c_void,
+        libc::c_ulong,
+        libc::c_int,
+        libc::c_long,
+        *mut XEvent,
+    ) -> libc::c_int,
     x_query_tree: unsafe extern "C" fn(
         *mut libc::c_void,
         libc::c_ulong,
@@ -137,7 +153,14 @@ struct X11Functions {
     x_set_error_handler: unsafe extern "C" fn(
         Option<unsafe extern "C" fn(*mut libc::c_void, *mut libc::c_void) -> libc::c_int>,
     ) -> libc::c_int,
-    x_test_fake_key_event: Option<unsafe extern "C" fn(*mut libc::c_void, libc::c_uint, libc::c_int, libc::c_ulong) -> libc::c_int>,
+    x_test_fake_key_event: Option<
+        unsafe extern "C" fn(
+            *mut libc::c_void,
+            libc::c_uint,
+            libc::c_int,
+            libc::c_ulong,
+        ) -> libc::c_int,
+    >,
 }
 
 unsafe impl Send for X11Functions {}
@@ -146,11 +169,17 @@ unsafe impl Sync for X11Functions {}
 static X11_LIB: OnceLock<Option<X11Functions>> = OnceLock::new();
 
 fn get_x11() -> Option<&'static X11Functions> {
-    X11_LIB.get_or_init(|| {
-        unsafe {
-            let x11_handle = libc::dlopen(b"libX11.so.6\0".as_ptr() as *const _, libc::RTLD_LAZY | libc::RTLD_LOCAL);
+    X11_LIB
+        .get_or_init(|| unsafe {
+            let x11_handle = libc::dlopen(
+                b"libX11.so.6\0".as_ptr() as *const _,
+                libc::RTLD_LAZY | libc::RTLD_LOCAL,
+            );
             let x11 = if x11_handle.is_null() {
-                libc::dlopen(b"libX11.so\0".as_ptr() as *const _, libc::RTLD_LAZY | libc::RTLD_LOCAL)
+                libc::dlopen(
+                    b"libX11.so\0".as_ptr() as *const _,
+                    libc::RTLD_LAZY | libc::RTLD_LOCAL,
+                )
             } else {
                 x11_handle
             };
@@ -168,9 +197,15 @@ fn get_x11() -> Option<&'static X11Functions> {
                 }};
             }
 
-            let xtst_handle = libc::dlopen(b"libXtst.so.6\0".as_ptr() as *const _, libc::RTLD_LAZY | libc::RTLD_LOCAL);
+            let xtst_handle = libc::dlopen(
+                b"libXtst.so.6\0".as_ptr() as *const _,
+                libc::RTLD_LAZY | libc::RTLD_LOCAL,
+            );
             let xtst = if xtst_handle.is_null() {
-                libc::dlopen(b"libXtst.so\0".as_ptr() as *const _, libc::RTLD_LAZY | libc::RTLD_LOCAL)
+                libc::dlopen(
+                    b"libXtst.so\0".as_ptr() as *const _,
+                    libc::RTLD_LAZY | libc::RTLD_LOCAL,
+                )
             } else {
                 xtst_handle
             };
@@ -203,8 +238,8 @@ fn get_x11() -> Option<&'static X11Functions> {
                 x_set_error_handler: sym!(x11, "XSetErrorHandler"),
                 x_test_fake_key_event,
             })
-        }
-    }).as_ref()
+        })
+        .as_ref()
 }
 
 #[allow(non_snake_case)]
@@ -441,10 +476,12 @@ pub(crate) unsafe fn XTestFakeKeyEvent(
     }
 }
 
-unsafe extern "C" fn x11_silent_error_handler(_dpy: *mut libc::c_void, _event: *mut libc::c_void) -> libc::c_int {
+unsafe extern "C" fn x11_silent_error_handler(
+    _dpy: *mut libc::c_void,
+    _event: *mut libc::c_void,
+) -> libc::c_int {
     0
 }
-
 
 /// Computes target click coordinates on the bottom playback bar of a Wine media player window.
 pub fn calculate_wine_media_coords(action: WineMediaAction, width: u32, height: u32) -> (i32, i32) {
@@ -489,7 +526,9 @@ unsafe fn evaluate_candidate_window(
         &mut c_nitems,
         &mut c_after,
         &mut c_prop,
-    ) == 0 && !c_prop.is_null() {
+    ) == 0
+        && !c_prop.is_null()
+    {
         let slice = std::slice::from_raw_parts(c_prop, c_nitems as usize);
         let class_str = String::from_utf8_lossy(slice).to_lowercase();
         XFree(c_prop as *mut libc::c_void);
@@ -518,7 +557,9 @@ unsafe fn evaluate_candidate_window(
         &mut n_nitems,
         &mut n_after,
         &mut n_prop,
-    ) == 0 && !n_prop.is_null() {
+    ) == 0
+        && !n_prop.is_null()
+    {
         let slice = std::slice::from_raw_parts(n_prop, n_nitems as usize);
         let name_str = String::from_utf8_lossy(slice);
         let trimmed = name_str.trim();
@@ -554,7 +595,8 @@ unsafe fn evaluate_candidate_window(
         &mut height,
         &mut border_width,
         &mut depth,
-    ) == 0 {
+    ) == 0
+    {
         return None;
     }
 
@@ -569,9 +611,16 @@ unsafe fn evaluate_candidate_window(
 }
 
 #[allow(dead_code)]
-pub unsafe fn find_window_by_class(dpy: *mut libc::c_void, target_class: &str) -> Option<libc::c_ulong> {
+pub unsafe fn find_window_by_class(
+    dpy: *mut libc::c_void,
+    target_class: &str,
+) -> Option<libc::c_ulong> {
     let root = XDefaultRootWindow(dpy);
-    let net_client_list = XInternAtom(dpy, b"_NET_CLIENT_LIST\0".as_ptr() as *const libc::c_char, 0);
+    let net_client_list = XInternAtom(
+        dpy,
+        b"_NET_CLIENT_LIST\0".as_ptr() as *const libc::c_char,
+        0,
+    );
     let wm_class = XInternAtom(dpy, b"WM_CLASS\0".as_ptr() as *const libc::c_char, 0);
     let wm_name = XInternAtom(dpy, b"WM_NAME\0".as_ptr() as *const libc::c_char, 0);
     let target_lower = target_class.to_lowercase();
@@ -604,7 +653,9 @@ pub unsafe fn find_window_by_class(dpy: *mut libc::c_void, target_class: &str) -
         let windows = prop as *const libc::c_ulong;
         for i in 0..nitems as usize {
             let win = *windows.add(i);
-            if let Some(score) = evaluate_candidate_window(dpy, win, &target_lower, wm_class, wm_name) {
+            if let Some(score) =
+                evaluate_candidate_window(dpy, win, &target_lower, wm_class, wm_name)
+            {
                 if best_candidate.as_ref().map_or(true, |(_, s)| score > *s) {
                     best_candidate = Some((win, score));
                 }
@@ -620,10 +671,21 @@ pub unsafe fn find_window_by_class(dpy: *mut libc::c_void, target_class: &str) -
         let mut children: *mut libc::c_ulong = ptr::null_mut();
         let mut nchildren = 0;
 
-        if XQueryTree(dpy, root, &mut q_root, &mut q_parent, &mut children, &mut nchildren) != 0 && !children.is_null() {
+        if XQueryTree(
+            dpy,
+            root,
+            &mut q_root,
+            &mut q_parent,
+            &mut children,
+            &mut nchildren,
+        ) != 0
+            && !children.is_null()
+        {
             for i in 0..nchildren as usize {
                 let win = *children.add(i);
-                if let Some(score) = evaluate_candidate_window(dpy, win, &target_lower, wm_class, wm_name) {
+                if let Some(score) =
+                    evaluate_candidate_window(dpy, win, &target_lower, wm_class, wm_name)
+                {
                     if best_candidate.as_ref().map_or(true, |(_, s)| score > *s) {
                         best_candidate = Some((win, score));
                     }
@@ -636,12 +698,15 @@ pub unsafe fn find_window_by_class(dpy: *mut libc::c_void, target_class: &str) -
     best_candidate.map(|(win, _)| win)
 }
 
-
 /// Queries the currently active window ID via `_NET_ACTIVE_WINDOW` on the root window.
 #[allow(dead_code)]
 pub unsafe fn get_active_window(dpy: *mut libc::c_void) -> libc::c_ulong {
     let root = XDefaultRootWindow(dpy);
-    let net_active_window = XInternAtom(dpy, b"_NET_ACTIVE_WINDOW\0".as_ptr() as *const libc::c_char, 0);
+    let net_active_window = XInternAtom(
+        dpy,
+        b"_NET_ACTIVE_WINDOW\0".as_ptr() as *const libc::c_char,
+        0,
+    );
 
     let mut actual_type = 0;
     let mut actual_format = 0;
@@ -683,7 +748,11 @@ pub unsafe fn restore_active_window(dpy: *mut libc::c_void, win: libc::c_ulong) 
         return;
     }
     let root = XDefaultRootWindow(dpy);
-    let net_active_window = XInternAtom(dpy, b"_NET_ACTIVE_WINDOW\0".as_ptr() as *const libc::c_char, 0);
+    let net_active_window = XInternAtom(
+        dpy,
+        b"_NET_ACTIVE_WINDOW\0".as_ptr() as *const libc::c_char,
+        0,
+    );
 
     let mut ev = XEvent {
         xclient: XClientMessageEvent {
@@ -1019,7 +1088,11 @@ unsafe fn scan_active_wine_client(
     net_wm_name: libc::c_ulong,
 ) -> Option<(String, Option<String>)> {
     let root = XDefaultRootWindow(dpy);
-    let net_client_list = XInternAtom(dpy, b"_NET_CLIENT_LIST\0".as_ptr() as *const libc::c_char, 0);
+    let net_client_list = XInternAtom(
+        dpy,
+        b"_NET_CLIENT_LIST\0".as_ptr() as *const libc::c_char,
+        0,
+    );
 
     let get_str = |win: libc::c_ulong, atom: libc::c_ulong| -> Option<String> {
         let mut p_type = 0;
@@ -1040,7 +1113,9 @@ unsafe fn scan_active_wine_client(
             &mut p_nitems,
             &mut p_after,
             &mut p_prop,
-        ) == 0 && !p_prop.is_null() {
+        ) == 0
+            && !p_prop.is_null()
+        {
             let slice = std::slice::from_raw_parts(p_prop, p_nitems as usize);
             let s = String::from_utf8_lossy(slice).trim().to_string();
             XFree(p_prop as *mut libc::c_void);
@@ -1071,7 +1146,9 @@ unsafe fn scan_active_wine_client(
         &mut nitems,
         &mut bytes_after,
         &mut prop,
-    ) == 0 && !prop.is_null() {
+    ) == 0
+        && !prop.is_null()
+    {
         let windows = prop as *const libc::c_ulong;
         for i in 0..nitems as usize {
             let win = *windows.add(i);
@@ -1092,7 +1169,16 @@ unsafe fn scan_active_wine_client(
     let mut q_parent = 0;
     let mut children: *mut libc::c_ulong = ptr::null_mut();
     let mut nchildren = 0;
-    if XQueryTree(dpy, root, &mut q_root, &mut q_parent, &mut children, &mut nchildren) != 0 && !children.is_null() {
+    if XQueryTree(
+        dpy,
+        root,
+        &mut q_root,
+        &mut q_parent,
+        &mut children,
+        &mut nchildren,
+    ) != 0
+        && !children.is_null()
+    {
         for i in 0..nchildren as usize {
             let win = *children.add(i);
             if let Some(c) = get_str(win, wm_class) {
@@ -1120,11 +1206,13 @@ unsafe fn scan_active_wine_client(
                         if cmd_lower.contains(".exe") {
                             for part in cmd.split_whitespace() {
                                 let part_lower = part.to_lowercase();
-                                if part_lower.contains(".exe") && !is_wine_system_proc(&part_lower) {
-                                    let exe_name = std::path::Path::new(part.replace('\\', "/").as_str())
-                                        .file_name()
-                                        .map(|s| s.to_string_lossy().to_string())
-                                        .unwrap_or_else(|| part.to_string());
+                                if part_lower.contains(".exe") && !is_wine_system_proc(&part_lower)
+                                {
+                                    let exe_name =
+                                        std::path::Path::new(part.replace('\\', "/").as_str())
+                                            .file_name()
+                                            .map(|s| s.to_string_lossy().to_string())
+                                            .unwrap_or_else(|| part.to_string());
                                     return Some((exe_name, None));
                                 }
                             }
@@ -1170,7 +1258,9 @@ pub fn query_x11_window_class_and_title(win_id: u64) -> (Option<String>, Option<
                 &mut p_nitems,
                 &mut p_after,
                 &mut p_prop,
-            ) == 0 && !p_prop.is_null() {
+            ) == 0
+                && !p_prop.is_null()
+            {
                 let slice = std::slice::from_raw_parts(p_prop, p_nitems as usize);
                 let s = String::from_utf8_lossy(slice).trim().to_string();
                 XFree(p_prop as *mut libc::c_void);
@@ -1187,14 +1277,20 @@ pub fn query_x11_window_class_and_title(win_id: u64) -> (Option<String>, Option<
             None
         };
         let mut title = if win_id != 0 {
-            get_str_prop(win_id as libc::c_ulong, net_wm_name).or_else(|| get_str_prop(win_id as libc::c_ulong, wm_name))
+            get_str_prop(win_id as libc::c_ulong, net_wm_name)
+                .or_else(|| get_str_prop(win_id as libc::c_ulong, wm_name))
         } else {
             None
         };
 
         // If the window belongs to Wine's explorer.exe, or win_id was 0, discover the underlying Wine app
-        if class.as_ref().map_or(win_id == 0, |c| c.to_lowercase().contains("explorer.exe")) {
-            if let Some((app_class, app_title)) = scan_active_wine_client(dpy, wm_class, wm_name, net_wm_name) {
+        if class
+            .as_ref()
+            .map_or(win_id == 0, |c| c.to_lowercase().contains("explorer.exe"))
+        {
+            if let Some((app_class, app_title)) =
+                scan_active_wine_client(dpy, wm_class, wm_name, net_wm_name)
+            {
                 class = Some(app_class);
                 if title.is_none() {
                     title = app_title;

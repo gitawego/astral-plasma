@@ -14,7 +14,9 @@ struct Sandbox {
 
 impl Sandbox {
     fn new() -> Self {
-        Self { dir: tempfile::tempdir().unwrap() }
+        Self {
+            dir: tempfile::tempdir().unwrap(),
+        }
     }
 
     fn home(&self) -> PathBuf {
@@ -78,18 +80,36 @@ fn install_list_disable_enable_and_remove_a_whole_source() {
     let source_str = source.to_str().unwrap();
 
     // Consent is required for a new source.
-    let (ok, _, stderr) = sandbox.run(&["skills", "install", source_str, "--target", "codex,claude-code"]);
+    let (ok, _, stderr) = sandbox.run(&[
+        "skills",
+        "install",
+        source_str,
+        "--target",
+        "codex,claude-code",
+    ]);
     assert!(!ok, "installing without --accept must fail");
-    assert!(stderr.contains("--accept"), "the refusal names the flag: {stderr}");
+    assert!(
+        stderr.contains("--accept"),
+        "the refusal names the flag: {stderr}"
+    );
 
     let (ok, stdout, stderr) = sandbox.run(&[
-        "skills", "install", source_str, "--accept", "--target", "codex,claude-code",
+        "skills",
+        "install",
+        source_str,
+        "--accept",
+        "--target",
+        "codex,claude-code",
     ]);
     assert!(ok, "install failed: {stderr}");
     assert!(stdout.contains("alpha"), "{stdout}");
     assert!(sandbox.link(".agents/skills", "alpha").is_symlink());
     assert!(sandbox.link(".claude/skills", "alpha").is_symlink());
-    assert!(sandbox.ledger().is_file(), "the ledger is under the product's state dir: {}", sandbox.ledger().display());
+    assert!(
+        sandbox.ledger().is_file(),
+        "the ledger is under the product's state dir: {}",
+        sandbox.ledger().display()
+    );
 
     // The list is JSON the GUI renders verbatim.
     let (ok, stdout, _) = sandbox.run(&["skills", "list", "--json"]);
@@ -103,17 +123,30 @@ fn install_list_disable_enable_and_remove_a_whole_source() {
     let (ok, stdout, stderr) = sandbox.run(&["skills", "disable", "alpha@local-my-skills"]);
     assert!(ok, "{stderr}");
     assert!(stdout.contains("removed"), "{stdout}");
-    assert!(!sandbox.link(".agents/skills", "alpha").exists(), "the link is gone");
-    assert!(sandbox.link(".agents/skills", "beta").is_symlink(), "the sibling is untouched");
+    assert!(
+        !sandbox.link(".agents/skills", "alpha").exists(),
+        "the link is gone"
+    );
+    assert!(
+        sandbox.link(".agents/skills", "beta").is_symlink(),
+        "the sibling is untouched"
+    );
 
     let (ok, _, _) = sandbox.run(&["skills", "enable", "alpha@local-my-skills"]);
     assert!(ok);
-    assert!(sandbox.link(".agents/skills", "alpha").is_symlink(), "enabling relinks");
+    assert!(
+        sandbox.link(".agents/skills", "alpha").is_symlink(),
+        "enabling relinks"
+    );
 
     // The regression: `--source` must mean the whole repository, not a skill named after its id.
-    let (ok, stdout, stderr) = sandbox.run(&["skills", "remove", "--source", "local-my-skills", "--purge"]);
+    let (ok, stdout, stderr) =
+        sandbox.run(&["skills", "remove", "--source", "local-my-skills", "--purge"]);
     assert!(ok, "{stderr}");
-    assert!(stdout.contains("Removed 4 link(s)"), "all four links went: {stdout}");
+    assert!(
+        stdout.contains("Removed 4 link(s)"),
+        "all four links went: {stdout}"
+    );
     assert!(!sandbox.link(".agents/skills", "alpha").exists());
     assert!(!sandbox.link(".claude/skills", "beta").exists());
 
@@ -133,7 +166,12 @@ fn a_source_id_printed_by_source_add_installs_its_skills() {
 
     // The id printed by `source add` is an install target, not just a display label.
     let (ok, _, stderr) = sandbox.run(&[
-        "skills", "install", "local-my-skills", "--accept", "--target", "codex",
+        "skills",
+        "install",
+        "local-my-skills",
+        "--accept",
+        "--target",
+        "codex",
     ]);
     assert!(ok, "installing by source id failed: {stderr}");
     assert!(sandbox.link(".agents/skills", "alpha").is_symlink());
@@ -151,7 +189,11 @@ fn the_doctor_reports_an_unmanaged_farm_and_the_cli_can_adopt_it() {
     assert!(ok);
     let findings: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert!(
-        findings.as_array().unwrap().iter().any(|finding| finding["kind"] == "unmanaged"),
+        findings
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|finding| finding["kind"] == "unmanaged"),
         "{stdout}"
     );
 
@@ -161,17 +203,27 @@ fn the_doctor_reports_an_unmanaged_farm_and_the_cli_can_adopt_it() {
     let dry: serde_json::Value = serde_json::from_str(&dry).unwrap();
     assert_eq!(dry["applied"], false);
     assert!(
-        !sandbox.ledger().exists() || std::fs::read_to_string(sandbox.ledger()).unwrap().contains("\"links\": []"),
+        !sandbox.ledger().exists()
+            || std::fs::read_to_string(sandbox.ledger())
+                .unwrap()
+                .contains("\"links\": []"),
         "a dry run records nothing"
     );
 
     let (ok, _, _) = sandbox.run(&["skills", "import", "--apply"]);
     assert!(ok);
-    assert!(legacy.join("SKILL.md").is_file(), "adoption is not a rewrite");
+    assert!(
+        legacy.join("SKILL.md").is_file(),
+        "adoption is not a rewrite"
+    );
     let (_, stdout, _) = sandbox.run(&["skills", "doctor", "--json"]);
     let findings: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert!(
-        !findings.as_array().unwrap().iter().any(|finding| finding["skill"] == "legacy" && finding["kind"] == "unmanaged"),
+        !findings
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|finding| finding["skill"] == "legacy" && finding["kind"] == "unmanaged"),
         "an adopted skill is managed: {stdout}"
     );
 }
@@ -183,9 +235,13 @@ fn skills_sh_search_does_not_ask_for_a_token() {
     // this guards is the refusal that shipped when only the authenticated `/api/v1` family was
     // known.
     let sandbox = Sandbox::new();
-    let (_, stdout, stderr) = sandbox.run(&["skills", "search", "web design", "--source", "skills.sh"]);
+    let (_, stdout, stderr) =
+        sandbox.run(&["skills", "search", "web design", "--source", "skills.sh"]);
     let combined = format!("{stdout}{stderr}").to_lowercase();
-    assert!(!combined.contains("vercel oidc"), "no OIDC token is required: {combined}");
+    assert!(
+        !combined.contains("vercel oidc"),
+        "no OIDC token is required: {combined}"
+    );
     assert!(!combined.contains("needs a vercel"), "{combined}");
     assert!(!combined.contains("search github instead"), "{combined}");
 }
@@ -210,11 +266,24 @@ fn update_rollback_and_trash_are_reachable_from_the_cli() {
     // A git remote served from the sandbox, at two commits.
     let repo = sandbox.dir.path().join("repo");
     std::fs::create_dir_all(repo.join("alpha")).unwrap();
-    std::fs::write(repo.join("alpha/SKILL.md"), "---\nname: alpha\ndescription: one\n---\n").unwrap();
+    std::fs::write(
+        repo.join("alpha/SKILL.md"),
+        "---\nname: alpha\ndescription: one\n---\n",
+    )
+    .unwrap();
     let git = |args: &[&str]| {
         let output = Command::new("git")
             .current_dir(&repo)
-            .args(["-c", "user.email=t@e", "-c", "user.name=t", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.email=t@e",
+                "-c",
+                "user.name=t",
+                "-c",
+                "init.defaultBranch=main",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .output()
             .unwrap();
@@ -225,10 +294,15 @@ fn update_rollback_and_trash_are_reachable_from_the_cli() {
     git(&["commit", "-qm", "one"]);
 
     let url = format!("file://{}", repo.display());
-    let (ok, _, stderr) = sandbox.run(&["skills", "install", &url, "--accept", "--target", "codex"]);
+    let (ok, _, stderr) =
+        sandbox.run(&["skills", "install", &url, "--accept", "--target", "codex"]);
     assert!(ok, "{stderr}");
 
-    std::fs::write(repo.join("alpha/SKILL.md"), "---\nname: alpha\ndescription: two\n---\n").unwrap();
+    std::fs::write(
+        repo.join("alpha/SKILL.md"),
+        "---\nname: alpha\ndescription: two\n---\n",
+    )
+    .unwrap();
     git(&["commit", "-qam", "two"]);
     let (ok, stdout, stderr) = sandbox.run(&["skills", "update"]);
     assert!(ok, "{stderr}");
@@ -242,8 +316,12 @@ fn update_rollback_and_trash_are_reachable_from_the_cli() {
     let (ok, stdout, stderr) = sandbox.run(&["skills", "rollback", "--source", &source_id]);
     assert!(ok, "{stderr}");
     assert!(stdout.contains("Rolled back"), "{stdout}");
-    let content = std::fs::read_to_string(sandbox.home().join(".agents/skills/alpha/SKILL.md")).unwrap();
-    assert!(content.contains("one"), "the previous version is live again: {content}");
+    let content =
+        std::fs::read_to_string(sandbox.home().join(".agents/skills/alpha/SKILL.md")).unwrap();
+    assert!(
+        content.contains("one"),
+        "the previous version is live again: {content}"
+    );
 
     // The trash is a listing plus a restore, not a black hole.
     let (ok, stdout, _) = sandbox.run(&["skills", "trash", "--json"]);
@@ -260,7 +338,12 @@ fn the_cli_searches_an_added_source_without_a_catalog() {
     assert!(ok, "adding a source failed: {output}");
 
     let (ok, stdout, stderr) = sandbox.run(&[
-        "skills", "search", "alph", "--source", "local-my-skills", "--json",
+        "skills",
+        "search",
+        "alph",
+        "--source",
+        "local-my-skills",
+        "--json",
     ]);
     assert!(ok, "{stderr}");
     let hits: serde_json::Value = serde_json::from_str(&stdout).unwrap();
@@ -317,7 +400,10 @@ fn the_cli_reports_mcp_status_and_uninstalls_an_agent_entry() {
     assert_eq!(removal["removed"][0]["agent"], "pi", "{removal}");
     let config = std::fs::read_to_string(pi_dir.join("mcp.json")).unwrap();
     assert!(!config.contains("astral-skills"), "{config}");
-    assert!(config.contains("example.com"), "the sibling survives: {config}");
+    assert!(
+        config.contains("example.com"),
+        "the sibling survives: {config}"
+    );
 }
 
 #[test]
@@ -329,7 +415,10 @@ fn the_cli_installs_and_uninstalls_an_agent_mcp_entry() {
     );
     assert!(ok, "{stderr}");
     let installation: serde_json::Value = serde_json::from_str(&stdout).unwrap();
-    assert_eq!(installation["installed"][0]["agent"], "pi", "{installation}");
+    assert_eq!(
+        installation["installed"][0]["agent"], "pi",
+        "{installation}"
+    );
     let config = std::fs::read_to_string(sandbox.home().join(".pi/agent/mcp.json")).unwrap();
     assert!(config.contains("astral-skills"), "{config}");
     assert!(config.contains("http://127.0.0.1:1/mcp"), "{config}");

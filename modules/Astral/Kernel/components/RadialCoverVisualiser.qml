@@ -1,19 +1,20 @@
 import QtQuick
 import QtQuick.Effects
 import "motion"
-import "../theme"
+import "../tokens"
 import "../services"
-import "../config"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
 
-    property bool isPlaying: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.isPlaying : false
-    property string artUrl: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.artUrl : ""
-    property string title: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.title : ""
-    property string artist: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.artist : ""
-    property bool isTargetVisible: (typeof Config !== "undefined")
-        ? (Config.dashboardVisible && Config.activeDashboardTab === "media")
+    property bool isPlaying: (typeof MediaPort !== "undefined" && MprisMedia) ? MediaPort.isPlaying : false
+    property string artUrl: (typeof MediaPort !== "undefined" && MprisMedia) ? MediaPort.artUrl : ""
+    property string title: (typeof MediaPort !== "undefined" && MprisMedia) ? MediaPort.title : ""
+    property string artist: (typeof MediaPort !== "undefined" && MprisMedia) ? MediaPort.artist : ""
+    property bool isTargetVisible: (typeof KernelSettings !== "undefined")
+        ? (KernelSettings.dashboardVisible && KernelSettings.activeDashboardTab === "media")
         : true
 
     implicitWidth: 240
@@ -34,16 +35,16 @@ Item {
     property var audioSource: null
     readonly property bool isVisualizerActive: root.audioSource
         ? root.audioSource.audioActive === true
-        : (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.active === true)
+        : (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.active === true)
     readonly property real sourceEnergy: root.audioSource
         ? Number(root.audioSource.audioEnergy || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayEnergy : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayEnergy : 0)
     readonly property real sourceBeat: root.audioSource
         ? Number(root.audioSource.audioBeat || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayBeat : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayBeat : 0)
     readonly property var sourceBands: root.audioSource
         ? (root.audioSource.audioBands || [])
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayBands : [])
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayBands : [])
     readonly property real audioEnergy: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? sourceEnergy : 0.0
     readonly property real audioBeat: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? sourceBeat : 0.0
 
@@ -245,7 +246,7 @@ Item {
         scale: coverPulse.value
 
         // presentation smoothing removed: these values already arrive at
-        // Theme.decorativeMaxFps (see AudioVisualizer.display*); a Behavior
+        // Theme.decorativeMaxFps (see AudioPort.display*); a Behavior
         // here re-animated them at display refresh and never finished
 
 

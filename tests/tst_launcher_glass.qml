@@ -50,7 +50,7 @@ Item {
         // The modal itself must stay glass.
         assert(/GlassSurface\s*\{/.test(launcher),
             "the launcher sheet must be a GlassSurface (translucent glass), not an opaque panel");
-        assert(/glassColor:\s*Colors\.glassModalSurface/.test(launcher),
+        assert(/glassColor:\s*colors\.glassModalSurface/.test(launcher),
             "the launcher sheet must use the modal glass token");
 
         // The search field: frosted when focused, focus expressed by the ring.
@@ -60,7 +60,7 @@ Item {
             "the search field must not take the `active` fill on focus: `glassPillActive` is a "
             + "saturated 65%-alpha tint, and the field is focused as soon as the launcher opens, "
             + "so the box is permanently painted flat instead of frosted");
-        assert(/baseColor:\s*Colors\.glassPill/.test(search[0]),
+        assert(/baseColor:\s*colors\.glassPill/.test(search[0]),
             "the search field must keep the frosted `glassPill` fill");
         assert(/borderColor:[^\n]*glassBorderSpecular/.test(search[0]),
             "focus must be expressed by the specular hairline ring");

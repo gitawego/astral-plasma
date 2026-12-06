@@ -4,6 +4,7 @@ import QtQuick.Effects
 import "../modules/Astral/Kernel/theme"
 import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -17,11 +18,11 @@ Item {
 
     readonly property real currentVolume: (testVolume >= 0)
         ? testVolume
-        : ((typeof PipewireAudio !== "undefined" && PipewireAudio) ? (PipewireAudio.volume ?? 0.5) : 0.5)
+        : ((typeof AudioPort !== "undefined" && PipewireAudio) ? (AudioPort.volume ?? 0.5) : 0.5)
 
     readonly property bool isMuted: (testMuted >= 0)
         ? (testMuted === 1)
-        : ((typeof PipewireAudio !== "undefined" && PipewireAudio) ? (PipewireAudio.muted ?? false) : false)
+        : ((typeof AudioPort !== "undefined" && PipewireAudio) ? (AudioPort.muted ?? false) : false)
 
     // Smoothed animated volume for 60fps buttery motion
     property bool isTesting: false
@@ -118,7 +119,7 @@ Item {
     }
 
     Connections {
-        target: (typeof PipewireAudio !== "undefined") ? PipewireAudio : null
+        target: (typeof AudioPort !== "undefined") ? PipewireAudio : null
         function onVolumeChanged() {
             if (root.isInitialized && Math.abs(root.currentVolume - root.lastVolume) > 0.002) {
                 root.lastVolume = root.currentVolume;

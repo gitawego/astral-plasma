@@ -40,7 +40,8 @@ impl SherpaFixture {
         // Create fake SenseVoice model files
         let model_dir = models.join(SENSEVOICE_SMALL_ID);
         std::fs::create_dir_all(&model_dir).expect("sensevoice model dir");
-        std::fs::write(model_dir.join("model.int8.onnx"), b"fake-model-weights").expect("write model");
+        std::fs::write(model_dir.join("model.int8.onnx"), b"fake-model-weights")
+            .expect("write model");
         std::fs::write(model_dir.join("tokens.txt"), b"fake-tokens").expect("write tokens");
 
         let arg_log = dir.path().join("engine-args.log");
@@ -152,15 +153,31 @@ fn sherpa_adapter_executes_session_with_clean_capture_and_args() {
     assert!(transcript.speech_detected);
 
     // Verify events sequence
-    assert!(events.iter().any(|e| matches!(e, VoiceEvent::StateChanged { state: astral_plasma::domain::voice::VoiceState::Recording })));
-    assert!(events.iter().any(|e| matches!(e, VoiceEvent::StateChanged { state: astral_plasma::domain::voice::VoiceState::Finalizing })));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        VoiceEvent::StateChanged {
+            state: astral_plasma::domain::voice::VoiceState::Recording
+        }
+    )));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        VoiceEvent::StateChanged {
+            state: astral_plasma::domain::voice::VoiceState::Finalizing
+        }
+    )));
     assert!(events.iter().any(|e| matches!(e, VoiceEvent::Final(_))));
 
     // Verify CLI arguments received by stub-sherpa.sh
     let logged_args = std::fs::read_to_string(&fix.arg_log).expect("read arg log");
-    assert!(logged_args.contains("--sense-voice-model="), "must pass sense-voice-model");
+    assert!(
+        logged_args.contains("--sense-voice-model="),
+        "must pass sense-voice-model"
+    );
     assert!(logged_args.contains("--tokens="), "must pass tokens");
-    assert!(logged_args.contains("--sense-voice-language=zh"), "must pass language");
+    assert!(
+        logged_args.contains("--sense-voice-language=zh"),
+        "must pass language"
+    );
     assert!(logged_args.contains("--use-itn=true"), "must enable ITN");
     assert!(logged_args.contains(".wav"), "must pass WAV file");
 }
@@ -172,7 +189,10 @@ fn sherpa_adapter_handles_silence_honestly_without_hallucinating() {
 
     // VAD stub that reports 0 speech segments (pure silence)
     let vad_silent = fix._dir.path().join("stub-vad-silent.sh");
-    write_script(&vad_silent, "#!/usr/bin/env bash\necho 'Detected 0 speech segments:'\n");
+    write_script(
+        &vad_silent,
+        "#!/usr/bin/env bash\necho 'Detected 0 speech segments:'\n",
+    );
 
     std::env::set_var(CAPTURE_BIN_ENV, fix.capture.to_str().unwrap());
     std::env::set_var(VAD_BIN_ENV, vad_silent.to_str().unwrap());

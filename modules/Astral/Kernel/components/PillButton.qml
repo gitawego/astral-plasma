@@ -1,4 +1,4 @@
-import "../theme"
+import "../tokens"
 import QtQuick
 
 Rectangle {

@@ -12,7 +12,11 @@ use std::time::Duration;
 
 /// Run `operation` until it succeeds, up to `attempts` times, sleeping `delay`
 /// between attempts. The last error is returned when the attempts run out.
-pub async fn retry_async<T, E, F, Fut>(attempts: u32, delay: Duration, mut operation: F) -> Result<T, E>
+pub async fn retry_async<T, E, F, Fut>(
+    attempts: u32,
+    delay: Duration,
+    mut operation: F,
+) -> Result<T, E>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, E>>,

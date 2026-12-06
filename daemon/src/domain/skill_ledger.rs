@@ -44,7 +44,9 @@ impl Origin {
 
     pub fn label(&self) -> String {
         match self {
-            Self::Store { ref_name, sha, .. } => format!("{}@{}", ref_name, &sha[..sha.len().min(7)]),
+            Self::Store { ref_name, sha, .. } => {
+                format!("{}@{}", ref_name, &sha[..sha.len().min(7)])
+            }
             Self::Local { .. } => "local · live".to_string(),
             Self::Adopted { by, .. } => format!("adopted · {by}"),
         }
@@ -100,7 +102,8 @@ impl Default for Ledger {
 
 impl Ledger {
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-        let ledger: Self = serde_json::from_slice(bytes).map_err(|e| format!("ledger is not readable JSON: {e}"))?;
+        let ledger: Self = serde_json::from_slice(bytes)
+            .map_err(|e| format!("ledger is not readable JSON: {e}"))?;
         if ledger.schema != LEDGER_SCHEMA {
             return Err(format!(
                 "ledger schema {} is not supported (this build understands {LEDGER_SCHEMA})",
@@ -123,7 +126,10 @@ impl Ledger {
 
     /// Rows belonging to one added source.
     pub fn for_source(&self, source_id: &str) -> Vec<&LinkRecord> {
-        self.links.iter().filter(|row| row.source_id == source_id).collect()
+        self.links
+            .iter()
+            .filter(|row| row.source_id == source_id)
+            .collect()
     }
 
     /// Rows for one skill (across sources), and for one source when given.
@@ -149,7 +155,11 @@ impl Ledger {
     }
 
     pub fn upsert(&mut self, row: LinkRecord) {
-        match self.links.iter_mut().find(|existing| existing.link == row.link) {
+        match self
+            .links
+            .iter_mut()
+            .find(|existing| existing.link == row.link)
+        {
             Some(existing) => *existing = row,
             None => self.links.push(row),
         }
@@ -167,7 +177,11 @@ impl Ledger {
     }
 
     pub fn upsert_source(&mut self, source: AddedSource) {
-        match self.sources.iter_mut().find(|existing| existing.id == source.id) {
+        match self
+            .sources
+            .iter_mut()
+            .find(|existing| existing.id == source.id)
+        {
             Some(existing) => *existing = source,
             None => self.sources.push(source),
         }
@@ -237,7 +251,9 @@ mod tests {
         ledger.upsert_source(source("src"));
         let parsed = Ledger::parse(&ledger.to_bytes()).unwrap();
         assert_eq!(parsed, ledger);
-        assert!(Ledger::parse(b"{\"schema\":99,\"links\":[]}").unwrap_err().contains("schema 99"));
+        assert!(Ledger::parse(b"{\"schema\":99,\"links\":[]}")
+            .unwrap_err()
+            .contains("schema 99"));
         assert!(Ledger::parse(b"not json").is_err());
     }
 
@@ -248,9 +264,22 @@ mod tests {
         ledger.upsert(record("/l/b", "two", "alpha", LinkState::Linked));
         assert!(ledger.row_for(Path::new("/l/a")).is_some());
         assert_eq!(ledger.for_source("one").len(), 1);
-        assert_eq!(ledger.for_skill(&SkillId::parse("alpha").unwrap(), None).len(), 2);
-        assert_eq!(ledger.for_skill(&SkillId::parse("alpha").unwrap(), Some("two")).len(), 1);
-        assert_eq!(ledger.skills_of("one"), vec![SkillId::parse("alpha").unwrap()]);
+        assert_eq!(
+            ledger
+                .for_skill(&SkillId::parse("alpha").unwrap(), None)
+                .len(),
+            2
+        );
+        assert_eq!(
+            ledger
+                .for_skill(&SkillId::parse("alpha").unwrap(), Some("two"))
+                .len(),
+            1
+        );
+        assert_eq!(
+            ledger.skills_of("one"),
+            vec![SkillId::parse("alpha").unwrap()]
+        );
     }
 
     #[test]
@@ -259,19 +288,34 @@ mod tests {
         ledger.upsert(record("/l/a", "src", "alpha", LinkState::Linked));
         ledger.upsert(record("/l/a", "src", "alpha", LinkState::Disabled));
         assert_eq!(ledger.links.len(), 1);
-        assert_eq!(ledger.row_for(Path::new("/l/a")).unwrap().state, LinkState::Disabled);
+        assert_eq!(
+            ledger.row_for(Path::new("/l/a")).unwrap().state,
+            LinkState::Disabled
+        );
         assert!(ledger.remove(Path::new("/l/a")));
-        assert!(!ledger.remove(Path::new("/l/a")), "removing twice is not an error, it is a no-op");
+        assert!(
+            !ledger.remove(Path::new("/l/a")),
+            "removing twice is not an error, it is a no-op"
+        );
     }
 
     #[test]
     fn a_skill_is_disabled_only_when_every_link_is() {
         let mut ledger = Ledger::default();
         ledger.upsert(record("/l/a", "src", "alpha", LinkState::Disabled));
-        assert_eq!(ledger.state_of("src", &SkillId::parse("alpha").unwrap()), Some(LinkState::Disabled));
+        assert_eq!(
+            ledger.state_of("src", &SkillId::parse("alpha").unwrap()),
+            Some(LinkState::Disabled)
+        );
         ledger.upsert(record("/l/b", "src", "alpha", LinkState::Linked));
-        assert_eq!(ledger.state_of("src", &SkillId::parse("alpha").unwrap()), Some(LinkState::Linked));
-        assert_eq!(ledger.state_of("src", &SkillId::parse("ghost").unwrap()), None);
+        assert_eq!(
+            ledger.state_of("src", &SkillId::parse("alpha").unwrap()),
+            Some(LinkState::Linked)
+        );
+        assert_eq!(
+            ledger.state_of("src", &SkillId::parse("ghost").unwrap()),
+            None
+        );
     }
 
     #[test]
@@ -282,9 +326,27 @@ mod tests {
             path: PathBuf::from("/s"),
         };
         assert_eq!(store.label(), "main@abcdef1");
-        assert_eq!(Origin::Local { path: PathBuf::from("/p") }.label(), "local · live");
-        assert!(Origin::Adopted { by: "npx skills".into(), hash: "h".into() }.label().contains("adopted"));
-        assert!(Origin::Adopted { by: "x".into(), hash: "h".into() }.content_path().is_none(),
-            "an adopted row has no Astral store to garbage-collect");
+        assert_eq!(
+            Origin::Local {
+                path: PathBuf::from("/p")
+            }
+            .label(),
+            "local · live"
+        );
+        assert!(Origin::Adopted {
+            by: "npx skills".into(),
+            hash: "h".into()
+        }
+        .label()
+        .contains("adopted"));
+        assert!(
+            Origin::Adopted {
+                by: "x".into(),
+                hash: "h".into()
+            }
+            .content_path()
+            .is_none(),
+            "an adopted row has no Astral store to garbage-collect"
+        );
     }
 }

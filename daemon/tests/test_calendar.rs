@@ -144,11 +144,7 @@ fn mime_match_is_case_insensitive() {
 #[test]
 fn user_override_beats_mime_default_beats_scan() {
     let scan = vec!["a.desktop".to_string(), "b.desktop".to_string()];
-    let out = calendar_candidates(
-        Some("user.desktop"),
-        &["mime.desktop".to_string()],
-        &scan,
-    );
+    let out = calendar_candidates(Some("user.desktop"), &["mime.desktop".to_string()], &scan);
     assert_eq!(
         out,
         vec![
@@ -177,11 +173,7 @@ fn mime_defaults_keep_precedence_order() {
 #[test]
 fn dedups_and_skips_blanks() {
     let scan = vec!["b.desktop".to_string(), "a.desktop".to_string()];
-    let out = calendar_candidates(
-        Some("  "),
-        &["a.desktop".to_string()],
-        &scan,
-    );
+    let out = calendar_candidates(Some("  "), &["a.desktop".to_string()], &scan);
     assert_eq!(out, vec!["a.desktop".to_string(), "b.desktop".to_string()]);
 }
 
@@ -321,7 +313,10 @@ fn user_override_bypasses_declaration_check() {
     let out = adapter.resolve_from(&[], &dirs);
     assert_eq!(
         out,
-        vec!["fake-editor.desktop".to_string(), "real-cal.desktop".to_string()]
+        vec![
+            "fake-editor.desktop".to_string(),
+            "real-cal.desktop".to_string()
+        ]
     );
 }
 
@@ -334,7 +329,8 @@ fn user_override_bypasses_declaration_check() {
 
 #[test]
 fn reads_override_from_settings_json() {
-    let json = r#"{"dashboard":{"calendarApp":"org.example.Cal.desktop"},"topBar":{"enabled":true}}"#;
+    let json =
+        r#"{"dashboard":{"calendarApp":"org.example.Cal.desktop"},"topBar":{"enabled":true}}"#;
     assert_eq!(
         calendar_app_from_settings(json).as_deref(),
         Some("org.example.Cal.desktop")
@@ -344,10 +340,19 @@ fn reads_override_from_settings_json() {
 #[test]
 fn blank_or_missing_override_means_system_default() {
     // "" is the shipped default: follow the system's XDG MIME default.
-    assert_eq!(calendar_app_from_settings(r#"{"dashboard":{"calendarApp":"   "}}"#), None);
+    assert_eq!(
+        calendar_app_from_settings(r#"{"dashboard":{"calendarApp":"   "}}"#),
+        None
+    );
     assert_eq!(calendar_app_from_settings(r#"{"dashboard":{}}"#), None);
-    assert_eq!(calendar_app_from_settings(r#"{"topBar":{"enabled":true}}"#), None);
-    assert_eq!(calendar_app_from_settings(r#"{"dashboard":{"calendarApp":42}}"#), None);
+    assert_eq!(
+        calendar_app_from_settings(r#"{"topBar":{"enabled":true}}"#),
+        None
+    );
+    assert_eq!(
+        calendar_app_from_settings(r#"{"dashboard":{"calendarApp":42}}"#),
+        None
+    );
     assert_eq!(calendar_app_from_settings("{not json"), None);
     assert_eq!(calendar_app_from_settings(""), None);
 }
@@ -380,7 +385,10 @@ fn options_carry_id_and_display_name() {
     let tmp = fixture_dirs();
     let dirs = vec![apps_dir(&tmp)];
     let opts = calendar_options(
-        &["real-cal.desktop".to_string(), "fake-editor.desktop".to_string()],
+        &[
+            "real-cal.desktop".to_string(),
+            "fake-editor.desktop".to_string(),
+        ],
         &dirs,
     );
     assert_eq!(opts.len(), 2);
@@ -407,7 +415,10 @@ fn options_fall_back_to_id_when_entry_is_missing() {
 #[test]
 fn parses_name_from_first_desktop_entry_group() {
     let content = "[Desktop Entry]\nType=Application\nName=Merkuro Calendar\nComment=x\n";
-    assert_eq!(desktop_entry_name(content).as_deref(), Some("Merkuro Calendar"));
+    assert_eq!(
+        desktop_entry_name(content).as_deref(),
+        Some("Merkuro Calendar")
+    );
 }
 
 #[test]
@@ -426,7 +437,10 @@ Name=Action Name
 
 #[test]
 fn name_outside_desktop_entry_group_is_ignored() {
-    assert_eq!(desktop_entry_name("Name=Loose\n[Desktop Entry]\nType=Application\n"), None);
+    assert_eq!(
+        desktop_entry_name("Name=Loose\n[Desktop Entry]\nType=Application\n"),
+        None
+    );
     assert_eq!(desktop_entry_name("[Desktop Entry]\nName=\n"), None);
     assert_eq!(desktop_entry_name("garbage"), None);
 }

@@ -7,12 +7,18 @@ fn test_list_apps_finds_system_applications() {
     let apps = launcher.list_apps().expect("Failed to list apps");
 
     // On any Linux desktop with a GUI, there are dozens/hundreds of .desktop entries
-    assert!(!apps.is_empty(), "Should find installed .desktop applications");
+    assert!(
+        !apps.is_empty(),
+        "Should find installed .desktop applications"
+    );
 
     // Check properties of entries
     for app in &apps {
         assert!(!app.name.is_empty(), "App name must not be empty");
-        assert!(app.desktop_file.ends_with(".desktop"), "Desktop file must have .desktop extension");
+        assert!(
+            app.desktop_file.ends_with(".desktop"),
+            "Desktop file must have .desktop extension"
+        );
     }
 
     // Verify sort order

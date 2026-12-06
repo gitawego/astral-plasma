@@ -3,7 +3,6 @@ use astral_plasma::infrastructure::fs_wallpaper::FsWallpaperAdapter;
 use std::fs::{self, File};
 use tempfile::tempdir;
 
-
 #[test]
 fn test_fs_wallpaper_adapter_scanning() {
     let dir = tempdir().unwrap();
@@ -87,7 +86,11 @@ fn test_fs_wallpaper_library_discovery() {
     File::create(&pic_wall).unwrap();
 
     // 4. User ~/.local/share/wallpapers directory
-    let local_wallpapers = home.join(".local").join("share").join("wallpapers").join("Sweet");
+    let local_wallpapers = home
+        .join(".local")
+        .join("share")
+        .join("wallpapers")
+        .join("Sweet");
     fs::create_dir_all(&local_wallpapers).unwrap();
     let sweet_wall = local_wallpapers.join("Sweet-S1.png");
     File::create(&sweet_wall).unwrap();
@@ -118,7 +121,11 @@ fn test_fs_wallpaper_kde_active_fallback() {
         "[Containments][1][Wallpaper][org.kde.image][General]\nImage=file://{}\n",
         dummy_wall.to_str().unwrap()
     );
-    fs::write(config_dir.join("plasma-org.kde.plasma.desktop-appletsrc"), appletsrc_content).unwrap();
+    fs::write(
+        config_dir.join("plasma-org.kde.plasma.desktop-appletsrc"),
+        appletsrc_content,
+    )
+    .unwrap();
 
     let state_file = home.join("non_existent_state.txt");
     let adapter = FsWallpaperAdapter::with_paths(home.to_path_buf(), state_file);
@@ -126,5 +133,3 @@ fn test_fs_wallpaper_kde_active_fallback() {
     let active = adapter.get_active_wallpaper().unwrap();
     assert_eq!(active, Some(dummy_wall));
 }
-
-

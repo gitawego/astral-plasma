@@ -1,5 +1,5 @@
-pub mod pi_harness;
 pub mod hermes_harness;
+pub mod pi_harness;
 pub mod runtime_provisioner;
 
 use crate::domain::assistant::{AssistantEvent, HarnessInfo, SkillDescriptor};

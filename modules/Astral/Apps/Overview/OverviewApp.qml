@@ -3,25 +3,22 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import "../modules/Astral/Kernel/theme"
-import "../modules/Astral/Kernel/components"
-import "../modules/Astral/Kernel/config"
-import "../modules/Astral/Kernel/services"
+import Astral.Kernel 1.0
 
 // Active-apps overview: a fullscreen liquid-glass surface listing every
 // running window with a live thumbnail and integrated type-to-search across
 // both open windows and installed applications.
 // Toggled by the bare Meta key:
 //   KWin registerShortcut -> daemon ShellIpc whitelist -> `overview` IPC ->
-//   Config.overviewVisible -> this surface drives WindowService's capture
-//   cycle while open.
+//   shellState !== null && shellState.overviewVisible -> this surface asks the injected
+//   SessionPort to capture thumbnails while open.
 PanelWindow {
     id: root
 
     property ShellScreen targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
 
-    readonly property bool openRequested: Config.overviewVisible
+    readonly property bool openRequested: shellState !== null && shellState.overviewVisible
 
     // A pick already handed activation to its window; dismissing WITHOUT a
     // pick must hand compositor activation back (`focus restore`), because
@@ -29,6 +26,66 @@ PanelWindow {
     // - which would freeze the dock's active-app display (the power modal and
     // UnifiedShell close over the exact same loop).
     property string pickedWindowId: ""
+    /// SurfaceBroker is injected by the shell AppHost. A migrated surface asks
+    /// for actions through the broker; the direct Config path is only a fallback
+    /// for the standalone/dev case.
+    property var surfaces: null
+    property var shellState: null
+    property var intents: null
+    /// The shell's window model and actions, injected as a port.
+    property var session: null
+    /// Design tokens, injected as a ThemePort (`theme` + `colors`). The surface
+    /// never imports the kernel theme; until the port arrives the aliases are empty
+    /// objects, so bindings stay defined while the surface is still hidden.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
+
+    /// Every action leaves through the broker so the shell knows which app asked
+    /// (`args.from`) and the broker can refuse an app outside the load plan. The
+    /// raw bus is only the standalone fallback, never the first choice.
+    function dispatchIntent(name, args) {
+        const payload = args || {};
+        if (surfaces !== null) {
+            const result = surfaces.request("org.astralplasma.overview", name, payload);
+            if (result && (result.status === "applied" || result.status === "pending")) {
+                return result;
+            }
+        }
+        return intents !== null ? intents.request(name, payload) : null;
+    }
+
+    function closeOverview() {
+        dispatchIntent("overview.close", {});
+    }
+
+    function openLauncher(panel) {
+        dispatchIntent("launcher.open", { panel: panel, arg: root.commandArg });
+    }
+
+    function exitShell() {
+        dispatchIntent("shell.exit", {});
+    }
+
+    // Window state and actions come from the injected SessionPort, never from an
+    // import: a Loader-loaded app gets its own WindowService singleton with no
+    // windows (spec C.10). The port is the shell's live model, so every read here
+    // and every action below travels the same path the dock uses.
+    readonly property var sessionWindows: session !== null ? (session.windows || []) : []
+    readonly property var sessionInstalledApps: session !== null ? (session.installedApps || []) : []
+    readonly property var sessionThumbnails: session !== null ? (session.overviewThumbnails || ({})) : ({})
+
+    function activateSessionWindow(windowId) {
+        if (session !== null) session.activateWindow(windowId);
+    }
+
+    function closeSessionWindow(windowId) {
+        if (session !== null) session.closeWindow(windowId);
+    }
+
+    function launchSessionApp(target, meta) {
+        if (session !== null) session.launchApp(target, meta);
+    }
 
     // Entrance/exit progress. The window stays mapped while the close
     // animation still has frames (CentralDropdown's proven pattern).
@@ -71,8 +128,8 @@ PanelWindow {
         height: root.blurWanted ? root.height : 0
     }
 
-    // Installed applications source (shared with WindowService)
-    property var installedApps: (typeof WindowService !== "undefined" && WindowService.installedApps) ? WindowService.installedApps : []
+    // Installed applications source (the shell's live index, through the port)
+    readonly property var installedApps: root.sessionInstalledApps
 
     // Search query state
     property string queryText: ""
@@ -196,7 +253,7 @@ PanelWindow {
     readonly property var matchingWindows: {
         if (!searchQuery || isCommandMode) return [];
         const q = searchQuery;
-        const wins = WindowService.windows || [];
+        const wins = root.sessionWindows;
         const scored = [];
         for (let i = 0; i < wins.length; i++) {
             const w = wins[i];
@@ -286,19 +343,17 @@ PanelWindow {
     function executeCommand(cmd) {
         if (!cmd) return;
         const id = cmd.id;
-        Config.closeOverview();
+        root.closeOverview();
         if (id === "wallpaper") {
-            Config.openCommandLauncher("wallpaper", root.commandArg);
+            root.openLauncher("wallpaper");
         } else if (id === "scheme") {
-            Config.openCommandLauncher("scheme", root.commandArg);
+            root.openLauncher("scheme");
         } else if (id === "mode") {
-            Config.openCommandLauncher("mode", root.commandArg);
+            root.openLauncher("mode");
         } else if (id === "settings") {
-            Config.openCommandLauncher("settings", root.commandArg);
+            root.openLauncher("settings");
         } else if (id === "exit") {
-            if (typeof Config !== "undefined" && Config.exitShell) {
-                Config.exitShell();
-            }
+            root.exitShell();
         }
     }
 
@@ -307,24 +362,24 @@ PanelWindow {
             if (root.isCommandMode) {
                 const cmdName = root.commandName;
                 if (cmdName === "wallpaper" || cmdName === "wp" || cmdName === "wallpapers" || cmdName === "background") {
-                    Config.closeOverview();
-                    Config.openCommandLauncher("wallpaper", root.commandArg);
+                    root.closeOverview();
+                    root.openLauncher("wallpaper");
                     return;
                 } else if (cmdName === "scheme" || cmdName === "color" || cmdName === "colors" || cmdName === "theme") {
-                    Config.closeOverview();
-                    Config.openCommandLauncher("scheme", root.commandArg);
+                    root.closeOverview();
+                    root.openLauncher("scheme");
                     return;
                 } else if (cmdName === "mode" || cmdName === "dark" || cmdName === "light" || cmdName === "appearance") {
-                    Config.closeOverview();
-                    Config.openCommandLauncher("mode", root.commandArg);
+                    root.closeOverview();
+                    root.openLauncher("mode");
                     return;
                 } else if (cmdName === "settings" || cmdName === "set" || cmdName === "config" || cmdName === "preferences") {
-                    Config.closeOverview();
-                    Config.openCommandLauncher("settings", root.commandArg);
+                    root.closeOverview();
+                    root.openLauncher("settings");
                     return;
                 } else if (cmdName === "exit" || cmdName === "quit" || cmdName === "leave") {
-                    Config.closeOverview();
-                    if (typeof Config !== "undefined" && Config.exitShell) Config.exitShell();
+                    root.closeOverview();
+                    root.exitShell();
                     return;
                 }
             }
@@ -334,32 +389,32 @@ PanelWindow {
         if (!item) return;
         if (item.type === "window") {
             root.pickedWindowId = String(item.data.id);
-            WindowService.activateWindow(item.data.id);
-            Config.closeOverview();
+            root.activateSessionWindow(item.data.id);
+            root.closeOverview();
         } else if (item.type === "app") {
-            WindowService.launchApp(item.data.desktop_file || item.data.exec || item.data.name, item.data);
-            Config.closeOverview();
+            root.launchSessionApp(item.data.desktop_file || item.data.exec || item.data.name, item.data);
+            root.closeOverview();
         } else if (item.type === "command") {
             root.executeCommand(item.data);
         }
     }
 
     function selectGridLeft() {
-        const count = WindowService.windows ? WindowService.windows.length : 0;
+        const count = root.sessionWindows.length;
         if (count > 0) {
             selectedGridIndex = Math.max(0, selectedGridIndex - 1);
         }
     }
 
     function selectGridRight() {
-        const count = WindowService.windows ? WindowService.windows.length : 0;
+        const count = root.sessionWindows.length;
         if (count > 0) {
             selectedGridIndex = Math.min(count - 1, selectedGridIndex + 1);
         }
     }
 
     function selectGridUp() {
-        const count = WindowService.windows ? WindowService.windows.length : 0;
+        const count = root.sessionWindows.length;
         const cols = root.grid.cols || 1;
         if (count > 0) {
             selectedGridIndex = Math.max(0, selectedGridIndex - cols);
@@ -367,7 +422,7 @@ PanelWindow {
     }
 
     function selectGridDown() {
-        const count = WindowService.windows ? WindowService.windows.length : 0;
+        const count = root.sessionWindows.length;
         const cols = root.grid.cols || 1;
         if (count > 0) {
             selectedGridIndex = Math.min(count - 1, selectedGridIndex + cols);
@@ -375,12 +430,12 @@ PanelWindow {
     }
 
     function executeGridItem() {
-        const wins = WindowService.windows || [];
+        const wins = root.sessionWindows;
         if (selectedGridIndex >= 0 && selectedGridIndex < wins.length) {
             const win = wins[selectedGridIndex];
             root.pickedWindowId = String(win.id);
-            WindowService.activateWindow(win.id);
-            Config.closeOverview();
+            root.activateSessionWindow(win.id);
+            root.closeOverview();
         }
     }
 
@@ -390,12 +445,12 @@ PanelWindow {
         id: keySink
         anchors.fill: parent
         focus: root.openRequested && !searchInput.activeFocus
-        Keys.onEscapePressed: Config.closeOverview()
+        Keys.onEscapePressed: root.closeOverview()
     }
 
     MouseArea {
         anchors.fill: parent
-        onClicked: Config.closeOverview()
+        onClicked: root.closeOverview()
     }
 
     Process {
@@ -403,27 +458,25 @@ PanelWindow {
     }
 
     Connections {
-        target: Config
+        target: shellState
         function onOverviewVisibleChanged() {
-            if (Config.overviewVisible) {
+            if (shellState !== null && shellState.overviewVisible) {
                 root.pickedWindowId = "";
                 root.queryText = "";
                 root.selectedSearchIndex = 0;
                 root.selectedGridIndex = 0;
                 searchInput.text = "";
                 searchInput.forceActiveFocus();
-                WindowService.startOverviewThumbnails();
+                if (session !== null) session.startThumbnails();
                 // The shared app index caches live desktop entries, so it is
                 // re-read on every open: an application installed while the shell
                 // runs must be searchable here too (a cached list of live things
                 // is a stale list).
-                if (typeof WindowService !== "undefined" && WindowService.reloadInstalledApps) {
-                    WindowService.reloadInstalledApps();
-                }
+                if (session !== null) session.reloadInstalledApps();
             } else {
-                WindowService.stopOverviewThumbnails();
-                if (root.pickedWindowId === "" && !Config.commandLauncherVisible) {
-                    focusRestoreProc.command = [Config.daemonBin, "focus", "restore"];
+                if (session !== null) session.stopThumbnails();
+                if (root.pickedWindowId === "" && shellState !== null && !shellState.commandLauncherVisible) {
+                    focusRestoreProc.command = [shellState.daemonBin, "focus", "restore"];
                     focusRestoreProc.running = true;
                 }
                 root.pickedWindowId = "";
@@ -435,10 +488,10 @@ PanelWindow {
     // Windows opening/closing while the overview is visible re-target the
     // rotation without restarting it (PreviewCycle re-reads items at wrap).
     Connections {
-        target: WindowService
+        target: root.session
         function onWindowsChanged() {
-            if (Config.overviewVisible) {
-                WindowService.refreshOverviewThumbnails();
+            if (shellState !== null && shellState.overviewVisible) {
+                if (session !== null) session.refreshThumbnails();
             }
         }
     }
@@ -470,7 +523,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         height: 46
         width: Math.min((root.searchQuery.length > 0 || root.isCommandMode) ? 680 : 540, root.width - 48)
-        radius: Theme.radiusGlassPill
+        radius: theme.radiusGlassPill
         elevation: 8
         showShadow: true
         showSpecular: true
@@ -479,9 +532,9 @@ PanelWindow {
 
         Behavior on width {
             NumberAnimation {
-                duration: Theme.animExpressiveFastSpatial
+                duration: theme.animExpressiveFastSpatial
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                easing.bezierCurve: theme.curveExpressiveDefaultSpatial
             }
         }
 
@@ -498,14 +551,14 @@ PanelWindow {
             MaterialIcon {
                 text: root.isCommandMode ? "terminal" : "search"
                 size: 20
-                color: (root.searchQuery.length > 0 || root.isCommandMode) ? Colors.primary : Colors.textMuted
+                color: (root.searchQuery.length > 0 || root.isCommandMode) ? colors.primary : colors.textMuted
             }
 
             TextInput {
                 id: searchInput
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 color: "#FFFFFF"
@@ -528,7 +581,7 @@ PanelWindow {
                     if (root.queryText.length > 0) {
                         root.queryText = "";
                     } else {
-                        Config.closeOverview();
+                        root.closeOverview();
                     }
                 }
 
@@ -538,7 +591,7 @@ PanelWindow {
                             root.queryText = "";
                             event.accepted = true;
                         } else {
-                            Config.closeOverview();
+                            root.closeOverview();
                             event.accepted = true;
                         }
                     } else if (event.key === Qt.Key_Down) {
@@ -587,7 +640,7 @@ PanelWindow {
                 height: 22
                 width: matchText.implicitWidth + 14
                 radius: 11
-                color: Colors.primaryContainer
+                color: colors.primaryContainer
 
                 Text {
                     id: matchText
@@ -595,10 +648,10 @@ PanelWindow {
                     text: root.isCommandMode
                         ? (root.matchingCommands.length + " command" + (root.matchingCommands.length === 1 ? "" : "s"))
                         : (root.matchingWindows.length + " win · " + root.matchingInstalledApps.length + " app" + (root.matchingCommands.length > 0 ? (" · " + root.matchingCommands.length + " cmd") : ""))
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontLabelSmall
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontLabelSmall
                     font.weight: Font.Bold
-                    color: Colors.onPrimaryContainer
+                    color: colors.onPrimaryContainer
                 }
             }
 
@@ -608,13 +661,13 @@ PanelWindow {
                 width: 24
                 height: 24
                 radius: 12
-                color: clearMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                color: clearMouse.containsMouse ? colors.glassCardHover : "transparent"
 
                 MaterialIcon {
                     anchors.centerIn: parent
                     text: "close"
                     size: 15
-                    color: clearMouse.containsMouse ? "#FFFFFF" : Colors.textMuted
+                    color: clearMouse.containsMouse ? "#FFFFFF" : colors.textMuted
                 }
 
                 MouseArea {
@@ -639,7 +692,7 @@ PanelWindow {
                     height: 22
                     width: badgeText.implicitWidth + 14
                     radius: 11
-                    color: Colors.primaryContainer
+                    color: colors.primaryContainer
 
                     Row {
                         anchors.centerIn: parent
@@ -649,17 +702,17 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "space_dashboard"
                             size: 13
-                            color: Colors.onPrimaryContainer
+                            color: colors.onPrimaryContainer
                         }
 
                         Text {
                             id: badgeText
                             anchors.verticalCenter: parent.verticalCenter
-                            text: String(WindowService.windows ? WindowService.windows.length : 0) + " Active"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontLabelSmall
+                            text: String(root.sessionWindows.length) + " Active"
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontLabelSmall
                             font.weight: Font.Bold
-                            color: Colors.onPrimaryContainer
+                            color: colors.onPrimaryContainer
                         }
                     }
                 }
@@ -668,18 +721,18 @@ PanelWindow {
                     height: 22
                     width: escText.implicitWidth + 12
                     radius: 6
-                    color: Qt.rgba(1, 1, 1, Colors.isDarkMode ? 0.08 : 0.12)
+                    color: Qt.rgba(1, 1, 1, colors.isDarkMode ? 0.08 : 0.12)
                     border.width: 1
-                    border.color: Colors.glassBorderSubtle
+                    border.color: colors.glassBorderSubtle
 
                     Text {
                         id: escText
                         anchors.centerIn: parent
                         text: "esc"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.Medium
-                        color: Colors.textMuted
+                        color: colors.textMuted
                     }
                 }
             }
@@ -690,14 +743,14 @@ PanelWindow {
         id: layout
     }
 
-    readonly property int gridMargin: Theme.spaceExtraLarge * 2
-    readonly property int gridGap: Theme.spaceLarge
+    readonly property int gridMargin: theme.spaceExtraLarge * 2
+    readonly property int gridGap: theme.spaceLarge
     readonly property real availW: Math.max(0, root.width - 2 * root.gridMargin)
     readonly property real availH: Math.max(0, root.height - 2 * root.gridMargin - 28)
     readonly property var grid: layout.compute(
         root.availW,
         root.availH,
-        WindowService.windows ? WindowService.windows.length : 0,
+        root.sessionWindows.length,
         { gap: root.gridGap })
     readonly property bool gridOverflow: root.grid.gridH > root.availH
 
@@ -719,7 +772,7 @@ PanelWindow {
         layer.enabled: root.offsetProgress > 0.001 && root.offsetProgress < 0.999
         layer.smooth: true
 
-        Behavior on opacity { NumberAnimation { duration: Theme.animExpressiveFastEffects } }
+        Behavior on opacity { NumberAnimation { duration: theme.animExpressiveFastEffects } }
 
         SmoothGridView {
             id: gridV
@@ -732,7 +785,7 @@ PanelWindow {
             cellWidth: root.grid.cellW + root.gridGap
             cellHeight: root.grid.cellH + root.gridGap
             interactive: contentHeight > height
-            model: WindowService.windows
+            model: root.sessionWindows
 
             delegate: Item {
                 id: cardWrapper
@@ -749,9 +802,9 @@ PanelWindow {
                 opacity: isOtherPicked ? 0.0 : 1.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Theme.animExpressiveFastEffects
+                        duration: theme.animExpressiveFastEffects
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveFastEffects
+                        easing.bezierCurve: theme.curveExpressiveFastEffects
                     }
                 }
 
@@ -759,9 +812,9 @@ PanelWindow {
                 scale: isPicked ? 1.08 : (cardMouse.containsMouse || isKeyboardSelected ? 1.035 : 1.0)
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Theme.animExpressiveFastSpatial
+                        duration: theme.animExpressiveFastSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                        easing.bezierCurve: theme.curveExpressiveFastSpatial
                     }
                 }
 
@@ -769,9 +822,9 @@ PanelWindow {
                     y: (cardMouse.containsMouse || isKeyboardSelected) ? -4 : 0
                     Behavior on y {
                         NumberAnimation {
-                            duration: Theme.animExpressiveFastSpatial
+                            duration: theme.animExpressiveFastSpatial
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                            easing.bezierCurve: theme.curveExpressiveFastSpatial
                         }
                     }
                 }
@@ -779,11 +832,11 @@ PanelWindow {
                 LiquidGlassCard {
                     id: card
                     anchors.fill: parent
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
                     interactive: true
                     hovered: cardMouse.containsMouse || isKeyboardSelected
                     selected: Boolean(modelData.isActive) || isKeyboardSelected
-                    accentGlint: (modelData.isActive || isKeyboardSelected) ? Colors.primary : Colors.glassBorderSpecular
+                    accentGlint: (modelData.isActive || isKeyboardSelected) ? colors.primary : colors.glassBorderSpecular
                     elevation: isPicked ? 24 : (cardMouse.containsMouse || isKeyboardSelected ? 16 : (modelData.isActive ? 8 : 4))
                     showShadow: true
                     showSpecular: true
@@ -792,8 +845,8 @@ PanelWindow {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: Theme.padSmall
-                        spacing: Theme.spaceSmall
+                        anchors.margins: theme.padSmall
+                        spacing: theme.spaceSmall
 
                         // Thumbnail well: concentric inner radius
                         // R_inner = R_outer - padding (AGENTS.md glass rule).
@@ -803,23 +856,23 @@ PanelWindow {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Theme.radiusGlassCard - Theme.padSmall
-                                color: Colors.surfaceContainerLowest
+                                radius: theme.radiusGlassCard - theme.padSmall
+                                color: colors.surfaceContainerLowest
                                 border.width: 1
                                 border.color: (cardMouse.containsMouse || isKeyboardSelected)
-                                    ? Qt.alpha(Colors.primary, 0.45)
+                                    ? Qt.alpha(colors.primary, 0.45)
                                     : (modelData.isActive
-                                        ? Qt.alpha(Colors.primary, 0.25)
-                                        : (Colors.isDarkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)))
+                                        ? Qt.alpha(colors.primary, 0.25)
+                                        : (colors.isDarkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)))
                                 clip: true
 
-                                Behavior on border.color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+                                Behavior on border.color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
                                 LiveWindowThumbnail {
                                     id: thumb
                                     anchors.fill: parent
                                     anchors.margins: 1
-                                    source: (WindowService.overviewThumbnails || {})[String(modelData.id)] || ""
+                                    source: root.sessionThumbnails[String(modelData.id)] || ""
                                     identity: modelData.id
                                     fillMode: Image.PreserveAspectFit
                                 }
@@ -828,7 +881,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     text: "wallpaper"
                                     size: 28
-                                    color: Colors.textOnSurfaceVariant
+                                    color: colors.textOnSurfaceVariant
                                     visible: !thumb.hasImage
                                 }
 
@@ -838,7 +891,7 @@ PanelWindow {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     height: 1
-                                    color: Qt.rgba(1, 1, 1, Colors.isDarkMode ? 0.16 : 0.35)
+                                    color: Qt.rgba(1, 1, 1, colors.isDarkMode ? 0.16 : 0.35)
                                 }
                             }
                         }
@@ -847,7 +900,7 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 22
-                            spacing: Theme.spaceSmall
+                            spacing: theme.spaceSmall
 
                             Item {
                                 Layout.preferredWidth: 18
@@ -855,7 +908,7 @@ PanelWindow {
 
                                 Image {
                                     anchors.fill: parent
-                                    source: Config.iconUrl(modelData.iconName)
+                                    source: (shellState !== null ? shellState.iconUrl(modelData.iconName) : "")
                                     fillMode: Image.PreserveAspectFit
                                     visible: status === Image.Ready
                                 }
@@ -864,7 +917,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     text: modelData.materialIcon ? modelData.materialIcon : "window"
                                     size: 15
-                                    color: Colors.primary
+                                    color: colors.primary
                                     visible: !parent.children[0].visible
                                 }
                             }
@@ -874,10 +927,10 @@ PanelWindow {
                                 text: (modelData.title && modelData.title.trim() !== "")
                                     ? modelData.title
                                     : (modelData.appName || "")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontLabelSmall
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontLabelSmall
                                 font.weight: modelData.isActive ? Font.Bold : Font.Medium
-                                color: modelData.isActive ? Colors.primary : Colors.textOnSurface
+                                color: modelData.isActive ? colors.primary : colors.textOnSurface
                                 elide: Text.ElideRight
                             }
 
@@ -887,7 +940,7 @@ PanelWindow {
                                 Layout.preferredWidth: 6
                                 Layout.preferredHeight: 6
                                 radius: 3
-                                color: Colors.primary
+                                color: colors.primary
                             }
                         }
                     }
@@ -897,38 +950,38 @@ PanelWindow {
                         id: closeBtn
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        anchors.margins: Math.round(Theme.padSmall * 0.75)
+                        anchors.margins: Math.round(theme.padSmall * 0.75)
                         width: 22
                         height: 22
                         radius: 11
                         z: 50
                         color: closeMouse.containsMouse
-                            ? Colors.accentError
-                            : (Colors.isDarkMode ? Qt.rgba(0.12, 0.12, 0.16, 0.85) : Qt.rgba(1.0, 1.0, 1.0, 0.90))
+                            ? colors.accentError
+                            : (colors.isDarkMode ? Qt.rgba(0.12, 0.12, 0.16, 0.85) : Qt.rgba(1.0, 1.0, 1.0, 0.90))
                         border.width: 1
                         border.color: closeMouse.containsMouse
-                            ? Colors.accentOnError
-                            : (Colors.isDarkMode ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.12))
+                            ? colors.accentOnError
+                            : (colors.isDarkMode ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.12))
 
                         opacity: cardMouse.containsMouse ? 1.0 : 0.0
                         scale: cardMouse.containsMouse ? (closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.10 : 1.0)) : 0.70
                         visible: opacity > 0.01
 
-                        Behavior on opacity { NumberAnimation { duration: Theme.animExpressiveFastEffects } }
+                        Behavior on opacity { NumberAnimation { duration: theme.animExpressiveFastEffects } }
                         Behavior on scale {
                             NumberAnimation {
-                                duration: Theme.animExpressiveFastSpatial
+                                duration: theme.animExpressiveFastSpatial
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                                easing.bezierCurve: theme.curveExpressiveFastSpatial
                             }
                         }
-                        Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+                        Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
                         MaterialIcon {
                             anchors.centerIn: parent
                             text: "close"
                             size: 13
-                            color: closeMouse.containsMouse ? Colors.accentOnError : Colors.textOnSurface
+                            color: closeMouse.containsMouse ? colors.accentOnError : colors.textOnSurface
                         }
 
                         MouseArea {
@@ -938,7 +991,7 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => {
                                 mouse.accepted = true;
-                                WindowService.closeWindow(modelData.id);
+                                root.closeSessionWindow(modelData.id);
                             }
                         }
                     }
@@ -951,8 +1004,8 @@ PanelWindow {
                         onPositionChanged: root.selectedGridIndex = index
                         onClicked: {
                             root.pickedWindowId = String(modelData.id);
-                            WindowService.activateWindow(modelData.id);
-                            Config.closeOverview();
+                            root.activateSessionWindow(modelData.id);
+                            root.closeOverview();
                         }
                     }
                 }
@@ -962,23 +1015,23 @@ PanelWindow {
         // Empty state: an empty overview is an invitation, not a void.
         Column {
             anchors.centerIn: parent
-            spacing: Theme.spaceMedium
-            visible: WindowService.windows.length === 0
+            spacing: theme.spaceMedium
+            visible: root.sessionWindows.length === 0
 
             MaterialIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "space_dashboard"
                 size: 44
-                color: Colors.textOnSurfaceVariant
+                color: colors.textOnSurfaceVariant
             }
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "No open windows"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBodyMedium
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontBodyMedium
                 font.weight: Font.Medium
-                color: Colors.textOnSurfaceVariant
+                color: colors.textOnSurfaceVariant
             }
         }
     }
@@ -1014,33 +1067,33 @@ PanelWindow {
             y: (root.searchQuery.length > 0 || root.isCommandMode) ? 0 : 16
             Behavior on y {
                 NumberAnimation {
-                    duration: Theme.animExpressiveFastSpatial
+                    duration: theme.animExpressiveFastSpatial
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                    easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                 }
             }
         }
 
         Behavior on height {
             NumberAnimation {
-                duration: Theme.animExpressiveFastSpatial
+                duration: theme.animExpressiveFastSpatial
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                easing.bezierCurve: theme.curveExpressiveDefaultSpatial
             }
         }
-        Behavior on opacity { NumberAnimation { duration: Theme.animExpressiveFastEffects } }
+        Behavior on opacity { NumberAnimation { duration: theme.animExpressiveFastEffects } }
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.animExpressiveFastSpatial
+                duration: theme.animExpressiveFastSpatial
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                easing.bezierCurve: theme.curveExpressiveDefaultSpatial
             }
         }
 
         LiquidGlassCard {
             id: searchCard
             anchors.fill: parent
-            radius: Theme.radiusGlassModal
+            radius: theme.radiusGlassModal
             elevation: 16
             showShadow: true
             showSpecular: true
@@ -1080,17 +1133,17 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: section === "window" ? "space_dashboard" : (section === "command" ? "terminal" : "apps")
                             size: 14
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: section === "window" ? "OPEN WINDOWS" : (section === "command" ? "COMMANDS" : "APPLICATIONS")
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
                             font.weight: Font.Bold
                             font.letterSpacing: 0.8
-                            color: Colors.textMuted
+                            color: colors.textMuted
                         }
 
                         Rectangle {
@@ -1098,16 +1151,16 @@ PanelWindow {
                             height: 16
                             width: secBadge.implicitWidth + 8
                             radius: 8
-                            color: Qt.rgba(1, 1, 1, Colors.isDarkMode ? 0.08 : 0.12)
+                            color: Qt.rgba(1, 1, 1, colors.isDarkMode ? 0.08 : 0.12)
 
                             Text {
                                 id: secBadge
                                 anchors.centerIn: parent
                                 text: String(section === "window" ? root.matchingWindows.length : (section === "command" ? root.matchingCommands.length : root.matchingInstalledApps.length))
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 10
                                 font.weight: Font.Bold
-                                color: Colors.textMuted
+                                color: colors.textMuted
                             }
                         }
                     }
@@ -1123,25 +1176,25 @@ PanelWindow {
                     readonly property bool isCommand: modelData.type === "command"
                     width: resultsList.width
                     height: isWindow ? 58 : 50
-                    radius: Theme.radiusGlassItem
+                    radius: theme.radiusGlassItem
                     color: isSelected
-                        ? Colors.glassCardActive
-                        : (rowMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                        ? colors.glassCardActive
+                        : (rowMouse.containsMouse ? colors.glassCardHover : "transparent")
                     border.color: isSelected
-                        ? Colors.glassBorderSpecular
-                        : (rowMouse.containsMouse ? Colors.glassBorderSubtle : "transparent")
+                        ? colors.glassBorderSpecular
+                        : (rowMouse.containsMouse ? colors.glassBorderSubtle : "transparent")
                     border.width: isSelected ? 1.5 : 1
 
                     scale: rowMouse.pressed ? 0.985 : (rowMouse.containsMouse ? 1.008 : 1.0)
                     Behavior on scale {
                         NumberAnimation {
-                            duration: Theme.animExpressiveFastSpatial
+                            duration: theme.animExpressiveFastSpatial
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                            easing.bezierCurve: theme.curveExpressiveFastSpatial
                         }
                     }
-                    Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+                    Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
+                    Behavior on border.color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
                     RowLayout {
                         anchors.fill: parent
@@ -1159,16 +1212,16 @@ PanelWindow {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 8
-                                color: Colors.surfaceContainerLowest
+                                color: colors.surfaceContainerLowest
                                 border.width: 1
-                                border.color: isSelected ? Qt.alpha(Colors.primary, 0.45) : Qt.rgba(1, 1, 1, 0.10)
+                                border.color: isSelected ? Qt.alpha(colors.primary, 0.45) : Qt.rgba(1, 1, 1, 0.10)
                                 clip: true
 
                                 LiveWindowThumbnail {
                                     id: rowThumb
                                     anchors.fill: parent
                                     anchors.margins: 1
-                                    source: (WindowService.overviewThumbnails || {})[String(modelData.data.id)] || ""
+                                    source: root.sessionThumbnails[String(modelData.data.id)] || ""
                                     identity: modelData.data.id
                                     fillMode: Image.PreserveAspectFit
                                 }
@@ -1177,7 +1230,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     text: "wallpaper"
                                     size: 20
-                                    color: Colors.textOnSurfaceVariant
+                                    color: colors.textOnSurfaceVariant
                                     visible: !rowThumb.hasImage
                                 }
                             }
@@ -1191,14 +1244,14 @@ PanelWindow {
                                 width: 18
                                 height: 18
                                 radius: 4
-                                color: Colors.surfaceContainer
+                                color: colors.surfaceContainer
                                 border.width: 1
-                                border.color: Colors.glassBorderSubtle
+                                border.color: colors.glassBorderSubtle
 
                                 Image {
                                     anchors.fill: parent
                                     anchors.margins: 2
-                                    source: Config.iconUrl(modelData.data.iconName)
+                                    source: (shellState !== null ? shellState.iconUrl(modelData.data.iconName) : "")
                                     fillMode: Image.PreserveAspectFit
                                     visible: status === Image.Ready
                                 }
@@ -1207,7 +1260,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     text: modelData.data.materialIcon || "window"
                                     size: 11
-                                    color: Colors.primary
+                                    color: colors.primary
                                     visible: !parent.children[0].visible
                                 }
                             }
@@ -1222,7 +1275,7 @@ PanelWindow {
 
                             Image {
                                 anchors.fill: parent
-                                source: Config.iconUrl(modelData.data.icon)
+                                source: (shellState !== null ? shellState.iconUrl(modelData.data.icon) : "")
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
                                 mipmap: true
@@ -1237,7 +1290,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 text: "rocket_launch"
                                 size: 22
-                                color: isSelected ? Colors.primary : Colors.textMuted
+                                color: isSelected ? colors.primary : colors.textMuted
                                 visible: !parent.children[0].visible
                             }
                         }
@@ -1252,15 +1305,15 @@ PanelWindow {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 8
-                                color: isSelected ? Colors.primary : Colors.surfaceContainer
+                                color: isSelected ? colors.primary : colors.surfaceContainer
                                 border.width: 1
-                                border.color: isSelected ? "transparent" : Colors.glassBorderSubtle
+                                border.color: isSelected ? "transparent" : colors.glassBorderSubtle
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     text: (modelData.data && modelData.data.icon) ? modelData.data.icon : "terminal"
                                     size: 18
-                                    color: isSelected ? Colors.onPrimary : Colors.primary
+                                    color: isSelected ? colors.onPrimary : colors.primary
                                 }
                             }
                         }
@@ -1275,10 +1328,10 @@ PanelWindow {
                                 text: resultRow.isWindow
                                     ? ((modelData.data.title && modelData.data.title.trim() !== "") ? modelData.data.title : (modelData.data.appName || "Window"))
                                     : (resultRow.isCommand ? (modelData.data.name || "Command") : (modelData.data.name || "Application"))
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 13
                                 font.weight: isSelected ? Font.Bold : Font.DemiBold
-                                color: isSelected ? "#FFFFFF" : Colors.textOnSurface
+                                color: isSelected ? "#FFFFFF" : colors.textOnSurface
                                 elide: Text.ElideRight
                             }
 
@@ -1289,9 +1342,9 @@ PanelWindow {
                                     : (resultRow.isCommand
                                         ? (modelData.data.description + (modelData.data.aliases && modelData.data.aliases.length > 0 ? (" · >" + modelData.data.aliases[0]) : ""))
                                         : (modelData.data.comment || modelData.data.exec || ""))
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
-                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : Colors.textMuted
+                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : colors.textMuted
                                 elide: Text.ElideRight
                             }
                         }
@@ -1301,9 +1354,9 @@ PanelWindow {
                             height: 26
                             width: ctaText.implicitWidth + 16
                             radius: 13
-                            color: isSelected ? Colors.primaryContainer : Qt.rgba(1, 1, 1, Colors.isDarkMode ? 0.06 : 0.08)
+                            color: isSelected ? colors.primaryContainer : Qt.rgba(1, 1, 1, colors.isDarkMode ? 0.06 : 0.08)
                             border.width: isSelected ? 0 : 1
-                            border.color: Colors.glassBorderSubtle
+                            border.color: colors.glassBorderSubtle
 
                             Text {
                                 id: ctaText
@@ -1311,10 +1364,10 @@ PanelWindow {
                                 text: isSelected
                                     ? (resultRow.isWindow ? "Switch ↵" : (resultRow.isCommand ? "Run ↵" : "Launch ↵"))
                                     : (resultRow.isWindow ? "Window" : (resultRow.isCommand ? "Command" : "App"))
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 font.weight: isSelected ? Font.Bold : Font.Medium
-                                color: isSelected ? Colors.onPrimaryContainer : Colors.textMuted
+                                color: isSelected ? colors.onPrimaryContainer : colors.textMuted
                             }
                         }
                     }
@@ -1336,23 +1389,23 @@ PanelWindow {
             // Empty state if no results match query
             Column {
                 anchors.centerIn: parent
-                spacing: Theme.spaceMedium
+                spacing: theme.spaceMedium
                 visible: (root.searchQuery.length > 0 || root.isCommandMode) && root.searchResults.length === 0
 
                 MaterialIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: root.isCommandMode ? "terminal" : "search_off"
                     size: 40
-                    color: Colors.textMuted
+                    color: colors.textMuted
                 }
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: root.isCommandMode ? "No matching commands" : "No matching windows or applications"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodyMedium
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodyMedium
                     font.weight: Font.DemiBold
-                    color: Colors.textOnSurface
+                    color: colors.textOnSurface
                 }
 
                 Text {
@@ -1360,9 +1413,9 @@ PanelWindow {
                     text: root.isCommandMode
                         ? "Try >wallpaper, >scheme, >mode, >settings, or >exit"
                         : "Try searching with a different name or keyword"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodySmall
-                    color: Colors.textMuted
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodySmall
+                    color: colors.textMuted
                 }
             }
         }

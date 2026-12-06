@@ -78,7 +78,9 @@ pub fn surface(dir: &Path) -> DynResult<Surface> {
     }
     surface.members.sort();
     surface.members.dedup();
-    surface.deprecations.sort_by(|a, b| (a.owner.clone(), a.member.clone()).cmp(&(b.owner.clone(), b.member.clone())));
+    surface.deprecations.sort_by(|a, b| {
+        (a.owner.clone(), a.member.clone()).cmp(&(b.owner.clone(), b.member.clone()))
+    });
     Ok(surface)
 }
 
@@ -157,7 +159,9 @@ fn parse_deprecation(owner: &str, comment: &str) -> Option<Deprecation> {
     let mut index = 0;
     while index + 1 < tokens.len() + 1 {
         let Some(key) = tokens.get(index) else { break };
-        let Some(value) = tokens.get(index + 1) else { break };
+        let Some(value) = tokens.get(index + 1) else {
+            break;
+        };
         match key.trim_end_matches(':') {
             "member" => member = (*value).to_string(),
             "level" => level = value.parse().ok(),
@@ -255,7 +259,12 @@ pub fn validate_deprecations(surface: &Surface, floor: u32) -> DynResult<()> {
 }
 
 /// Render `docs/APPKIT-API.md`: the surface, the level history, and the deprecation table.
-pub fn render(surface: &Surface, level: u32, floor: u32, releases: &BTreeMap<u32, String>) -> String {
+pub fn render(
+    surface: &Surface,
+    level: u32,
+    floor: u32,
+    releases: &BTreeMap<u32, String>,
+) -> String {
     let mut out = String::new();
     out.push_str("# AppKit API\n\n");
     out.push_str(
@@ -276,7 +285,10 @@ level it was built against (`kernelApi`); the shell loads it when `floor <= kern
     out.push_str("\n## Surface\n\nEvery row is frozen at the current level and may only change with a level decision.\n\n");
     out.push_str("| Owner | Kind | Member |\n| --- | --- | --- |\n");
     for member in &surface.members {
-        out.push_str(&format!("| {} | {} | {} |\n", member.owner, member.kind, member.name));
+        out.push_str(&format!(
+            "| {} | {} | {} |\n",
+            member.owner, member.kind, member.name
+        ));
     }
 
     out.push_str("\n## Deprecations\n\n");
@@ -287,7 +299,11 @@ level it was built against (`kernelApi`); the shell loads it when `floor <= kern
         for deprecation in &surface.deprecations {
             out.push_str(&format!(
                 "| {} | {} | {} | {} | {} |\n",
-                deprecation.owner, deprecation.member, deprecation.level, deprecation.removal, deprecation.reason
+                deprecation.owner,
+                deprecation.member,
+                deprecation.level,
+                deprecation.removal,
+                deprecation.reason
             ));
         }
     }
@@ -372,7 +388,11 @@ mod tests {
     #[test]
     fn drift_names_both_directions() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("A.qml"), "QtObject {\n    property int kept: 1\n}\n").unwrap();
+        std::fs::write(
+            dir.path().join("A.qml"),
+            "QtObject {\n    property int kept: 1\n}\n",
+        )
+        .unwrap();
         let surface = surface(dir.path()).unwrap();
         let drift = check("A property kept\nA property gone\n", &surface);
         // `kept` is recorded, so only the type itself is new.
@@ -386,7 +406,11 @@ mod tests {
     #[test]
     fn an_unchanged_surface_has_no_drift() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("A.qml"), "QtObject {\n    property int x: 1\n}\n").unwrap();
+        std::fs::write(
+            dir.path().join("A.qml"),
+            "QtObject {\n    property int x: 1\n}\n",
+        )
+        .unwrap();
         let surface = surface(dir.path()).unwrap();
         let recorded: String = surface.members.iter().map(|m| m.line() + "\n").collect();
         assert!(check(&recorded, &surface).is_empty());

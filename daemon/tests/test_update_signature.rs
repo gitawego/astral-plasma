@@ -76,7 +76,14 @@ fn an_unsigned_release_is_reported_as_unsigned_not_as_verified() {
 #[test]
 fn a_malformed_signature_is_an_error_not_a_pass() {
     let manifest = fixture("signed-manifest.json");
-    let err = verify_signature(&manifest, "not-a-minisign-signature", PINNED_MINISIGN_KEY.unwrap())
-        .expect_err("garbage must be refused");
-    assert!(err.to_string().to_lowercase().contains("signature"), "{err}");
+    let err = verify_signature(
+        &manifest,
+        "not-a-minisign-signature",
+        PINNED_MINISIGN_KEY.unwrap(),
+    )
+    .expect_err("garbage must be refused");
+    assert!(
+        err.to_string().to_lowercase().contains("signature"),
+        "{err}"
+    );
 }

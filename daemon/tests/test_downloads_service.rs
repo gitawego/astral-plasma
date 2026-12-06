@@ -4,8 +4,12 @@
 //! contract: normalised snapshot grouping, one task per URL line, pause/resume/
 //! cancel/delete-partial/remove/retry verb mapping, defaults filled from settings.
 
-use astral_plasma::application::download_service::{DownloadsPort, DownloadsSnapshot, DownloadsUseCase};
-use astral_plasma::domain::downloads::{DownloadStatus, DownloadTask, EngineSettings, NewDownloadOptions};
+use astral_plasma::application::download_service::{
+    DownloadsPort, DownloadsSnapshot, DownloadsUseCase,
+};
+use astral_plasma::domain::downloads::{
+    DownloadStatus, DownloadTask, EngineSettings, NewDownloadOptions,
+};
 use astral_plasma::domain::ports::DynResult;
 use std::sync::{Arc, Mutex};
 
@@ -35,7 +39,10 @@ struct FakePort {
 
 impl FakePort {
     fn with_raw(raw: Vec<serde_json::Value>) -> Self {
-        Self { raw: Mutex::new(raw), ..Default::default() }
+        Self {
+            raw: Mutex::new(raw),
+            ..Default::default()
+        }
     }
 
     /// A machine the download manager cannot start anything on.
@@ -91,11 +98,17 @@ impl DownloadsPort for FakePort {
         Ok(self.raw.lock().unwrap().clone())
     }
     fn add_uri(&self, url: &str, opts: &NewDownloadOptions) -> DynResult<String> {
-        self.added.lock().unwrap().push((url.to_string(), opts.clone()));
+        self.added
+            .lock()
+            .unwrap()
+            .push((url.to_string(), opts.clone()));
         Ok(format!("gid-{}", url.len()))
     }
     fn control(&self, verb: &str, gid: &str) -> DynResult<()> {
-        self.calls.lock().unwrap().push((verb.to_string(), gid.to_string()));
+        self.calls
+            .lock()
+            .unwrap()
+            .push((verb.to_string(), gid.to_string()));
         Ok(())
     }
     fn change_options(
@@ -114,7 +127,10 @@ impl DownloadsPort for FakePort {
         Ok("gid-new".to_string())
     }
     fn purge(&self) -> DynResult<()> {
-        self.calls.lock().unwrap().push(("purgeDownloadResult".to_string(), String::new()));
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("purgeDownloadResult".to_string(), String::new()));
         Ok(())
     }
     fn secret(&self) -> DynResult<String> {
@@ -177,8 +193,16 @@ fn test_snapshot_groups_and_aggregates() {
     ]);
     let snap: DownloadsSnapshot = uc.snapshot().expect("snapshot");
     assert_eq!(snap.active.len(), 1);
-    assert_eq!(snap.waiting.len(), 2, "waiting + paused share the queued segment");
-    assert_eq!(snap.stopped.len(), 2, "complete + error share the stopped segment");
+    assert_eq!(
+        snap.waiting.len(),
+        2,
+        "waiting + paused share the queued segment"
+    );
+    assert_eq!(
+        snap.stopped.len(),
+        2,
+        "complete + error share the stopped segment"
+    );
     assert_eq!(snap.total.active_count, 3);
     assert_eq!(snap.total.total_length, 500);
     assert_eq!(snap.total.completed_length, 140);
@@ -189,7 +213,10 @@ fn test_snapshot_groups_and_aggregates() {
 fn test_add_urls_fans_out_one_task_per_line_with_defaults() {
     let (uc, port) = use_case(vec![]);
     let gids = uc
-        .add_urls("https://h/a.iso\n\nhttps://h/b.iso\n", NewDownloadOptions::default())
+        .add_urls(
+            "https://h/a.iso\n\nhttps://h/b.iso\n",
+            NewDownloadOptions::default(),
+        )
         .expect("add");
     assert_eq!(gids.len(), 2);
     let added = port.added.lock().unwrap();
@@ -211,7 +238,11 @@ fn test_add_urls_respects_per_add_override() {
     let (uc, port) = use_case(vec![]);
     uc.add_urls(
         "https://h/a.iso",
-        NewDownloadOptions { dir: Some("/tmp/x".into()), split: Some(9), ..Default::default() },
+        NewDownloadOptions {
+            dir: Some("/tmp/x".into()),
+            split: Some(9),
+            ..Default::default()
+        },
     )
     .expect("add");
     let added = port.added.lock().unwrap();
@@ -231,8 +262,14 @@ fn test_verbs_map_to_aria2_methods() {
     let calls = port.calls.lock().unwrap().clone();
     assert!(calls.contains(&("pause".into(), "g1".into())));
     assert!(calls.contains(&("unpause".into(), "g1".into())));
-    assert!(calls.contains(&("remove".into(), "g1".into())), "cancel keeps partial (D5)");
-    assert!(calls.contains(&("forceRemove".into(), "g2".into())), "cancel-delete drops partial (D5)");
+    assert!(
+        calls.contains(&("remove".into(), "g1".into())),
+        "cancel keeps partial (D5)"
+    );
+    assert!(
+        calls.contains(&("forceRemove".into(), "g2".into())),
+        "cancel-delete drops partial (D5)"
+    );
     assert!(calls.contains(&("removeDownloadResult".into(), "g3".into())));
     assert!(calls.iter().any(|(v, _)| v == "purgeDownloadResult"));
 }
@@ -264,10 +301,19 @@ fn test_set_parts_clamps_and_raises_the_server_cap() {
     let calls = port.changed_options();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, "g1");
-    assert_eq!(calls[0].1.get("split").and_then(|v| v.as_str()), Some("8"),
-        "split is what aria2 opens");
-    assert_eq!(calls[0].1.get("max-connection-per-server").and_then(|v| v.as_str()), Some("8"),
-        "the per-server cap must not throttle the requested parts");
+    assert_eq!(
+        calls[0].1.get("split").and_then(|v| v.as_str()),
+        Some("8"),
+        "split is what aria2 opens"
+    );
+    assert_eq!(
+        calls[0]
+            .1
+            .get("max-connection-per-server")
+            .and_then(|v| v.as_str()),
+        Some("8"),
+        "the per-server cap must not throttle the requested parts"
+    );
 
     // Same 1..=16 clamp as the add sheet: a hand-typed value cannot escape it.
     uc.set_parts("g1", 0).expect("clamp low");
@@ -309,20 +355,34 @@ fn test_reconcile_history_persists_stopped_and_purges() {
     }
 
     impl DownloadsPort for MockHistoryPort {
-        fn ensure_running(&self, _settings: &EngineSettings) -> DynResult<bool> { Ok(false) }
+        fn ensure_running(&self, _settings: &EngineSettings) -> DynResult<bool> {
+            Ok(false)
+        }
         fn fetch_raw(&self) -> DynResult<Vec<serde_json::Value>> {
             Ok(self.raw.lock().unwrap().clone())
         }
-        fn add_uri(&self, _url: &str, _opts: &NewDownloadOptions) -> DynResult<String> { Ok("g".into()) }
-        fn control(&self, _verb: &str, _gid: &str) -> DynResult<()> { Ok(()) }
+        fn add_uri(&self, _url: &str, _opts: &NewDownloadOptions) -> DynResult<String> {
+            Ok("g".into())
+        }
+        fn control(&self, _verb: &str, _gid: &str) -> DynResult<()> {
+            Ok(())
+        }
         fn change_options(
             &self,
             _gid: &str,
             _options: &serde_json::Map<String, serde_json::Value>,
-        ) -> DynResult<()> { Ok(()) }
-        fn retry(&self, _gid: &str, _opts: &NewDownloadOptions) -> DynResult<String> { Ok("g".into()) }
-        fn purge(&self) -> DynResult<()> { Ok(()) }
-        fn secret(&self) -> DynResult<String> { Ok("s".into()) }
+        ) -> DynResult<()> {
+            Ok(())
+        }
+        fn retry(&self, _gid: &str, _opts: &NewDownloadOptions) -> DynResult<String> {
+            Ok("g".into())
+        }
+        fn purge(&self) -> DynResult<()> {
+            Ok(())
+        }
+        fn secret(&self) -> DynResult<String> {
+            Ok("s".into())
+        }
         fn load_history(&self) -> DynResult<DownloadHistory> {
             Ok(self.history.lock().unwrap().clone())
         }
@@ -350,7 +410,11 @@ fn test_reconcile_history_persists_stopped_and_purges() {
     let uc = DownloadsUseCase::with_defaults(port.clone(), "/home/user/Downloads".into(), 4);
     let snap = uc.snapshot().expect("snapshot");
 
-    assert_eq!(snap.stopped.len(), 1, "Completed aria2 task appears in stopped tasks");
+    assert_eq!(
+        snap.stopped.len(),
+        1,
+        "Completed aria2 task appears in stopped tasks"
+    );
     assert_eq!(snap.stopped[0].name, "omarchy-4.0.4.iso");
     assert_eq!(snap.stopped[0].status, DownloadStatus::Complete);
 
@@ -362,13 +426,21 @@ fn test_reconcile_history_persists_stopped_and_purges() {
     // Aria2 restarts, so raw is now empty, but history restores the finished download
     *port.raw.lock().unwrap() = vec![];
     let snap2 = uc.snapshot().expect("snapshot after aria2 restart");
-    assert_eq!(snap2.stopped.len(), 1, "Persistent history restores the finished download");
+    assert_eq!(
+        snap2.stopped.len(),
+        1,
+        "Persistent history restores the finished download"
+    );
     assert_eq!(snap2.stopped[0].name, "omarchy-4.0.4.iso");
 
     // Dismiss via remove_result
     uc.remove_result("aria-1").expect("remove");
     let after_remove = uc.snapshot().expect("snapshot after remove");
-    assert_eq!(after_remove.stopped.len(), 0, "Dismissed task is no longer in stopped tasks");
+    assert_eq!(
+        after_remove.stopped.len(),
+        0,
+        "Dismissed task is no longer in stopped tasks"
+    );
 
     // Re-add to history and test purge
     *port.raw.lock().unwrap() = vec![serde_json::json!({
@@ -383,9 +455,12 @@ fn test_reconcile_history_persists_stopped_and_purges() {
     let _ = uc.snapshot();
     assert_eq!(port.history.lock().unwrap().items.len(), 1);
     uc.purge_results().expect("purge");
-    assert_eq!(port.history.lock().unwrap().items.len(), 0, "purge clears history completely");
+    assert_eq!(
+        port.history.lock().unwrap().items.len(),
+        0,
+        "purge clears history completely"
+    );
 }
-
 
 // ============================================================================
 // No engine installed
@@ -424,13 +499,20 @@ fn test_snapshot_without_the_engine_is_history_only_and_names_the_install() {
 
     let snap = uc.snapshot().expect("a missing engine is not an error");
 
-    assert!(!snap.aria_available, "the shell must learn the engine is missing");
+    assert!(
+        !snap.aria_available,
+        "the shell must learn the engine is missing"
+    );
     assert_eq!(
         snap.aria_install_command.as_deref(),
         Some("sudo pacman -S aria2"),
         "the install command is what the banner and the button copy"
     );
-    assert_eq!(port.fetch_calls(), 0, "a missing engine must not be talked to");
+    assert_eq!(
+        port.fetch_calls(),
+        0,
+        "a missing engine must not be talked to"
+    );
     assert!(snap.active.is_empty() && snap.waiting.is_empty());
     assert_eq!(
         snap.stopped.iter().filter(|t| t.gid == "done-1").count(),
@@ -512,7 +594,10 @@ fn test_engine_status_reports_version_and_whether_installing_is_possible() {
     let absent_uc = DownloadsUseCase::with_defaults(absent, "/dl".into(), 4);
     let absent_status = absent_uc.engine_status().expect("status");
     assert!(!absent_status.installed && absent_status.version.is_none());
-    assert!(!absent_status.installable, "no polkit = guide instead of prompt");
+    assert!(
+        !absent_status.installable,
+        "no polkit = guide instead of prompt"
+    );
     let snap = absent_uc.snapshot().expect("snapshot");
     assert!(!snap.aria_available && !snap.aria_installable);
 }
@@ -530,7 +615,12 @@ fn test_install_engine_runs_the_distribution_install_through_polkit() {
     assert!(report.installed);
     assert_eq!(
         port.privileged_calls(),
-        vec![vec!["pacman".to_string(), "-S".to_string(), "--noconfirm".to_string(), "aria2".to_string()]],
+        vec![vec![
+            "pacman".to_string(),
+            "-S".to_string(),
+            "--noconfirm".to_string(),
+            "aria2".to_string()
+        ]],
         "searched in the fake os-release, package manager and flags included"
     );
     assert!(!report.message.is_empty());
@@ -542,7 +632,9 @@ fn test_install_engine_without_polkit_guides_instead_of_prompting() {
     port.set_os_release("ID=arch\n");
     let uc = DownloadsUseCase::with_defaults(port.clone(), "/dl".into(), 4);
 
-    let report = uc.install_engine().expect("install reports, never fails hard");
+    let report = uc
+        .install_engine()
+        .expect("install reports, never fails hard");
 
     assert_eq!(report.outcome, "no_agent");
     assert!(
@@ -550,7 +642,10 @@ fn test_install_engine_without_polkit_guides_instead_of_prompting() {
         "the manual command has to be in the message: {}",
         report.message
     );
-    assert!(port.privileged_calls().is_empty(), "nothing may be spawned without a prompt");
+    assert!(
+        port.privileged_calls().is_empty(),
+        "nothing may be spawned without a prompt"
+    );
 }
 
 #[test]
@@ -563,7 +658,11 @@ fn test_install_engine_maps_a_dismissed_prompt_to_guidance() {
     let report = uc.install_engine().expect("install reports");
 
     assert_eq!(report.outcome, "dismissed");
-    assert!(report.message.contains("sudo apt install aria2"), "{}", report.message);
+    assert!(
+        report.message.contains("sudo apt install aria2"),
+        "{}",
+        report.message
+    );
 }
 
 #[test]
@@ -574,8 +673,15 @@ fn test_install_engine_on_an_unknown_distribution_points_at_upstream() {
 
     let report = uc.install_engine().expect("install reports");
 
-    assert!(report.message.contains("aria2.github.io"), "{}", report.message);
-    assert!(port.privileged_calls().is_empty(), "no invented package manager");
+    assert!(
+        report.message.contains("aria2.github.io"),
+        "{}",
+        report.message
+    );
+    assert!(
+        port.privileged_calls().is_empty(),
+        "no invented package manager"
+    );
 }
 
 #[test]
@@ -589,14 +695,19 @@ fn test_engine_settings_reach_the_running_engine_and_are_clamped() {
         .expect("applied");
     let applied = port.applied_settings();
     assert_eq!(applied.len(), 1);
-    assert_eq!(applied[0].max_concurrent_downloads, 16, "clamped on the way out");
+    assert_eq!(
+        applied[0].max_concurrent_downloads, 16,
+        "clamped on the way out"
+    );
     assert_eq!(applied[0].speed_limit_kbps, 42);
 
     // A missing engine is not an error: there is nothing to reconfigure, and the
     // settings are picked up at the next spawn.
     let absent = Arc::new(FakePort::with_engine_status(false, None, true));
     let absent_uc = DownloadsUseCase::with_defaults(absent.clone(), "/dl".into(), 4);
-    let report = absent_uc.apply_engine_settings(&EngineSettings::default()).expect("no-op");
+    let report = absent_uc
+        .apply_engine_settings(&EngineSettings::default())
+        .expect("no-op");
     assert!(!report.applied);
     assert!(report.reason.is_some());
     assert!(absent.applied_settings().is_empty());

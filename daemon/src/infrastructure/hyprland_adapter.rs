@@ -4,8 +4,8 @@ use crate::domain::model::{
     OutputGeometry, SessionConnectionState, UserIntent, Window, Workspace,
 };
 use crate::domain::ports::{
-    CompositorEffectsPort, DesktopSessionPort, DynResult, FocusPort, OutputPort,
-    WindowManagerPort, WorkspacePort,
+    CompositorEffectsPort, DesktopSessionPort, DynResult, FocusPort, OutputPort, WindowManagerPort,
+    WorkspacePort,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -174,7 +174,11 @@ impl WindowManagerPort for HyprlandAdapter {
                 "",
             );
 
-            let ws_id = c.get("workspace").and_then(|w| w.get("id")).and_then(|v| v.as_i64()).map(|i| i.to_string());
+            let ws_id = c
+                .get("workspace")
+                .and_then(|w| w.get("id"))
+                .and_then(|v| v.as_i64())
+                .map(|i| i.to_string());
             let desktop_ids = ws_id.map(|s| vec![s]).unwrap_or_default();
 
             let win = Window {
@@ -217,7 +221,9 @@ impl WindowManagerPort for HyprlandAdapter {
 impl WorkspacePort for HyprlandAdapter {
     fn query_desktops(&self) -> DynResult<(String, u32, Vec<Desktop>)> {
         let monitors = self.query_monitors_json()?;
-        let focused_mon = monitors.iter().find(|m| m.get("focused").and_then(|f| f.as_bool()).unwrap_or(false));
+        let focused_mon = monitors
+            .iter()
+            .find(|m| m.get("focused").and_then(|f| f.as_bool()).unwrap_or(false));
         let active_ws_id = focused_mon
             .and_then(|m| m.get("activeWorkspace"))
             .and_then(|w| w.get("id"))
@@ -229,13 +235,21 @@ impl WorkspacePort for HyprlandAdapter {
 
         for w in ws_list {
             let id_num = w.get("id").and_then(|v| v.as_i64()).unwrap_or(1);
-            let name = w.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = w
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let is_active = id_num == active_ws_id;
 
             desktops.push(Desktop {
                 index: id_num.max(1) as u32,
                 id: id_num.to_string(),
-                name: if name.is_empty() { id_num.to_string() } else { name },
+                name: if name.is_empty() {
+                    id_num.to_string()
+                } else {
+                    name
+                },
                 active: is_active,
             });
         }
@@ -260,7 +274,10 @@ impl WorkspacePort for HyprlandAdapter {
     }
 
     fn move_window(&self, window_id: &str, desktop_id: &str) -> DynResult<()> {
-        let cmd = format!("dispatch movetoworkspacesilent {},address:{}", desktop_id, window_id);
+        let cmd = format!(
+            "dispatch movetoworkspacesilent {},address:{}",
+            desktop_id, window_id
+        );
         self.send_command(&cmd)?;
         Ok(())
     }
@@ -272,13 +289,20 @@ impl OutputPort for HyprlandAdapter {
         let mut outputs = Vec::new();
 
         for (idx, m) in monitors.into_iter().enumerate() {
-            let name = m.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = m
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let x = m.get("x").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
             let y = m.get("y").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
             let width = m.get("width").and_then(|v| v.as_i64()).unwrap_or(1920) as u32;
             let height = m.get("height").and_then(|v| v.as_i64()).unwrap_or(1080) as u32;
             let scale = m.get("scale").and_then(|v| v.as_f64()).unwrap_or(1.0);
-            let refresh_rate = m.get("refreshRate").and_then(|v| v.as_f64()).unwrap_or(60.0);
+            let refresh_rate = m
+                .get("refreshRate")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(60.0);
             let focused = m.get("focused").and_then(|v| v.as_bool()).unwrap_or(false);
 
             outputs.push(Output {

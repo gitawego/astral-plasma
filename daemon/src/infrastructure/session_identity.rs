@@ -60,7 +60,10 @@ mod tests {
     fn the_override_wins_over_the_kernel_file() {
         // A kernel boot id is a UUID: the override has to look like one, because
         // anything else is not an identity (see the rejection test above).
-        std::env::set_var(branding::ENV_BOOT_ID, "19b856cd-3601-443d-a12f-dbaef4533265");
+        std::env::set_var(
+            branding::ENV_BOOT_ID,
+            "19b856cd-3601-443d-a12f-dbaef4533265",
+        );
         assert_eq!(
             current_boot_id().as_deref(),
             Some("19b856cd-3601-443d-a12f-dbaef4533265")

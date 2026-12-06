@@ -4,6 +4,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/config"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 SettingsPage {
     id: root
@@ -32,9 +33,9 @@ SettingsPage {
     property bool testMuted: false
     property var testAppStreams: []
 
-    readonly property real masterVolume: testMode ? testVolume : ((typeof PipewireAudio !== "undefined") ? PipewireAudio.volume : 0.5)
-    readonly property bool isMuted: testMode ? testMuted : ((typeof PipewireAudio !== "undefined") ? PipewireAudio.muted : false)
-    readonly property string sinkName: (typeof PipewireAudio !== "undefined" && PipewireAudio.sinkName) ? PipewireAudio.sinkName : "Default Audio Sink"
+    readonly property real masterVolume: testMode ? testVolume : ((typeof AudioPort !== "undefined") ? AudioPort.volume : 0.5)
+    readonly property bool isMuted: testMode ? testMuted : ((typeof AudioPort !== "undefined") ? AudioPort.muted : false)
+    readonly property string sinkName: (typeof AudioPort !== "undefined" && AudioPort.sinkName) ? AudioPort.sinkName : "Default Audio Sink"
 
     property var appStreams: []
 
@@ -115,8 +116,8 @@ SettingsPage {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (!root.testMode && typeof PipewireAudio !== "undefined") {
-                                PipewireAudio.toggleMute();
+                            if (!root.testMode && typeof AudioPort !== "undefined") {
+                                AudioPort.toggleMute();
                             } else {
                                 root.testMuted = !root.testMuted;
                             }
@@ -159,8 +160,8 @@ SettingsPage {
 
                     function setMasterByPos(x) {
                         const ratio = Math.max(0.0, Math.min(1.5, (x / width) * 1.5));
-                        if (!root.testMode && typeof PipewireAudio !== "undefined") {
-                            PipewireAudio.setVolume(ratio);
+                        if (!root.testMode && typeof AudioPort !== "undefined") {
+                            AudioPort.setVolume(ratio);
                         } else {
                             root.testVolume = ratio;
                             root.testMuted = false;

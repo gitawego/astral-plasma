@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 import "./DashboardTabs.js" as DashboardTabs
 import "../../Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -15,10 +15,10 @@ Item {
     /// starts its content clip below this line so the content can never cover
     /// the top border while it slides in.
     property real frameInset: 0
-    /// Layout padding, guarded for the offscreen harness (which does not resolve
-    /// the Theme singleton the same way the shell does).
-    readonly property real padLarge: (typeof Theme !== "undefined" && Theme.padLarge !== undefined)
-        ? Theme.padLarge : 16
+    /// Layout padding, guarded for the offscreen harness (which has no injected
+    /// design port and therefore falls back to the shipped spacing).
+    readonly property real padLarge: (theme.padLarge !== undefined)
+        ? theme.padLarge : 16
     readonly property real targetDropH: cardLayout.implicitHeight > 0
         ? (cardLayout.implicitHeight + root.padLarge * 2)
         : 440
@@ -72,9 +72,9 @@ Item {
         // the one deliberate tab-switch resize. While settled it is frozen.
         enabled: root.tabSwitchHold || !root.isOpen || root.offsetProgress < 0.999
         NumberAnimation {
-            duration: (typeof Theme !== "undefined" && Theme.animExpressiveDefaultSpatial) ? Theme.animExpressiveDefaultSpatial : 500
+            duration: (theme.animExpressiveDefaultSpatial) ? theme.animExpressiveDefaultSpatial : 500
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: (typeof Theme !== "undefined" && Theme.curveExpressiveDefaultSpatial) ? Theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
+            easing.bezierCurve: (theme.curveExpressiveDefaultSpatial) ? theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
         }
     }
 
@@ -123,8 +123,8 @@ Item {
     /// Whether the download engine is present. Unknown (no snapshot yet, or a
     /// context without the service) counts as present: hiding a tab the user has
     /// enabled must be a statement about the engine, never about missing data.
-    readonly property bool ariaAvailable: (typeof DownloadService !== "undefined" && DownloadService
-        && DownloadService.ariaAvailable !== undefined) ? Boolean(DownloadService.ariaAvailable) : true
+    readonly property bool ariaAvailable: (typeof DownloadPort !== "undefined" && DownloadPort
+        && DownloadPort.ariaAvailable !== undefined) ? Boolean(DownloadPort.ariaAvailable) : true
 
     /// The tabs this machine can render: the ones enabled in settings, minus the
     /// tabs whose dependency is missing (the Downloads tab needs the aria2
@@ -199,7 +199,18 @@ Item {
     /// Kept as the show hook, but it no longer mounts every pane: each pane
     /// mounts itself from `onVisibleChanged` while it is the active tab.
     function mountAllTabs() {
-        // The active app pane is already visible (and has mounted itself).
+        if (!root.isShown) return;
+        // Mount the active pane when the dashboard actually appears. The panes used
+        // to rely on `onVisibleChanged` on their always-visible inner item, which
+        // never fired, so a tab opened after startup stayed blank. Hidden panes stay
+        // unmounted; the pane-level handlers below mount them when selected.
+        switch (root.activeTab) {
+        case "media": root.mountTab("media", mediaAppSurface); break;
+        case "performance": root.mountTab("performance", perfAppSurface); break;
+        case "ai": root.mountTab("ai", aiAppSurface); break;
+        case "workspaces": root.mountTab("workspaces", wsAppSurface); break;
+        case "downloads": root.mountTab("downloads", dlAppHostSurface); break;
+        }
     }
 
     onIsShownChanged: if (root.isShown) root.mountAllTabs()
@@ -232,15 +243,22 @@ Item {
     }
 
     /// Injected by UnifiedShell: the app host. Every port this app needs is reachable
-    /// from it (state, intents, session, media, metrics), so the shell injects one
-    /// object instead of nine (spec C.21).
+    /// from it (state, intents, session, media, metrics, design), so the shell injects
+    /// one object instead of nine (spec C.21).
     property var appHost: null
+
+    /// Design tokens come from the host's ThemePort; the empty object keeps the
+    /// bindings defined until the host is attached.
+    readonly property var design: appHost ? appHost.design : null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     readonly property var shellState: appHost ? appHost.state : null
     readonly property var intents: appHost ? appHost.intents : null
     readonly property var session: appHost ? appHost.session : null
     readonly property var media: appHost ? appHost.media : null
     readonly property var metrics: appHost ? appHost.metrics : null
+    readonly property var weather: appHost ? appHost.weather : null
 
     readonly property alias tabsRowItem: tabsRow
     readonly property alias tabContentContainerItem: tabContentContainer
@@ -268,9 +286,9 @@ Item {
 
     Behavior on offsetProgress {
         NumberAnimation {
-            duration: Theme.animExpressiveDefaultSpatial
+            duration: theme.animExpressiveDefaultSpatial
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+            easing.bezierCurve: theme.curveExpressiveDefaultSpatial
         }
     }
 
@@ -310,7 +328,7 @@ Item {
         // The card's clip reveals it (reveal) or it slides past that clip
         // (slide); neither path re-measures the content.
         height: Math.max(0, root.dropH - root.padLarge * 2)
-        spacing: Theme.spaceMedium
+        spacing: theme.spaceMedium
 
         // Tabs Header with Fluid Sliding Indicator & Quick Settings Button
         Item {
@@ -348,18 +366,18 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     implicitWidth: settingsTipText.implicitWidth + 16
                     implicitHeight: settingsTipText.implicitHeight + 8
-                    radius: (typeof Theme !== "undefined" && Theme.radiusExtraSmall !== undefined) ? Theme.radiusExtraSmall : 6
-                    color: Colors.glassModalSurface
-                    border.color: Colors.glassBorderSubtle
+                    radius: (theme.radiusExtraSmall !== undefined) ? theme.radiusExtraSmall : 6
+                    color: colors.glassModalSurface
+                    border.color: colors.glassBorderSubtle
                     border.width: 1
 
                     Text {
                         id: settingsTipText
                         anchors.centerIn: parent
                         text: "Theme Settings"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: Colors.isDarkMode ? "#FFFFFF" : Colors.textMain
+                        color: colors.isDarkMode ? "#FFFFFF" : colors.textMain
                     }
                 }
             }
@@ -390,8 +408,8 @@ Item {
                         // settings button begins. No centering overflow.
                         width: Math.max(80, Math.floor((tabsRow.width - (root.tabs.length - 1) * tabsRow.spacing) / Math.max(1, root.tabs.length)))
                         height: 50
-                        radius: Theme.radiusSmall
-                        color: tabHover.containsMouse ? Qt.alpha(Colors.textMain, 0.08) : "transparent"
+                        radius: theme.radiusSmall
+                        color: tabHover.containsMouse ? Qt.alpha(colors.textMain, 0.08) : "transparent"
 
                         Column {
                             anchors.centerIn: parent
@@ -401,9 +419,9 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.icon || modelData.id || ""
                                 size: 20
-                                color: isSelected ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb") : (tabHover.containsMouse ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb") : ((typeof Colors !== "undefined" && Colors.textMain) ? Colors.textMain : "#e3e3e3"))
+                                color: isSelected ? ((colors.primary) ? colors.primary : "#9bcbfb") : (tabHover.containsMouse ? ((colors.primary) ? colors.primary : "#9bcbfb") : ((colors.textMain) ? colors.textMain : "#e3e3e3"))
                                 Behavior on color {
-                                    ColorAnimation { duration: (typeof Theme !== "undefined" && Theme.animExpressiveFastEffects) ? Theme.animExpressiveFastEffects : 150 }
+                                    ColorAnimation { duration: (theme.animExpressiveFastEffects) ? theme.animExpressiveFastEffects : 150 }
                                 }
                             }
 
@@ -414,11 +432,11 @@ Item {
                                 text: modelData.label || modelData.id || ""
                                 font.pixelSize: 12
                                 font.weight: isSelected ? Font.Bold : Font.DemiBold
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                color: isSelected ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb") : (tabHover.containsMouse ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb") : ((typeof Colors !== "undefined" && Colors.textMain) ? Colors.textMain : "#e3e3e3"))
+                                font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                color: isSelected ? ((colors.primary) ? colors.primary : "#9bcbfb") : (tabHover.containsMouse ? ((colors.primary) ? colors.primary : "#9bcbfb") : ((colors.textMain) ? colors.textMain : "#e3e3e3"))
                                 elide: Text.ElideRight
                                 Behavior on color {
-                                    ColorAnimation { duration: (typeof Theme !== "undefined" && Theme.animExpressiveFastEffects) ? Theme.animExpressiveFastEffects : 150 }
+                                    ColorAnimation { duration: (theme.animExpressiveFastEffects) ? theme.animExpressiveFastEffects : 150 }
                                 }
                             }
                         }
@@ -442,8 +460,8 @@ Item {
                 id: tabSlidingIndicator
                 anchors.bottom: parent.bottom
                 height: 3
-                radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : 1.5
-                color: Colors.primary
+                radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : 1.5
+                color: colors.primary
 
                 // Position within the *rendered* bar: the indicator has to sit
                 // under the chip that is selected, and the bar is no longer the
@@ -464,17 +482,17 @@ Item {
 
                 Behavior on x {
                     NumberAnimation {
-                        duration: Theme.animExpressiveDefaultSpatial
+                        duration: theme.animExpressiveDefaultSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                        easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                     }
                 }
 
                 Behavior on width {
                     NumberAnimation {
-                        duration: Theme.animExpressiveDefaultSpatial
+                        duration: theme.animExpressiveDefaultSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                        easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                     }
                 }
             }
@@ -500,9 +518,9 @@ Item {
 
             Behavior on implicitHeight {
                 NumberAnimation {
-                    duration: Theme.animExpressiveDefaultSpatial
+                    duration: theme.animExpressiveDefaultSpatial
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                    easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                 }
             }
 
@@ -519,9 +537,9 @@ Item {
 
                 Behavior on x {
                     NumberAnimation {
-                        duration: Theme.animExpressiveDefaultSpatial
+                        duration: theme.animExpressiveDefaultSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                        easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                     }
                 }
 
@@ -546,6 +564,8 @@ Item {
                         metrics: root.metrics
                         shellState: root.shellState
                         intents: root.intents
+                        design: root.design
+                        weather: root.weather
                     }
                 }
 
@@ -559,6 +579,7 @@ Item {
                         ? Math.max(mediaAppSurface.children[0].implicitHeight, 320) : 320
                     clip: true
                     visible: (myIndex >= 0 ? tabContentContainer.activeTabIndex === myIndex : tabContentContainer.activeTabIndex === 1) || tabSlider.isAnimating
+                    onVisibleChanged: if (visible && root.isShown) mediaApp.mountApp()
 
                     Item {
                         id: mediaApp
@@ -611,6 +632,7 @@ Item {
                         ? Math.max(perfAppSurface.children[0].implicitHeight, 320) : 320
                     clip: true
                     visible: (myIndex >= 0 ? tabContentContainer.activeTabIndex === myIndex : tabContentContainer.activeTabIndex === 2) || tabSlider.isAnimating
+                    onVisibleChanged: if (visible && root.isShown) perfApp.mountApp()
 
                     Item {
                         id: perfApp
@@ -663,6 +685,7 @@ Item {
                         ? Math.max(aiAppSurface.children[0].implicitHeight, 320) : 320
                     clip: true
                     visible: (myIndex >= 0 ? tabContentContainer.activeTabIndex === myIndex : tabContentContainer.activeTabIndex === 3) || tabSlider.isAnimating
+                    onVisibleChanged: if (visible && root.isShown) aiApp.mountApp()
 
                     Item {
                         id: aiApp
@@ -715,6 +738,7 @@ Item {
                         ? Math.max(wsAppSurface.children[0].implicitHeight, 320) : 320
                     clip: true
                     visible: (myIndex >= 0 ? tabContentContainer.activeTabIndex === myIndex : tabContentContainer.activeTabIndex === 4) || tabSlider.isAnimating
+                    onVisibleChanged: if (visible && root.isShown) wsApp.mountApp()
 
                     Item {
                         id: wsApp
@@ -766,6 +790,9 @@ Item {
                         ? Math.max(dlAppHostSurface.children[0].implicitHeight, 320) : 320
                     clip: true
                     visible: (myIndex >= 0 ? tabContentContainer.activeTabIndex === myIndex : tabContentContainer.activeTabIndex === 5) || tabSlider.isAnimating
+                    // Mount when the pane becomes the visible tab: the pane itself
+                    // changes visibility, not the item that hosts the app.
+                    onVisibleChanged: if (visible && root.isShown) dlAppHost.mountApp()
 
                     Item {
                         id: dlAppHost

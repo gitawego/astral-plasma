@@ -50,6 +50,12 @@ Item {
     property var ai: null
     /// The download service, injected for the downloads surface (live instance).
     property var downloads: null
+    /// Weather read model (`WeatherPort`), injected for surfaces that show it.
+    property var weather: null
+    /// Cross-app intent broker, injected for every surface.
+    property var surfaces: null
+    /// Design tokens (`ThemePort`: `theme` + `colors`), injected for every surface.
+    property var design: null
 
     /// Loadable entries, in dependency order.
     readonly property var loaded: plan.load
@@ -231,6 +237,21 @@ Item {
             item.downloads = root.downloads;
         } catch (error) {
             // The app does not read downloads: fine.
+        }
+        try {
+            item.weather = root.weather;
+        } catch (error) {
+            // The app does not read weather: fine.
+        }
+        try {
+            item.surfaces = root.surfaces;
+        } catch (error) {
+            // The app does not broker surface requests: fine.
+        }
+        try {
+            item.design = root.design;
+        } catch (error) {
+            // The app uses the module theme instead of the port: fine.
         }
     }
 

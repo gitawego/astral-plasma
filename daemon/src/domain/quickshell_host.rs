@@ -95,7 +95,10 @@ mod tests {
     #[test]
     fn default_is_used_when_it_exists() {
         let default = PathBuf::from("/tmp/default.so");
-        assert_eq!(preload_library_from(None, &default, |_| true), Some(default));
+        assert_eq!(
+            preload_library_from(None, &default, |_| true),
+            Some(default)
+        );
     }
 
     #[test]
@@ -106,12 +109,16 @@ mod tests {
 
     #[test]
     fn preload_env_value_preserves_an_existing_preload() {
-        let shim = PathBuf::from("/home/u/.local/lib/astral-plasma/libquickshell-webengine-shim.so");
+        let shim =
+            PathBuf::from("/home/u/.local/lib/astral-plasma/libquickshell-webengine-shim.so");
         assert_eq!(
             preload_env_value(&shim, Some("/opt/other.so")),
             format!("{}:/opt/other.so", shim.display())
         );
         assert_eq!(preload_env_value(&shim, None), shim.display().to_string());
-        assert_eq!(preload_env_value(&shim, Some("  ")), shim.display().to_string());
+        assert_eq!(
+            preload_env_value(&shim, Some("  ")),
+            shim.display().to_string()
+        );
     }
 }

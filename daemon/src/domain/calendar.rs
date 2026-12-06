@@ -237,9 +237,7 @@ pub fn is_valid_iso_date(s: &str) -> bool {
             return false;
         }
     }
-    let num = |range: std::ops::Range<usize>| -> Option<u32> {
-        s[range].parse::<u32>().ok()
-    };
+    let num = |range: std::ops::Range<usize>| -> Option<u32> { s[range].parse::<u32>().ok() };
     let (Some(y), Some(m), Some(d)) = (num(0..4), num(5..7), num(8..10)) else {
         return false;
     };

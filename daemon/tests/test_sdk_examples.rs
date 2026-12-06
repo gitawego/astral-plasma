@@ -61,7 +61,8 @@ fn every_example_has_a_valid_manifest() {
 #[test]
 fn every_example_lints_clean() {
     for dir in examples() {
-        let problems = lint_dir(&dir).unwrap_or_else(|error| panic!("{} lints: {error}", dir.display()));
+        let problems =
+            lint_dir(&dir).unwrap_or_else(|error| panic!("{} lints: {error}", dir.display()));
         assert!(problems.is_empty(), "{}: {problems:?}", dir.display());
     }
 }

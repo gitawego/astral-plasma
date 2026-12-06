@@ -13,11 +13,16 @@ export QT_QPA_PLATFORM=offscreen
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-python3 - "$DIR" << 'EOF'
+# Module URIs (`Astral.Kernel 1.0`) resolve from the repository's `modules/` root,
+# the same way the installed bundle and `run.sh` expose them.
+export QML_IMPORT_PATH="$DIR/../modules${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+
+python3 - "$DIR" "$@" << 'EOF'
 import os, sys, subprocess, concurrent.futures, shutil
 
 dir_path = sys.argv[1]
-qml_files = sorted([os.path.join(dir_path, f) for f in os.listdir(dir_path) if f.startswith("tst_") and f.endswith(".qml")])
+explicit = [os.path.abspath(path) for path in sys.argv[2:]]
+qml_files = sorted(explicit) if explicit else sorted([os.path.join(dir_path, f) for f in os.listdir(dir_path) if f.startswith("tst_") and f.endswith(".qml")])
 count = len(qml_files)
 print(f"=== Running {count} Astral Plasma QML Test Suite(s) ===")
 

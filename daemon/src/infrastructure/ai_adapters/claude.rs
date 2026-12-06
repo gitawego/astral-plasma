@@ -1,4 +1,7 @@
-use super::{extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive, scan_jsonl_recursive};
+use super::{
+    extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive,
+    scan_jsonl_recursive,
+};
 use crate::domain::ports::{ActiveSessionDescriptor, AgentSessionAdapter, SessionParseResult};
 use std::path::{Path, PathBuf};
 
@@ -45,7 +48,12 @@ impl AgentSessionAdapter for ClaudeAdapter {
             && !s.contains("/cli/log")
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let mut model_prov = None;
 
         // 1. Scan tail lines in reverse
@@ -56,7 +64,14 @@ impl AgentSessionAdapter for ClaudeAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { "claude".to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            "claude".to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -71,16 +86,26 @@ impl AgentSessionAdapter for ClaudeAdapter {
                         continue;
                     }
                     if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                        model_prov = Some((m, if prov.is_empty() { "claude".to_string() } else { prov }));
+                        model_prov = Some((
+                            m,
+                            if prov.is_empty() {
+                                "claude".to_string()
+                            } else {
+                                prov
+                            },
+                        ));
                         break;
                     }
                 }
             }
         }
 
-        let (model, prov) = model_prov.unwrap_or_else(|| ("claude-3-7-sonnet".to_string(), "claude".to_string()));
+        let (model, prov) =
+            model_prov.unwrap_or_else(|| ("claude-3-7-sonnet".to_string(), "claude".to_string()));
         let tokens = tail.and_then(extract_tokens_from_tail);
-        let is_completed = tail.map(|t| self.check_turn_completed(t, path)).unwrap_or(true);
+        let is_completed = tail
+            .map(|t| self.check_turn_completed(t, path))
+            .unwrap_or(true);
 
         Some(SessionParseResult {
             model_id: model,
@@ -91,12 +116,20 @@ impl AgentSessionAdapter for ClaudeAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let mut check_file = |p: &Path| {
             if let Ok(meta) = p.metadata() {
                 if let Ok(mtime) = meta.modified() {
-                    let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                    let epoch = mtime
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64;
                     if now.saturating_sub(epoch) < max_age_ms {
                         sink.push(ActiveSessionDescriptor {
                             path: p.to_path_buf(),
@@ -155,7 +188,8 @@ impl AgentSessionAdapter for ClaudeAdapter {
                     return false;
                 }
                 let msg = v.get("message");
-                let stop_reason = v.get("stop_reason")
+                let stop_reason = v
+                    .get("stop_reason")
                     .or_else(|| msg.and_then(|m| m.get("stop_reason")))
                     .and_then(|s| s.as_str());
                 if let Some(reason) = stop_reason {
@@ -165,7 +199,8 @@ impl AgentSessionAdapter for ClaudeAdapter {
                         return false;
                     }
                 }
-                let role = v.get("role")
+                let role = v
+                    .get("role")
                     .or_else(|| msg.and_then(|m| m.get("role")))
                     .and_then(|r| r.as_str());
                 if role == Some("user") {

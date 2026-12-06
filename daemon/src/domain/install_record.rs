@@ -228,12 +228,7 @@ pub fn current() -> DynResult<Option<InstallRecord>> {
 pub fn record_version(version: &str, installed_at_unix: u64) -> DynResult<InstallRecord> {
     let path = branding::install_record_path();
     let mut record = current()?.unwrap_or_else(|| {
-        InstallRecord::new(
-            InstallMethod::Managed,
-            version,
-            "stable",
-            installed_at_unix,
-        )
+        InstallRecord::new(InstallMethod::Managed, version, "stable", installed_at_unix)
     });
     record.version = version.to_string();
     record.installed_at_unix = installed_at_unix;

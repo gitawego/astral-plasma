@@ -173,7 +173,9 @@ fn the_plasma_script_writes_the_image_for_every_desktop() {
     let script = plasma_wallpaper_script(Path::new("/usr/share/wallpapers/My Wallpaper/图.png"));
 
     assert!(
-        script.contains(r#"writeConfig("Image", "file:///usr/share/wallpapers/My Wallpaper/图.png")"#),
+        script.contains(
+            r#"writeConfig("Image", "file:///usr/share/wallpapers/My Wallpaper/图.png")"#
+        ),
         "the script must write the containment's image, got: {script}"
     );
     assert!(script.contains("desktops()"), "it must cover every desktop");
@@ -209,7 +211,10 @@ fn the_cli_answers_scripts_with_a_bare_path() {
     assert_eq!(json["path"], "/usr/share/wallpapers/My Wallpaper.png");
     let empty: serde_json::Value =
         serde_json::from_str(&ActiveWallpaperUseCase::format(None, false)).unwrap();
-    assert!(empty["path"].is_null(), "no wallpaper is reported as null, not as a bogus path");
+    assert!(
+        empty["path"].is_null(),
+        "no wallpaper is reported as null, not as a bogus path"
+    );
 }
 
 #[test]
@@ -229,7 +234,10 @@ fn a_kde_wallpaper_package_is_named_after_the_package() {
     assert_eq!(from_parent.category, "Air");
 
     let from_root = Wallpaper::from_file(&variant, dir.path(), None);
-    assert_eq!(from_root.name, "Air", "the scan root must not change the identity");
+    assert_eq!(
+        from_root.name, "Air",
+        "the scan root must not change the identity"
+    );
 
     // Loose images keep their own name.
     let loose = dir.path().join("Abstract.png");

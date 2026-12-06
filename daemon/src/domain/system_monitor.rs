@@ -79,10 +79,14 @@ pub fn desktop_entry_supports_system_monitor(content: &str, desktop_id: &str) ->
             continue;
         }
         match key {
-            "Categories" if categories_field.is_empty() => categories_field = value.trim().to_string(),
+            "Categories" if categories_field.is_empty() => {
+                categories_field = value.trim().to_string()
+            }
             "Keywords" if keywords_field.is_empty() => keywords_field = value.trim().to_string(),
             "Name" if name_field.is_empty() => name_field = value.trim().to_string(),
-            "GenericName" if generic_name_field.is_empty() => generic_name_field = value.trim().to_string(),
+            "GenericName" if generic_name_field.is_empty() => {
+                generic_name_field = value.trim().to_string()
+            }
             _ => {}
         }
     }
@@ -95,7 +99,9 @@ pub fn desktop_entry_supports_system_monitor(content: &str, desktop_id: &str) ->
     let has_category = |name: &str| categories.iter().any(|c| c.eq_ignore_ascii_case(name));
 
     // freedesktop Monitor + System category (GNOME System Monitor, Mission Center, KSysGuard, btop)
-    if has_category("Monitor") && (has_category("System") || has_category("Utility") || has_category("Settings")) {
+    if has_category("Monitor")
+        && (has_category("System") || has_category("Utility") || has_category("Settings"))
+    {
         return true;
     }
 
@@ -110,15 +116,23 @@ pub fn desktop_entry_supports_system_monitor(content: &str, desktop_id: &str) ->
     };
 
     if (is_monitor_name(&name_field) || is_monitor_name(&generic_name_field))
-        && (has_category("System") || has_category("Utility") || has_category("Qt") || has_category("KDE") || categories.is_empty())
+        && (has_category("System")
+            || has_category("Utility")
+            || has_category("Qt")
+            || has_category("KDE")
+            || categories.is_empty())
     {
         return true;
     }
 
     // Keywords check: e.g. plasma-systemmonitor has Keywords=task;manager;process;cpu;memory;
     let keywords_lower = keywords_field.to_ascii_lowercase();
-    if (keywords_lower.contains("task") || keywords_lower.contains("process") || keywords_lower.contains("manager"))
-        && (keywords_lower.contains("cpu") || keywords_lower.contains("memory") || keywords_lower.contains("monitor"))
+    if (keywords_lower.contains("task")
+        || keywords_lower.contains("process")
+        || keywords_lower.contains("manager"))
+        && (keywords_lower.contains("cpu")
+            || keywords_lower.contains("memory")
+            || keywords_lower.contains("monitor"))
         && has_category("System")
     {
         return true;
@@ -200,10 +214,7 @@ pub fn parse_exec_command(exec: &str) -> Option<(String, Vec<String>)> {
         parts.push(current);
     }
 
-    let filtered: Vec<String> = parts
-        .into_iter()
-        .filter(|p| !p.starts_with('%'))
-        .collect();
+    let filtered: Vec<String> = parts.into_iter().filter(|p| !p.starts_with('%')).collect();
 
     if filtered.is_empty() {
         return None;

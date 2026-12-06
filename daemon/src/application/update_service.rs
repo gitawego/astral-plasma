@@ -223,7 +223,12 @@ impl UpdateService {
                 }),
             _ => state.candidate.as_ref().map(UpdateCandidate::view),
         };
-        let mut refusal = refusal(method, candidate.is_some(), state.last_check_unix, &self.paths);
+        let mut refusal = refusal(
+            method,
+            candidate.is_some(),
+            state.last_check_unix,
+            &self.paths,
+        );
         if method == InstallMethod::AppImage {
             if !appimage_paths.image.is_file() {
                 refusal = Some(
@@ -231,9 +236,8 @@ impl UpdateService {
                         .to_string(),
                 );
             } else if self.appimage_updater().is_none() {
-                refusal = Some(
-                    "The AppImage updater is missing; reinstall this AppImage.".to_string(),
-                );
+                refusal =
+                    Some("The AppImage updater is missing; reinstall this AppImage.".to_string());
             }
         }
         Ok(UpdateStatus {
@@ -296,7 +300,10 @@ impl UpdateService {
         // A package-managed install still learns what is available - it just
         // cannot apply it, and never downloads.
         let etag = if force { None } else { state.etag.clone() };
-        let fetched = match self.source.fetch_manifest(&self.manifest_url, etag.as_deref()) {
+        let fetched = match self
+            .source
+            .fetch_manifest(&self.manifest_url, etag.as_deref())
+        {
             Ok(fetched) => fetched,
             Err(err) => {
                 state.record_error(err.to_string());
@@ -346,7 +353,6 @@ impl UpdateService {
                 self.clear_signature_cache();
             }
         }
-
 
         self.cache_manifest(&fetched.body)?;
 
@@ -438,9 +444,10 @@ impl UpdateService {
             return self.apply_appimage(quit);
         }
 
-        let candidate = state.candidate.clone().ok_or(
-            "no update has been checked yet; run `astral-plasma update check` first",
-        )?;
+        let candidate = state
+            .candidate
+            .clone()
+            .ok_or("no update has been checked yet; run `astral-plasma update check` first")?;
 
         if !self.ignore_session_lock && session_locked() {
             return Err("the session is locked; the update will apply once it is unlocked".into());
@@ -568,24 +575,21 @@ impl UpdateService {
     /// Check already verified it, but the artifact is installed minutes later and
     /// from disk: the bytes that were signed are the bytes that must be staged.
     fn verify_signature(&self) -> DynResult<()> {
-        let manifest = fs::read(&self.paths.manifest_cache).map_err(|_| {
-            "the release manifest is no longer cached; check again before applying"
-        })?;
+        let manifest = fs::read(&self.paths.manifest_cache)
+            .map_err(|_| "the release manifest is no longer cached; check again before applying")?;
         let signature = fs::read_to_string(&self.paths.signature_cache).ok();
 
         match signature {
             Some(signature) if !signature.trim().is_empty() => {
                 let key = self.signing_key()?;
                 crate::infrastructure::update_source::verify_signature(
-                    &manifest,
-                    &signature,
-                    &key,
+                    &manifest, &signature, &key,
                 )?;
                 Ok(())
             }
-            _ if self.require_signature => Err(
-                "this build only installs signed releases, and this one is unsigned".into(),
-            ),
+            _ if self.require_signature => {
+                Err("this build only installs signed releases, and this one is unsigned".into())
+            }
             _ => Ok(()),
         }
     }
@@ -628,7 +632,8 @@ impl UpdateService {
             return Err("there is no previous version to go back to".into());
         }
 
-        let previous_record = InstallRecord::read(&self.paths.record_path.with_extension("json.prev"))?;
+        let previous_record =
+            InstallRecord::read(&self.paths.record_path.with_extension("json.prev"))?;
         let previous_version = previous_record
             .as_ref()
             .map(|record| record.version.clone())
@@ -676,12 +681,12 @@ fn refusal(
     paths: &UpdatePaths,
 ) -> Option<String> {
     match method {
-        InstallMethod::Package => Some(
-            "Your package manager owns this install; update it with pacman.".to_string(),
-        ),
-        InstallMethod::Checkout => Some(
-            "This is a git checkout; update it with `git pull`.".to_string(),
-        ),
+        InstallMethod::Package => {
+            Some("Your package manager owns this install; update it with pacman.".to_string())
+        }
+        InstallMethod::Checkout => {
+            Some("This is a git checkout; update it with `git pull`.".to_string())
+        }
         InstallMethod::AppImage => None,
         InstallMethod::Managed => {
             if !has_candidate && last_check_unix == 0 {
@@ -719,7 +724,11 @@ impl UpdateLock {
             fs::create_dir_all(parent)?;
         }
         for attempt in 0..2 {
-            match fs::OpenOptions::new().create_new(true).write(true).open(path) {
+            match fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(path)
+            {
                 Ok(mut file) => {
                     let _ = writeln!(file, "{}", std::process::id());
                     return Ok(Self {
@@ -800,7 +809,6 @@ fn set_executable(path: &Path) -> DynResult<()> {
     Ok(())
 }
 
-
 /// Package that owns `exe`, when the system package manager says so.
 ///
 /// Returns `None` on any other distro, for a user-owned path, or when pacman is
@@ -832,13 +840,17 @@ pub fn parse_pacman_owner(text: &str) -> Option<String> {
 
 /// Version of the Quickshell binary on this machine, if it answers.
 pub fn running_quickshell_version() -> Option<String> {
-    let output = std::process::Command::new("quickshell").arg("--version").output().ok()?;
+    let output = std::process::Command::new("quickshell")
+        .arg("--version")
+        .output()
+        .ok()?;
     if !output.status.success() {
         return None;
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    text.split_whitespace().find(|token| {
-        token.chars().next().is_some_and(|c| c.is_ascii_digit()) && token.contains('.')
-    })
-    .map(|token| token.trim_end_matches(',').to_string())
+    text.split_whitespace()
+        .find(|token| {
+            token.chars().next().is_some_and(|c| c.is_ascii_digit()) && token.contains('.')
+        })
+        .map(|token| token.trim_end_matches(',').to_string())
 }

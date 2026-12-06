@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 SettingsPage {
     id: root
@@ -28,12 +29,12 @@ SettingsPage {
     property string testActiveSsid: "darktalker"
     property var testNetworks: []
 
-    readonly property bool wifiEnabled: testMode ? testWifiEnabled : ((typeof NetworkService !== "undefined") ? NetworkService.wifiEnabled : true)
-    readonly property string activeSsid: testMode ? testActiveSsid : ((typeof NetworkService !== "undefined") ? NetworkService.activeSsid : "")
+    readonly property bool wifiEnabled: testMode ? testWifiEnabled : ((typeof NetworkPort !== "undefined") ? NetworkPort.wifiEnabled : true)
+    readonly property string activeSsid: testMode ? testActiveSsid : ((typeof NetworkPort !== "undefined") ? NetworkPort.activeSsid : "")
     readonly property var networksList: {
         if (testMode && testNetworks.length > 0) return testNetworks;
-        if (typeof NetworkService !== "undefined" && NetworkService.wifiNetworks) {
-            return NetworkService.wifiNetworks;
+        if (typeof NetworkPort !== "undefined" && NetworkPort.wifiNetworks) {
+            return NetworkPort.wifiNetworks;
         }
         return [];
     }
@@ -54,8 +55,8 @@ SettingsPage {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (!root.testMode && typeof NetworkService !== "undefined") {
-                    NetworkService.toggleWifi();
+                if (!root.testMode && typeof NetworkPort !== "undefined") {
+                    NetworkPort.toggleWifi();
                 } else {
                     root.testWifiEnabled = !root.testWifiEnabled;
                 }
@@ -135,8 +136,8 @@ SettingsPage {
                 iconText: "refresh"
                 active: false
                 onClicked: {
-                    if (!root.testMode && typeof NetworkService !== "undefined") {
-                        NetworkService.rescan();
+                    if (!root.testMode && typeof NetworkPort !== "undefined") {
+                        NetworkPort.rescan();
                     }
                 }
             }
@@ -172,8 +173,8 @@ SettingsPage {
                         hoverEnabled: true
                         cursorShape: modelData.active ? Qt.ArrowCursor : Qt.PointingHandCursor
                         onClicked: {
-                            if (!modelData.active && !root.testMode && typeof NetworkService !== "undefined") {
-                                NetworkService.connectToNetwork(modelData.ssid);
+                            if (!modelData.active && !root.testMode && typeof NetworkPort !== "undefined") {
+                                NetworkPort.connectToNetwork(modelData.ssid);
                             }
                         }
                     }
@@ -278,8 +279,8 @@ SettingsPage {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (!root.testMode && typeof NetworkService !== "undefined") {
-                                        NetworkService.connectToNetwork(modelData.ssid);
+                                    if (!root.testMode && typeof NetworkPort !== "undefined") {
+                                        NetworkPort.connectToNetwork(modelData.ssid);
                                     }
                                 }
                             }

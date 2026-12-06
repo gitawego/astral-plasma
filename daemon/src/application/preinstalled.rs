@@ -28,7 +28,10 @@ pub struct ReconcileOutcome {
 }
 
 /// Record every bundled app that has no registry entry yet.
-pub fn reconcile_preinstalled(data_dir: &Path, bundled_apps_dir: &Path) -> DynResult<ReconcileOutcome> {
+pub fn reconcile_preinstalled(
+    data_dir: &Path,
+    bundled_apps_dir: &Path,
+) -> DynResult<ReconcileOutcome> {
     let mut outcome = ReconcileOutcome::default();
     let Ok(entries) = std::fs::read_dir(bundled_apps_dir) else {
         return Ok(outcome);
@@ -60,7 +63,11 @@ pub fn reconcile_preinstalled(data_dir: &Path, bundled_apps_dir: &Path) -> DynRe
                 continue;
             }
         };
-        if let Some(existing) = registry.apps.iter_mut().find(|entry| entry.id == manifest.id) {
+        if let Some(existing) = registry
+            .apps
+            .iter_mut()
+            .find(|entry| entry.id == manifest.id)
+        {
             // The user's state wins (version, pin, grants, blocked). Only *metadata* the
             // record does not have yet is filled in, so a record written before a field
             // existed still reads correctly.
@@ -160,7 +167,10 @@ mod tests {
         let registry = read_registry(&data).unwrap();
         assert!(!registry.apps[0].enabled, "the user's disable survives");
         assert!(registry.apps[0].pinned, "the pin survives");
-        assert_eq!(registry.apps[0].version, "0.9.9", "the user's version survives");
+        assert_eq!(
+            registry.apps[0].version, "0.9.9",
+            "the user's version survives"
+        );
     }
 
     #[test]
@@ -175,7 +185,11 @@ mod tests {
 
         let outcome = reconcile_preinstalled(&data, &bundled).unwrap();
         assert_eq!(outcome.added, vec!["org.astralplasma.dock".to_string()]);
-        assert_eq!(outcome.skipped.len(), 1, "the broken one is reported, not fatal");
+        assert_eq!(
+            outcome.skipped.len(),
+            1,
+            "the broken one is reported, not fatal"
+        );
         assert!(read_registry(&data).unwrap().apps.len() == 1);
     }
 
@@ -220,7 +234,8 @@ mod tests {
     #[test]
     fn a_missing_bundled_directory_is_not_an_error() {
         let tmp = tempfile::tempdir().unwrap();
-        let outcome = reconcile_preinstalled(&tmp.path().join("data"), &tmp.path().join("nope")).unwrap();
+        let outcome =
+            reconcile_preinstalled(&tmp.path().join("data"), &tmp.path().join("nope")).unwrap();
         assert!(outcome.added.is_empty());
     }
 }

@@ -1,10 +1,25 @@
 module Astral.Kernel.Host
 AppHost 1.0 AppHost.qml
+singleton AiPort 1.0 AiPort.qml
+singleton AssistantPort 1.0 AssistantPort.qml
+singleton AudioPort 1.0 AudioPort.qml
+singleton NotificationPort 1.0 NotificationPort.qml
+singleton ClipboardPort 1.0 ClipboardPort.qml
+singleton DesktopPort 1.0 DesktopPort.qml
+singleton ClockPort 1.0 ClockPort.qml
+singleton NetworkPort 1.0 NetworkPort.qml
+singleton DownloadPort 1.0 DownloadPort.qml
 AppRegistry 1.0 AppRegistry.qml
 IntentBus 1.0 IntentBus.qml
-MediaPort 1.0 MediaPort.qml
-MetricsPort 1.0 MetricsPort.qml
+singleton MediaPort 1.0 MediaPort.qml
+singleton MetricsPort 1.0 MetricsPort.qml
 SessionPort 1.0 SessionPort.qml
+SurfaceBroker 1.0 SurfaceBroker.qml
 ShellState 1.0 ShellState.qml
+ThemePort 1.0 ThemePort.qml
 WorkspacesPort 1.0 WorkspacesPort.qml
+WeatherPort 1.0 WeatherPort.qml
+singleton WindowPort 1.0 WindowPort.qml
 singleton AppStates 1.0 AppStates.qml
+singleton KernelSettings 1.0 KernelSettings.qml
+singleton KernelTokens 1.0 KernelTokens.qml

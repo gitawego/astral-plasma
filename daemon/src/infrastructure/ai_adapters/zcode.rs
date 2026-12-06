@@ -1,4 +1,7 @@
-use super::{extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive, scan_jsonl_recursive};
+use super::{
+    extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive,
+    scan_jsonl_recursive,
+};
 use crate::domain::ports::{ActiveSessionDescriptor, AgentSessionAdapter, SessionParseResult};
 use std::path::{Path, PathBuf};
 
@@ -43,7 +46,12 @@ impl AgentSessionAdapter for ZCodeAdapter {
             && (s.ends_with(".jsonl") || s.ends_with(".sqlite") || s.ends_with(".sqlite-wal"))
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let s = path.to_string_lossy();
         if s.contains("/cli/log/") || s.contains("/cli/log") {
             return None;
@@ -58,7 +66,14 @@ impl AgentSessionAdapter for ZCodeAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { "zcode".to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            "zcode".to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -72,7 +87,14 @@ impl AgentSessionAdapter for ZCodeAdapter {
                         continue;
                     }
                     if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                        model_prov = Some((m, if prov.is_empty() { "zcode".to_string() } else { prov }));
+                        model_prov = Some((
+                            m,
+                            if prov.is_empty() {
+                                "zcode".to_string()
+                            } else {
+                                prov
+                            },
+                        ));
                         break;
                     }
                 }
@@ -85,7 +107,9 @@ impl AgentSessionAdapter for ZCodeAdapter {
             .unwrap_or_else(|| ("MiniMax-M3".to_string(), "zcode".to_string()));
 
         let tokens = tail.and_then(extract_tokens_from_tail);
-        let is_completed = tail.map(|t| self.check_turn_completed(t, path)).unwrap_or(true);
+        let is_completed = tail
+            .map(|t| self.check_turn_completed(t, path))
+            .unwrap_or(true);
 
         Some(SessionParseResult {
             model_id: model,
@@ -96,12 +120,20 @@ impl AgentSessionAdapter for ZCodeAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let mut check_file = |p: &Path| {
             if let Ok(meta) = p.metadata() {
                 if let Ok(mtime) = meta.modified() {
-                    let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                    let epoch = mtime
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64;
                     if now.saturating_sub(epoch) < max_age_ms {
                         sink.push(ActiveSessionDescriptor {
                             path: p.to_path_buf(),
@@ -259,12 +291,17 @@ impl AgentSessionAdapter for ZCodeAdapter {
                     let mut best_model: Option<(String, u64)> = None;
                     for (_, bot) in bots {
                         let updated = bot.get("updatedAt").and_then(|u| u.as_u64()).unwrap_or(0);
-                        if let Some(model) = bot.get("draftOptions")
+                        if let Some(model) = bot
+                            .get("draftOptions")
                             .and_then(|d| d.get("modelSelection"))
                             .and_then(|m| m.get("modelId"))
                             .and_then(|s| s.as_str())
                         {
-                            if best_model.as_ref().map(|(_, t)| updated > *t).unwrap_or(true) {
+                            if best_model
+                                .as_ref()
+                                .map(|(_, t)| updated > *t)
+                                .unwrap_or(true)
+                            {
                                 best_model = Some((model.to_string(), updated));
                             }
                         }
@@ -279,7 +316,11 @@ impl AgentSessionAdapter for ZCodeAdapter {
         let config_path = home.join(".zcode/v2/config.json");
         if let Ok(content) = std::fs::read_to_string(&config_path) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                if let Some(providers) = v.get("provider").or_else(|| v.get("providers")).and_then(|p| p.as_object()) {
+                if let Some(providers) = v
+                    .get("provider")
+                    .or_else(|| v.get("providers"))
+                    .and_then(|p| p.as_object())
+                {
                     for (_, p) in providers {
                         if let Some(models) = p.get("models").and_then(|m| m.as_object()) {
                             for (model_name, _) in models {
@@ -316,7 +357,10 @@ impl AgentSessionAdapter for ZCodeAdapter {
                 if event == "turn.completed" || event == "turn.failed" {
                     return true;
                 }
-                if event == "turn.started" || event == "model.request.started" || event == "tool.call.started" {
+                if event == "turn.started"
+                    || event == "model.request.started"
+                    || event == "tool.call.started"
+                {
                     return false;
                 }
                 if let Some(ctx) = v.get("context") {

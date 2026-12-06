@@ -4,16 +4,16 @@
 //! see `docs/VOICE-INPUT-SPEC.md` §8.1.
 
 use astral_plasma::domain::voice::{
-    LanguageSource,
-    append_transcript, clipping_advice, clipping_ratio, format_size, frame_rms, is_known_model, model_by_id, normalize_language,
-    package_manager_for_os_release, pw_record_args_for_node, vad_is_speech, vad_model_file_name, PackageManager,
-    pcm_bytes_to_f32, pw_record_args, should_finalize, staged_download_paths, wav_container,
-    wav_header, CaptureTarget, EngineCapabilities, FinalizeReason, LanguageOption,
-    PcmSpec, SetupGap, SilenceDetector, Transcript, VoiceEvent, VoiceSessionConfig, VoiceSettings,
-    VoiceState, CLIPPING_WARN_RATIO, DEFAULT_MAX_UTTERANCE_SECS, DEFAULT_MODEL_ID, MAX_MAX_UTTERANCE_SECS,
-    MIN_MAX_UTTERANCE_SECS, MODEL_CATALOG, PcmSpec as Spec, SILENCE_HEADROOM,
-    SILENCE_WARMUP_FRAMES, SPEECH_SAMPLE_RATE, VAD_SPEECH_PROB_THRESHOLD, WAV_HEADER_LEN, LANGUAGE_AUTO,
-    is_supported_language,
+    append_transcript, clipping_advice, clipping_ratio, format_size, frame_rms, is_known_model,
+    is_supported_language, model_by_id, normalize_language, package_manager_for_os_release,
+    pcm_bytes_to_f32, pw_record_args, pw_record_args_for_node, should_finalize,
+    staged_download_paths, vad_is_speech, vad_model_file_name, wav_container, wav_header,
+    CaptureTarget, EngineCapabilities, FinalizeReason, LanguageOption, LanguageSource,
+    PackageManager, PcmSpec, PcmSpec as Spec, SetupGap, SilenceDetector, Transcript, VoiceEvent,
+    VoiceSessionConfig, VoiceSettings, VoiceState, CLIPPING_WARN_RATIO, DEFAULT_MAX_UTTERANCE_SECS,
+    DEFAULT_MODEL_ID, LANGUAGE_AUTO, MAX_MAX_UTTERANCE_SECS, MIN_MAX_UTTERANCE_SECS, MODEL_CATALOG,
+    SILENCE_HEADROOM, SILENCE_WARMUP_FRAMES, SPEECH_SAMPLE_RATE, VAD_SPEECH_PROB_THRESHOLD,
+    WAV_HEADER_LEN,
 };
 use std::path::Path;
 
@@ -24,7 +24,10 @@ use std::path::Path;
 #[test]
 fn capture_target_sink_preserves_the_visualizer_contract() {
     let args = pw_record_args(CaptureTarget::Sink, 8000, 1, 32);
-    let p = args.iter().position(|a| a == "-P").expect("sink must request stream properties");
+    let p = args
+        .iter()
+        .position(|a| a == "-P")
+        .expect("sink must request stream properties");
     assert_eq!(args[p + 1], "stream.capture.sink=true");
     let t = args.iter().position(|a| a == "--target").unwrap();
     assert_eq!(args[t + 1], "@DEFAULT_AUDIO_SINK@");
@@ -63,7 +66,10 @@ fn capture_args_always_request_whisper_native_pcm() {
 fn capture_args_reject_nothing_and_never_emit_empty_tokens() {
     for target in [CaptureTarget::Sink, CaptureTarget::Source] {
         for a in pw_record_args(target, SPEECH_SAMPLE_RATE, 1, 32) {
-            assert!(!a.is_empty(), "empty argv token would be passed literally to pw-record");
+            assert!(
+                !a.is_empty(),
+                "empty argv token would be passed literally to pw-record"
+            );
         }
     }
 }
@@ -88,7 +94,11 @@ fn wav_header_declares_a_well_formed_pcm_stream() {
 fn wav_container_embeds_the_payload_verbatim() {
     let pcm: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
     let wav = wav_container(Spec::speech(), &pcm);
-    assert_eq!(&wav[WAV_HEADER_LEN..], &pcm[..], "PCM payload must not be altered");
+    assert_eq!(
+        &wav[WAV_HEADER_LEN..],
+        &pcm[..],
+        "PCM payload must not be altered"
+    );
 }
 
 #[test]
@@ -131,7 +141,11 @@ fn pcm_conversion_ignores_a_trailing_odd_byte() {
 #[test]
 fn frame_rms_rejects_dc_and_non_finite_input() {
     assert_eq!(frame_rms(&[]), 0.0);
-    assert_eq!(frame_rms(&vec![0.7f32; 100]), 0.0, "constant DC is not acoustic energy");
+    assert_eq!(
+        frame_rms(&vec![0.7f32; 100]),
+        0.0,
+        "constant DC is not acoustic energy"
+    );
     assert!(frame_rms(&[f32::NAN, 1.0, 1.0]).is_finite());
     let loud = frame_rms(&[1.0, -1.0, 1.0, -1.0]);
     assert!((loud - 1.0).abs() < 1e-4);
@@ -148,7 +162,10 @@ fn silence_warmup_prevents_premature_finalize() {
     // "the user finished", every session would finalize before a word was said.
     for _ in 0..SILENCE_WARMUP_FRAMES {
         let dec = d.push(0.0002);
-        assert_eq!(dec.silent_for_ms, 0, "warm-up frames must not accumulate silence");
+        assert_eq!(
+            dec.silent_for_ms, 0,
+            "warm-up frames must not accumulate silence"
+        );
     }
     // Counting may only begin once warm-up completes, so a user who pauses
     // before speaking has not already burned part of the hangover budget.
@@ -193,15 +210,28 @@ fn silence_detector_tracks_a_speech_burst_and_its_trailing_gap() {
             saw_speech = true;
         }
     }
-    assert!(saw_speech, "loud frames after warm-up must register as speech");
+    assert!(
+        saw_speech,
+        "loud frames after warm-up must register as speech"
+    );
 
     // Trailing quiet must accumulate past the hangover.
     let mut reached = 0;
     for _ in 0..100 {
         reached = d.push(0.0003).silent_for_ms;
     }
-    assert!(reached >= 1200, "expected >=1200ms of trailing silence, got {reached}ms");
-    assert!(should_finalize(FinalizeReason::Silence, 5000, reached, true, 1200, 30_000));
+    assert!(
+        reached >= 1200,
+        "expected >=1200ms of trailing silence, got {reached}ms"
+    );
+    assert!(should_finalize(
+        FinalizeReason::Silence,
+        5000,
+        reached,
+        true,
+        1200,
+        30_000
+    ));
 }
 
 #[test]
@@ -248,13 +278,19 @@ fn silence_headroom_is_a_ratio_not_an_absolute_gate() {
     for _ in 0..40 {
         quiet.push(0.0002);
     }
-    assert!(quiet.push(0.01).speaking, "0.01 is loud against a 0.0002 floor");
+    assert!(
+        quiet.push(0.01).speaking,
+        "0.01 is loud against a 0.0002 floor"
+    );
 
     let mut loud = SilenceDetector::new(320, 16_000);
     for _ in 0..40 {
         loud.push(0.05);
     }
-    assert!(!loud.push(0.05).speaking, "0.05 is unremarkable against a 0.05 floor");
+    assert!(
+        !loud.push(0.05).speaking,
+        "0.05 is unremarkable against a 0.05 floor"
+    );
     assert!(SILENCE_HEADROOM > 1.0);
 }
 
@@ -311,7 +347,11 @@ fn continuous_speech_is_never_mistaken_for_its_own_silence() {
             d.push(0.05).speaking,
             "frame {i} of continuous speech read as silence; the utterance would be truncated"
         );
-        assert_eq!(d.silent_for_ms(), 0, "silence accumulated during continuous speech");
+        assert_eq!(
+            d.silent_for_ms(),
+            0,
+            "silence accumulated during continuous speech"
+        );
     }
 }
 
@@ -383,7 +423,10 @@ fn speech_is_classified_before_the_lead_in_has_ended() {
         "a 0.30 frame inside the lead-in was not classified as speech; \
          the first word of an immediate utterance is discarded"
     );
-    assert_eq!(dec.silent_for_ms, 0, "speech must not leave a silence balance");
+    assert_eq!(
+        dec.silent_for_ms, 0,
+        "speech must not leave a silence balance"
+    );
 }
 
 /// A single transient must not pin the threshold.
@@ -398,7 +441,7 @@ fn a_transient_does_not_pin_the_threshold() {
         d.push(0.002);
     }
     d.push(0.9); // a door
-    // ~4.5 s later the peak has decayed well past the room.
+                 // ~4.5 s later the peak has decayed well past the room.
     for _ in 0..225 {
         d.push(0.002);
     }
@@ -414,17 +457,66 @@ fn a_transient_does_not_pin_the_threshold() {
 fn finalize_rules_cover_every_documented_path() {
     let cap = 30_000u64;
     // Manual always wins, even with no speech at all.
-    assert!(should_finalize(FinalizeReason::Manual, 0, 0, false, 1200, cap));
+    assert!(should_finalize(
+        FinalizeReason::Manual,
+        0,
+        0,
+        false,
+        1200,
+        cap
+    ));
     // Nothing spoken: only the cap ends the wait.
-    assert!(!should_finalize(FinalizeReason::Silence, 2000, 9000, false, 1200, cap));
-    assert!(should_finalize(FinalizeReason::Silence, cap, 9000, false, 1200, cap));
+    assert!(!should_finalize(
+        FinalizeReason::Silence,
+        2000,
+        9000,
+        false,
+        1200,
+        cap
+    ));
+    assert!(should_finalize(
+        FinalizeReason::Silence,
+        cap,
+        9000,
+        false,
+        1200,
+        cap
+    ));
     // Speech present: hangover fires.
-    assert!(!should_finalize(FinalizeReason::Silence, 2000, 900, true, 1200, cap));
-    assert!(should_finalize(FinalizeReason::Silence, 2000, 1300, true, 1200, cap));
+    assert!(!should_finalize(
+        FinalizeReason::Silence,
+        2000,
+        900,
+        true,
+        1200,
+        cap
+    ));
+    assert!(should_finalize(
+        FinalizeReason::Silence,
+        2000,
+        1300,
+        true,
+        1200,
+        cap
+    ));
     // The hard cap always fires, even mid-word.
-    assert!(should_finalize(FinalizeReason::DurationCap, cap, 0, true, 1200, cap));
+    assert!(should_finalize(
+        FinalizeReason::DurationCap,
+        cap,
+        0,
+        true,
+        1200,
+        cap
+    ));
     // autoFinalize: false zeroes the hangover, leaving manual + cap only.
-    assert!(!should_finalize(FinalizeReason::Silence, 5000, 99_000, true, 0, cap));
+    assert!(!should_finalize(
+        FinalizeReason::Silence,
+        5000,
+        99_000,
+        true,
+        0,
+        cap
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -472,11 +564,18 @@ fn supported_languages_cover_the_required_set_and_are_unique() {
     let opts = LanguageOption::all();
     let mut seen = std::collections::HashSet::new();
     for o in &opts {
-        assert!(seen.insert(o.code.clone()), "duplicate language code {}", o.code);
+        assert!(
+            seen.insert(o.code.clone()),
+            "duplicate language code {}",
+            o.code
+        );
         assert!(!o.label.is_empty(), "{} needs a label", o.code);
     }
     for required in ["auto", "zh", "en", "fr", "de", "it", "es"] {
-        assert!(seen.contains(required), "language picker must offer {required}");
+        assert!(
+            seen.contains(required),
+            "language picker must offer {required}"
+        );
     }
 }
 
@@ -551,7 +650,10 @@ fn settings_read_camel_case_keys_like_the_rest_of_settings_json() {
 #[test]
 fn downloads_stage_on_a_part_file() {
     let (part, finalp) = staged_download_paths(Path::new("/cache/models"), "ggml-base");
-    assert!(part.to_string_lossy().ends_with(".part"), "interrupted downloads must be distinguishable");
+    assert!(
+        part.to_string_lossy().ends_with(".part"),
+        "interrupted downloads must be distinguishable"
+    );
     assert!(!finalp.to_string_lossy().ends_with(".part"));
     assert_eq!(finalp.file_name().unwrap(), "ggml-base.bin");
 }
@@ -570,10 +672,15 @@ fn settings_default_to_the_documented_values() {
     // bare argmax over 100 language logits and no confidence gate, so shipping
     // `auto` as the default handed the output alphabet to a coin toss. See
     // `the_default_language_is_the_user_s_locale_not_a_guess`.
-    assert_ne!(s.language, LANGUAGE_AUTO,
-        "auto-detect must be opt-in; it is the wrong default for a dictation UI");
-    assert!(is_supported_language(&s.language),
-        "the default language {} must be one the engine can be asked for", s.language);
+    assert_ne!(
+        s.language, LANGUAGE_AUTO,
+        "auto-detect must be opt-in; it is the wrong default for a dictation UI"
+    );
+    assert!(
+        is_supported_language(&s.language),
+        "the default language {} must be one the engine can be asked for",
+        s.language
+    );
     assert_eq!(s.max_utterance_seconds, DEFAULT_MAX_UTTERANCE_SECS);
     assert!(s.auto_finalize);
     assert!(s.continuous);
@@ -581,8 +688,10 @@ fn settings_default_to_the_documented_values() {
     assert!(s.install_model_on_demand);
     assert!(!s.echo_cancel,
         "echo cancellation defaults off (audit §3.3): the legacy module-echo-cancel path ships zero reference samples without sink routing");
-    assert!(!s.noise_suppress,
-        "noise suppression defaults off: its source node is operator-provisioned");
+    assert!(
+        !s.noise_suppress,
+        "noise suppression defaults off: its source node is operator-provisioned"
+    );
     assert_eq!(s.max_utterance_ms(), 30_000);
 }
 
@@ -591,7 +700,10 @@ fn settings_survive_an_absent_or_partial_block() {
     // A shell must always start, even with an old settings.json.
     let d = VoiceSettings::default();
     assert_eq!(serde_json::from_str::<VoiceSettings>("{}").unwrap(), d);
-    assert_eq!(serde_json::from_str::<VoiceSettings>("null").unwrap_or(d.clone()), d);
+    assert_eq!(
+        serde_json::from_str::<VoiceSettings>("null").unwrap_or(d.clone()),
+        d
+    );
 
     let p: VoiceSettings = serde_json::from_str(r#"{"enabled":false,"language":"fr"}"#).unwrap();
     assert!(!p.enabled);
@@ -602,10 +714,16 @@ fn settings_survive_an_absent_or_partial_block() {
 #[test]
 fn settings_clamp_instead_of_rejecting() {
     let too_small: VoiceSettings = serde_json::from_str(r#"{"maxUtteranceSeconds":0}"#).unwrap();
-    assert_eq!(too_small.sanitized().max_utterance_seconds, MIN_MAX_UTTERANCE_SECS);
+    assert_eq!(
+        too_small.sanitized().max_utterance_seconds,
+        MIN_MAX_UTTERANCE_SECS
+    );
 
     let too_big: VoiceSettings = serde_json::from_str(r#"{"maxUtteranceSeconds":100000}"#).unwrap();
-    assert_eq!(too_big.sanitized().max_utterance_seconds, MAX_MAX_UTTERANCE_SECS);
+    assert_eq!(
+        too_big.sanitized().max_utterance_seconds,
+        MAX_MAX_UTTERANCE_SECS
+    );
 
     let bad_hangover: VoiceSettings = serde_json::from_str(r#"{"silenceHangoverMs":1}"#).unwrap();
     assert_eq!(bad_hangover.sanitized().silence_hangover_ms, 300);
@@ -613,7 +731,8 @@ fn settings_clamp_instead_of_rejecting() {
 
 #[test]
 fn settings_sanitize_unknown_model_and_language() {
-    let s: VoiceSettings = serde_json::from_str(r#"{"model":"bogus","language":"klingon"}"#).unwrap();
+    let s: VoiceSettings =
+        serde_json::from_str(r#"{"model":"bogus","language":"klingon"}"#).unwrap();
     let s = s.sanitized();
     assert_eq!(s.model, DEFAULT_MODEL_ID);
     assert_eq!(s.language, "auto");
@@ -626,16 +745,28 @@ fn session_config_is_derived_from_sanitized_settings() {
     settings.auto_finalize = false;
     let cfg = VoiceSessionConfig::from_settings(&settings);
     assert_eq!(cfg.language, "zh");
-    assert_eq!(cfg.capture, CaptureTarget::Source, "voice always captures the microphone");
-    assert!(!cfg.echo_cancel, "the session inherits the echo-cancellation setting (default off)");
-    assert_eq!(cfg.silence_hangover_ms, 0, "autoFinalize:false must disable the hangover");
+    assert_eq!(
+        cfg.capture,
+        CaptureTarget::Source,
+        "voice always captures the microphone"
+    );
+    assert!(
+        !cfg.echo_cancel,
+        "the session inherits the echo-cancellation setting (default off)"
+    );
+    assert_eq!(
+        cfg.silence_hangover_ms, 0,
+        "autoFinalize:false must disable the hangover"
+    );
     assert_eq!(cfg.sample_rate, 16_000);
     assert!(cfg.frame_len > 0);
 
     settings.echo_cancel = true;
     assert!(VoiceSessionConfig::from_settings(&settings).echo_cancel);
-    assert!(!VoiceSessionConfig::from_settings(&settings).noise_suppress,
-        "noise suppression is opt-in per session like echo cancellation");
+    assert!(
+        !VoiceSessionConfig::from_settings(&settings).noise_suppress,
+        "noise suppression is opt-in per session like echo cancellation"
+    );
     settings.noise_suppress = true;
     assert!(VoiceSessionConfig::from_settings(&settings).noise_suppress);
 
@@ -643,20 +774,29 @@ fn session_config_is_derived_from_sanitized_settings() {
     let mut continuous_default = VoiceSettings::default();
     continuous_default.continuous = true;
     continuous_default.auto_finalize = true;
-    assert_eq!(VoiceSessionConfig::from_settings(&continuous_default).silence_hangover_ms, 800);
+    assert_eq!(
+        VoiceSessionConfig::from_settings(&continuous_default).silence_hangover_ms,
+        800
+    );
 
     // Non-continuous mode retains default 2000ms
     let mut non_continuous = VoiceSettings::default();
     non_continuous.continuous = false;
     non_continuous.auto_finalize = true;
-    assert_eq!(VoiceSessionConfig::from_settings(&non_continuous).silence_hangover_ms, 2000);
+    assert_eq!(
+        VoiceSessionConfig::from_settings(&non_continuous).silence_hangover_ms,
+        2000
+    );
 
     // Explicit custom hangover is preserved in continuous mode
     let mut custom = VoiceSettings::default();
     custom.continuous = true;
     custom.auto_finalize = true;
     custom.silence_hangover_ms = 1200;
-    assert_eq!(VoiceSessionConfig::from_settings(&custom).silence_hangover_ms, 1200);
+    assert_eq!(
+        VoiceSessionConfig::from_settings(&custom).silence_hangover_ms,
+        1200
+    );
 }
 
 #[test]
@@ -666,13 +806,20 @@ fn explicit_node_capture_keeps_the_pcm_contract() {
     let args = pw_record_args_for_node("astral_echo_cancel", 16_000, 1, 32);
     let target = args.iter().position(|a| a == "--target").expect("--target");
     assert_eq!(args[target + 1], "astral_echo_cancel");
-    assert_eq!(args.iter().position(|a| a == "-P"), None,
-        "a capture node must not be asked for sink semantics");
+    assert_eq!(
+        args.iter().position(|a| a == "-P"),
+        None,
+        "a capture node must not be asked for sink semantics"
+    );
     let rate = args.iter().position(|a| a == "--rate").expect("--rate");
     assert_eq!(args[rate + 1], "16000");
     let format = args.iter().position(|a| a == "--format").expect("--format");
     assert_eq!(args[format + 1], "s16");
-    assert_eq!(args.last().map(String::as_str), Some("-"), "stdout is the sink");
+    assert_eq!(
+        args.last().map(String::as_str),
+        Some("-"),
+        "stdout is the sink"
+    );
 }
 
 #[test]
@@ -691,7 +838,9 @@ fn session_config_never_carries_an_unknown_model_to_the_engine() {
 fn events_serialize_in_the_same_shape_as_chat_streaming() {
     // The QML SplitParser already understands {"type":..,"payload":..}; matching
     // it means the UI can share one event switch.
-    let e = VoiceEvent::StateChanged { state: VoiceState::Recording };
+    let e = VoiceEvent::StateChanged {
+        state: VoiceState::Recording,
+    };
     let j = serde_json::to_string(&e).unwrap();
     assert!(j.contains(r#""type":"StateChanged""#), "{j}");
     assert!(j.contains(r#""state":"recording""#), "{j}");
@@ -714,9 +863,15 @@ fn final_event_payload_is_the_transcript_object_itself() {
     };
     let json = serde_json::to_value(VoiceEvent::Final(t.clone())).unwrap();
     assert_eq!(json["type"], "Final");
-    assert_eq!(json["payload"]["text"], "hello", "payload must be the transcript itself");
+    assert_eq!(
+        json["payload"]["text"], "hello",
+        "payload must be the transcript itself"
+    );
     assert_eq!(json["payload"]["language"], "en");
-    assert!(json["payload"].get("transcript").is_none(), "must not be double-nested");
+    assert!(
+        json["payload"].get("transcript").is_none(),
+        "must not be double-nested"
+    );
     assert_eq!(VoiceEvent::Final(t).as_final().unwrap().text, "hello");
 }
 
@@ -733,13 +888,25 @@ fn every_event_variant_round_trips() {
         language_source: LanguageSource::Configured,
     };
     let events = vec![
-        VoiceEvent::StateChanged { state: VoiceState::Idle },
-        VoiceEvent::StateChanged { state: VoiceState::Recording },
-        VoiceEvent::StateChanged { state: VoiceState::Finalizing },
-        VoiceEvent::StateChanged { state: VoiceState::Failed },
+        VoiceEvent::StateChanged {
+            state: VoiceState::Idle,
+        },
+        VoiceEvent::StateChanged {
+            state: VoiceState::Recording,
+        },
+        VoiceEvent::StateChanged {
+            state: VoiceState::Finalizing,
+        },
+        VoiceEvent::StateChanged {
+            state: VoiceState::Failed,
+        },
         VoiceEvent::Level { rms: 0.42 },
-        VoiceEvent::Partial { text: "bonjour".into() },
-        VoiceEvent::Warning { message: "clipping 68%".into() },
+        VoiceEvent::Partial {
+            text: "bonjour".into(),
+        },
+        VoiceEvent::Warning {
+            message: "clipping 68%".into(),
+        },
         VoiceEvent::Final(transcript.clone()),
         VoiceEvent::setup_error("model missing"),
         VoiceEvent::fatal_error("engine killed"),
@@ -769,7 +936,10 @@ fn recoverable_flag_separates_setup_gaps_from_runtime_deaths() {
 #[test]
 fn voice_state_reports_whether_the_microphone_is_held() {
     assert!(VoiceState::Recording.is_capturing());
-    assert!(!VoiceState::Finalizing.is_capturing(), "the mic is released during transcription");
+    assert!(
+        !VoiceState::Finalizing.is_capturing(),
+        "the mic is released during transcription"
+    );
     assert!(!VoiceState::Idle.is_capturing());
     assert!(!VoiceState::Failed.is_capturing());
 }
@@ -795,7 +965,11 @@ fn empty_transcript_is_recognised_as_such() {
 #[test]
 fn setup_gap_classification() {
     assert!(!SetupGap::Ready.is_recoverable());
-    for gap in [SetupGap::EngineMissing, SetupGap::ModelMissing, SetupGap::NoAudioSource] {
+    for gap in [
+        SetupGap::EngineMissing,
+        SetupGap::ModelMissing,
+        SetupGap::NoAudioSource,
+    ] {
         assert!(gap.is_recoverable(), "{gap:?} must be user-fixable");
     }
 }
@@ -817,8 +991,14 @@ fn transcript_append_never_destroys_typed_text() {
     // Losing a half-written prompt to a dictation result would be a serious
     // data-loss bug, so insertion must be additive in every case.
     assert_eq!(append_transcript("", "hello"), "hello");
-    assert_eq!(append_transcript("partial draft", "hello"), "partial draft hello");
-    assert_eq!(append_transcript("trailing space ", "hello"), "trailing space hello");
+    assert_eq!(
+        append_transcript("partial draft", "hello"),
+        "partial draft hello"
+    );
+    assert_eq!(
+        append_transcript("trailing space ", "hello"),
+        "trailing space hello"
+    );
     assert_eq!(append_transcript("new\nline", "hello"), "new\nline hello");
     assert_eq!(append_transcript("代码", "测试"), "代码 测试");
 }
@@ -847,22 +1027,49 @@ fn transcript_append_normalizes_both_edges() {
 #[test]
 fn the_install_command_follows_the_distribution() {
     // Arch and its derivatives: CachyOS declares the family, not the id.
-    assert_eq!(package_manager_for_os_release("ID=arch\nID_LIKE=arch\n"), PackageManager::Pacman);
-    assert_eq!(package_manager_for_os_release("ID=cachyos\nID_LIKE=\"arch\"\n"), PackageManager::Pacman);
-    assert_eq!(package_manager_for_os_release("ID=manjaro\n"), PackageManager::Pacman);
+    assert_eq!(
+        package_manager_for_os_release("ID=arch\nID_LIKE=arch\n"),
+        PackageManager::Pacman
+    );
+    assert_eq!(
+        package_manager_for_os_release("ID=cachyos\nID_LIKE=\"arch\"\n"),
+        PackageManager::Pacman
+    );
+    assert_eq!(
+        package_manager_for_os_release("ID=manjaro\n"),
+        PackageManager::Pacman
+    );
 
-    assert_eq!(package_manager_for_os_release("NAME=\"Ubuntu\"\nID=ubuntu\nID_LIKE=debian\n"), PackageManager::Apt);
-    assert_eq!(package_manager_for_os_release("ID=debian\n"), PackageManager::Apt);
-    assert_eq!(package_manager_for_os_release("ID=fedora\n"), PackageManager::Dnf);
-    assert_eq!(package_manager_for_os_release("ID=rocky\nID_LIKE=\"rhel centos fedora\"\n"), PackageManager::Dnf);
+    assert_eq!(
+        package_manager_for_os_release("NAME=\"Ubuntu\"\nID=ubuntu\nID_LIKE=debian\n"),
+        PackageManager::Apt
+    );
+    assert_eq!(
+        package_manager_for_os_release("ID=debian\n"),
+        PackageManager::Apt
+    );
+    assert_eq!(
+        package_manager_for_os_release("ID=fedora\n"),
+        PackageManager::Dnf
+    );
+    assert_eq!(
+        package_manager_for_os_release("ID=rocky\nID_LIKE=\"rhel centos fedora\"\n"),
+        PackageManager::Dnf
+    );
     assert_eq!(
         package_manager_for_os_release("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n"),
         PackageManager::Zypper
     );
-    assert_eq!(package_manager_for_os_release("ID=nixos\n"), PackageManager::Nix);
+    assert_eq!(
+        package_manager_for_os_release("ID=nixos\n"),
+        PackageManager::Nix
+    );
 
     // An unknown distribution must not be guessed at.
-    assert_eq!(package_manager_for_os_release("ID=plan9\n"), PackageManager::Unknown);
+    assert_eq!(
+        package_manager_for_os_release("ID=plan9\n"),
+        PackageManager::Unknown
+    );
     assert_eq!(package_manager_for_os_release(""), PackageManager::Unknown);
 }
 
@@ -876,7 +1083,10 @@ fn every_named_manager_yields_a_runnable_command_for_the_engine() {
         PackageManager::Nix,
     ] {
         let command = manager.engine_install_command().expect("a command");
-        assert!(command.contains("whisper"), "{command} must name the engine");
+        assert!(
+            command.contains("whisper"),
+            "{command} must name the engine"
+        );
         assert!(
             command.starts_with("sudo ") || command.starts_with("nix-shell "),
             "{command} must be runnable as written"
@@ -913,12 +1123,17 @@ fn clipping_ratio_detects_adc_saturation() {
 fn clipping_advice_names_the_fix() {
     let msg = clipping_advice(0.684);
     assert!(msg.contains("68%"), "must quantify the saturation: {msg}");
-    assert!(msg.contains("alsamixer") || msg.contains("Mic Boost"), "must name the remediation: {msg}");
+    assert!(
+        msg.contains("alsamixer") || msg.contains("Mic Boost"),
+        "must name the remediation: {msg}"
+    );
 }
 
 #[test]
 fn warning_event_round_trips_and_never_fails_the_session() {
-    let e = VoiceEvent::Warning { message: "clipping".into() };
+    let e = VoiceEvent::Warning {
+        message: "clipping".into(),
+    };
     assert_eq!(e.kind(), "Warning");
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains(r#""type":"Warning""#), "{json}");
@@ -932,7 +1147,10 @@ fn vad_gate_uses_probability_not_energy() {
     assert!(vad_is_speech(0.5001));
     assert!(!vad_is_speech(0.5), "the gate is strict: p > 0.5");
     assert!(!vad_is_speech(0.08), "a 0.08 tie is not speech");
-    assert!(!vad_is_speech(f32::NAN), "non-finite scores never open the gate");
+    assert!(
+        !vad_is_speech(f32::NAN),
+        "non-finite scores never open the gate"
+    );
     assert!(!vad_is_speech(f32::INFINITY));
     assert_eq!(VAD_SPEECH_PROB_THRESHOLD, 0.5);
     assert!(!vad_model_file_name().is_empty());
@@ -959,8 +1177,10 @@ Speech segment 1: start = 77.00, end = 144.00
     assert!(parse_vad_segments("").is_empty());
     assert!(parse_vad_segments("Detected 0 speech segments:\n").is_empty());
     assert!(parse_vad_segments("whisper_print_system_info: n_mels = 80\n").is_empty());
-    assert!(parse_vad_segments("Speech segment 0: start = 90.00, end = 10.00\n").is_empty(),
-        "an end before its start must not become a negative span");
+    assert!(
+        parse_vad_segments("Speech segment 0: start = 90.00, end = 10.00\n").is_empty(),
+        "an end before its start must not become a negative span"
+    );
 
     // Frame conversion at 16 kHz / 20 ms frames: 0.07s -> frame 3, 1.44s -> frame 72.
     let bounds = vad_segments_to_frames(&segs, 16_000, 320, 200).expect("bounds");
@@ -974,9 +1194,15 @@ Speech segment 1: start = 77.00, end = 144.00
 fn capture_backend_selection_defaults_to_the_subprocess() {
     use astral_plasma::domain::voice::{select_capture_backend, CaptureBackend};
     assert_eq!(select_capture_backend(""), CaptureBackend::PwRecord);
-    assert_eq!(select_capture_backend("pw-record"), CaptureBackend::PwRecord);
-    assert_eq!(select_capture_backend("anything-unknown"), CaptureBackend::PwRecord,
-        "unknown values must never enable the experimental path by accident");
+    assert_eq!(
+        select_capture_backend("pw-record"),
+        CaptureBackend::PwRecord
+    );
+    assert_eq!(
+        select_capture_backend("anything-unknown"),
+        CaptureBackend::PwRecord,
+        "unknown values must never enable the experimental path by accident"
+    );
     assert_eq!(select_capture_backend("native"), CaptureBackend::Native);
     assert_eq!(select_capture_backend(" Native "), CaptureBackend::Native);
 }
@@ -989,9 +1215,15 @@ fn mic_verdict_names_the_fix() {
     assert!(advice.contains("OK"), "{advice}");
     let (v, advice) = mic_verdict(0.0001, 0.0);
     assert_eq!(v, MicVerdict::Silent);
-    assert!(advice.contains("Unmute") || advice.contains("nothing"), "{advice}");
+    assert!(
+        advice.contains("Unmute") || advice.contains("nothing"),
+        "{advice}"
+    );
     let (v, advice) = mic_verdict(0.9, 0.68);
     assert_eq!(v, MicVerdict::Clipping, "saturation outranks loudness");
-    assert!(advice.contains("alsamixer") || advice.contains("Mic Boost"), "{advice}");
+    assert!(
+        advice.contains("alsamixer") || advice.contains("Mic Boost"),
+        "{advice}"
+    );
     assert_eq!(mic_verdict(f32::NAN, 0.0).0, MicVerdict::Silent);
 }

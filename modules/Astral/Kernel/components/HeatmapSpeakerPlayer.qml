@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Effects
 import "motion"
-import "../theme"
+import "../tokens"
 import "../services"
-import "../config"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -12,8 +13,8 @@ Item {
     property string artUrl: ""
     property string title: ""
     property string artist: ""
-    property bool isTargetVisible: (typeof Config !== "undefined")
-        ? (Config.dashboardVisible && Config.activeDashboardTab === "media")
+    property bool isTargetVisible: (typeof KernelSettings !== "undefined")
+        ? (KernelSettings.dashboardVisible && KernelSettings.activeDashboardTab === "media")
         : true
 
     implicitWidth: 260
@@ -31,22 +32,22 @@ Item {
     property var audioSource: null
     readonly property bool isVisualizerActive: root.audioSource
         ? root.audioSource.audioActive === true
-        : (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.active === true)
+        : (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.active === true)
     readonly property real sourceEnergy: root.audioSource
         ? Number(root.audioSource.audioEnergy || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayEnergy : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayEnergy : 0)
     readonly property real sourceBass: root.audioSource
         ? Number(root.audioSource.audioBass || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayBass : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayBass : 0)
     readonly property real sourceTreble: root.audioSource
         ? Number(root.audioSource.audioTreble || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayTreble : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayTreble : 0)
     readonly property real sourceBeat: root.audioSource
         ? Number(root.audioSource.audioBeat || 0)
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayBeat : 0)
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayBeat : 0)
     readonly property var sourceBands: root.audioSource
         ? (root.audioSource.audioBands || [])
-        : ((typeof AudioVisualizer !== "undefined" && AudioVisualizer) ? AudioVisualizer.displayBands : [])
+        : ((typeof AudioPort !== "undefined" && AudioVisualizer) ? AudioPort.displayBands : [])
     readonly property real audioEnergy: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? root.sourceEnergy : 0.0
     readonly property real audioBass: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? root.sourceBass : 0.0
     readonly property real audioTreble: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? root.sourceTreble : 0.0
@@ -123,7 +124,7 @@ Item {
                 required property int index
 
                 readonly property real rad: (modelData.angle * Math.PI / 180)
-                readonly property real bandAmp: (typeof AudioVisualizer !== "undefined" && AudioVisualizer && root.sourceBands && root.sourceBands[modelData.bandIdx] !== undefined)
+                readonly property real bandAmp: (typeof AudioPort !== "undefined" && AudioVisualizer && root.sourceBands && root.sourceBands[modelData.bandIdx] !== undefined)
                     ? root.sourceBands[modelData.bandIdx]
                     : 0.0
 
@@ -186,7 +187,7 @@ Item {
         anchors.fill: parent
 
         Connections {
-            target: (typeof AudioVisualizer !== "undefined") ? AudioVisualizer : null
+            target: (typeof AudioPort !== "undefined") ? AudioVisualizer : null
             function onDisplayBandsChanged() {
                 if (root.isTargetVisible && root.isPlaying && root.isVisualizerActive) {
                     coronaCanvas.requestPaint();

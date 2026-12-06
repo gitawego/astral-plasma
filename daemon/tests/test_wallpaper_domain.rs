@@ -1,9 +1,9 @@
+use astral_plasma::application::wallpaper_service::{
+    GeneratePaletteUseCase, ListWallpapersUseCase, SetWallpaperUseCase,
+};
 use astral_plasma::domain::ports::DynResult;
 use astral_plasma::domain::wallpaper::{
     ColorPalette, Wallpaper, WallpaperFilter, WallpaperPort, WallpaperType,
-};
-use astral_plasma::application::wallpaper_service::{
-    ListWallpapersUseCase, SetWallpaperUseCase, GeneratePaletteUseCase,
 };
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -24,7 +24,6 @@ impl WallpaperPort for MockWallpaperPort {
         Ok(self.wallpapers.clone())
     }
 
-
     fn get_active_wallpaper(&self) -> DynResult<Option<PathBuf>> {
         let lock = self.active_path.lock().unwrap();
         Ok(lock.clone())
@@ -39,7 +38,10 @@ impl WallpaperPort for MockWallpaperPort {
     }
 
     fn extract_palette(&self, path: &Path) -> DynResult<ColorPalette> {
-        let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("default");
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("default");
         if name == "raiden" {
             Ok(ColorPalette {
                 primary: "#9d4edd".to_string(),
@@ -105,7 +107,11 @@ fn test_wallpaper_entity_category_and_name() {
 #[test]
 fn test_wallpaper_resolution_name_fallback() {
     let base_dir = Path::new("/usr/share/wallpapers");
-    let kde_wall = base_dir.join("Honeywave").join("contents").join("images").join("1920x1080.jpg");
+    let kde_wall = base_dir
+        .join("Honeywave")
+        .join("contents")
+        .join("images")
+        .join("1920x1080.jpg");
 
     let wallpaper = Wallpaper::from_file(&kde_wall, base_dir, None);
     assert_eq!(wallpaper.name, "Honeywave");
@@ -168,28 +174,34 @@ fn test_list_wallpapers_use_case_filtering() {
     let use_case = ListWallpapersUseCase::new(Arc::new(mock_port));
 
     // No filter
-    let all = use_case.execute(Path::new("/walls"), WallpaperFilter::default()).unwrap();
+    let all = use_case
+        .execute(Path::new("/walls"), WallpaperFilter::default())
+        .unwrap();
     assert_eq!(all.len(), 3);
 
     // Query filter
-    let filtered = use_case.execute(
-        Path::new("/walls"),
-        WallpaperFilter {
-            query: Some("raid".to_string()),
-            ..Default::default()
-        },
-    ).unwrap();
+    let filtered = use_case
+        .execute(
+            Path::new("/walls"),
+            WallpaperFilter {
+                query: Some("raid".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "raiden");
 
     // Video only filter
-    let videos = use_case.execute(
-        Path::new("/walls"),
-        WallpaperFilter {
-            videos_only: true,
-            ..Default::default()
-        },
-    ).unwrap();
+    let videos = use_case
+        .execute(
+            Path::new("/walls"),
+            WallpaperFilter {
+                videos_only: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert_eq!(videos.len(), 1);
     assert_eq!(videos[0].name, "raiden");
 }
@@ -220,23 +232,22 @@ fn test_generate_palette_use_case() {
 #[test]
 fn test_list_wallpapers_use_case_library() {
     let mock_port = MockWallpaperPort {
-        wallpapers: vec![
-            Wallpaper {
-                id: "1".to_string(),
-                name: "custom_wall".to_string(),
-                path: PathBuf::from("/home/user/wall.png"),
-                is_video: false,
-                wallpaper_type: WallpaperType::StaticImage,
-                thumbnail_path: None,
-                category: "General".to_string(),
-            },
-        ],
+        wallpapers: vec![Wallpaper {
+            id: "1".to_string(),
+            name: "custom_wall".to_string(),
+            path: PathBuf::from("/home/user/wall.png"),
+            is_video: false,
+            wallpaper_type: WallpaperType::StaticImage,
+            thumbnail_path: None,
+            category: "General".to_string(),
+        }],
         ..Default::default()
     };
 
     let use_case = ListWallpapersUseCase::new(Arc::new(mock_port));
-    let library = use_case.execute_library(WallpaperFilter::default()).unwrap();
+    let library = use_case
+        .execute_library(WallpaperFilter::default())
+        .unwrap();
     assert_eq!(library.len(), 1);
     assert_eq!(library[0].name, "custom_wall");
 }
-

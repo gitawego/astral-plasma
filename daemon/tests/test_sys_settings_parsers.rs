@@ -20,7 +20,8 @@ fn test_parse_nmcli_wifi_list() {
 
 #[test]
 fn test_parse_bluetooth_show_output() {
-    let output = "Controller 00:11:22:33:44:55\n\tName: ArchPC\n\tPowered: yes\n\tDiscoverable: no\n";
+    let output =
+        "Controller 00:11:22:33:44:55\n\tName: ArchPC\n\tPowered: yes\n\tDiscoverable: no\n";
     let powered = parse_bluetooth_show_output(output);
     assert!(powered);
 

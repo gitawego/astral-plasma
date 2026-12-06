@@ -41,7 +41,9 @@ impl Fixture {
     }
 
     fn scope(&self) -> Scope {
-        Scope::Project { root: self.project.clone() }
+        Scope::Project {
+            root: self.project.clone(),
+        }
     }
 
     fn link(&self, dir: &str, skill: &str) -> PathBuf {
@@ -110,7 +112,11 @@ impl GitRepo {
             .args(args)
             .output()
             .unwrap();
-        assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         String::from_utf8_lossy(&output.stdout).into_owned()
     }
 
@@ -127,10 +133,25 @@ impl GitRepo {
 fn a_local_folder_is_added_linked_in_place_and_listed() {
     let fixture = Fixture::new();
     let source = fixture.local_source("my-skills", &[("alpha", "first"), ("beta", "second")]);
-    let added = manager::add_source(&fixture.ctx, source.to_str().unwrap(), None, None, true, false).unwrap();
+    let added = manager::add_source(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        None,
+        true,
+        false,
+    )
+    .unwrap();
     assert_eq!(added.id, "local-my-skills");
 
-    let report = manager::install(&fixture.ctx, source.to_str().unwrap(), None, &fixture.scope(), true).unwrap();
+    let report = manager::install(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        &fixture.scope(),
+        true,
+    )
+    .unwrap();
     assert!(report.conflicts.is_empty(), "{:?}", report.conflicts);
     assert_eq!(report.installed.len(), 2);
     assert_eq!(report.created, 4, "two skills, two targets");
@@ -145,7 +166,9 @@ fn a_local_folder_is_added_linked_in_place_and_listed() {
     assert!(fixture.link(".claude/skills", "alpha").is_symlink());
 
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
-    let row = ledger.row_for(&canonical).expect("the canonical link is recorded");
+    let row = ledger
+        .row_for(&canonical)
+        .expect("the canonical link is recorded");
     assert!(matches!(row.origin, Origin::Local { .. }));
     assert_eq!(row.state, LinkState::Linked);
 
@@ -167,8 +190,15 @@ fn a_git_repository_is_copied_into_the_store_and_linked() {
     let canonical = fixture.link(".agents/skills", "web-design");
     let row = ledger.row_for(&canonical).unwrap();
     match &row.origin {
-        Origin::Store { path, sha, ref_name } => {
-            assert!(path.join("SKILL.md").is_file(), "content is copied into the store");
+        Origin::Store {
+            path,
+            sha,
+            ref_name,
+        } => {
+            assert!(
+                path.join("SKILL.md").is_file(),
+                "content is copied into the store"
+            );
             assert_eq!(sha.len(), 40, "the resolved commit is recorded");
             assert!(!ref_name.is_empty());
         }
@@ -183,11 +213,27 @@ fn a_git_repository_is_copied_into_the_store_and_linked() {
 fn installing_needs_consent_for_a_new_source() {
     let fixture = Fixture::new();
     let source = fixture.local_source("mine", &[("alpha", "a")]);
-    let error = manager::install(&fixture.ctx, source.to_str().unwrap(), None, &fixture.scope(), false).unwrap_err();
+    let error = manager::install(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        &fixture.scope(),
+        false,
+    )
+    .unwrap_err();
     let text = error.to_string();
-    assert!(text.contains("--accept"), "the refusal names the flag: {text}");
-    assert!(text.contains("inspect"), "and how to review it first: {text}");
-    assert!(!fixture.link(".agents/skills", "alpha").exists(), "nothing was installed");
+    assert!(
+        text.contains("--accept"),
+        "the refusal names the flag: {text}"
+    );
+    assert!(
+        text.contains("inspect"),
+        "and how to review it first: {text}"
+    );
+    assert!(
+        !fixture.link(".agents/skills", "alpha").exists(),
+        "nothing was installed"
+    );
 }
 
 #[test]
@@ -214,14 +260,24 @@ fn one_skill_of_a_source_can_be_installed_alone() {
         true,
     )
     .unwrap_err();
-    assert!(error.to_string().contains("alpha"), "the error lists what exists: {error}");
+    assert!(
+        error.to_string().contains("alpha"),
+        "the error lists what exists: {error}"
+    );
 }
 
 #[test]
 fn disable_and_enable_work_per_skill_and_per_repository() {
     let fixture = Fixture::new();
     let source = fixture.local_source("mine", &[("alpha", "a"), ("beta", "b")]);
-    manager::install(&fixture.ctx, source.to_str().unwrap(), None, &fixture.scope(), true).unwrap();
+    manager::install(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        &fixture.scope(),
+        true,
+    )
+    .unwrap();
     let source_id = "local-mine";
 
     // Per skill.
@@ -230,24 +286,42 @@ fn disable_and_enable_work_per_skill_and_per_repository() {
         skill: "alpha".to_string(),
     };
     manager::set_enabled(&fixture.ctx, &selector, false).unwrap();
-    assert!(!fixture.link(".agents/skills", "alpha").exists(), "the link is gone");
-    assert!(fixture.link(".agents/skills", "beta").is_symlink(), "the other skill is untouched");
+    assert!(
+        !fixture.link(".agents/skills", "alpha").exists(),
+        "the link is gone"
+    );
+    assert!(
+        fixture.link(".agents/skills", "beta").is_symlink(),
+        "the other skill is untouched"
+    );
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
     assert_eq!(
-        ledger.state_of(source_id, &astral_plasma::domain::skill::SkillId::parse("alpha").unwrap()),
+        ledger.state_of(
+            source_id,
+            &astral_plasma::domain::skill::SkillId::parse("alpha").unwrap()
+        ),
         Some(LinkState::Disabled)
     );
 
     manager::set_enabled(&fixture.ctx, &selector, true).unwrap();
-    assert!(fixture.link(".agents/skills", "alpha").is_symlink(), "enabling relinks without a fetch");
+    assert!(
+        fixture.link(".agents/skills", "alpha").is_symlink(),
+        "enabling relinks without a fetch"
+    );
 
     // Whole repository: the operation the ecosystem lacks.
-    let all = astral_plasma::domain::skill_install::Selector::Source { source_id: source_id.to_string() };
+    let all = astral_plasma::domain::skill_install::Selector::Source {
+        source_id: source_id.to_string(),
+    };
     manager::set_enabled(&fixture.ctx, &all, false).unwrap();
     assert!(!fixture.link(".agents/skills", "alpha").exists());
     assert!(!fixture.link(".agents/skills", "beta").exists());
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
-    assert_eq!(ledger.source(source_id).unwrap().enabled, false, "the repo default is recorded");
+    assert_eq!(
+        ledger.source(source_id).unwrap().enabled,
+        false,
+        "the repo default is recorded"
+    );
 
     manager::set_enabled(&fixture.ctx, &all, true).unwrap();
     assert!(fixture.link(".agents/skills", "alpha").is_symlink());
@@ -268,14 +342,19 @@ fn removing_a_repository_removes_every_link_and_the_record() {
         .collect();
     assert!(!store_paths.is_empty());
 
-    let selector = astral_plasma::domain::skill_install::Selector::Source { source_id: source_id.clone() };
+    let selector = astral_plasma::domain::skill_install::Selector::Source {
+        source_id: source_id.clone(),
+    };
     let report = manager::remove(&fixture.ctx, &selector, true).unwrap();
     assert_eq!(report.removed, 4);
     assert!(!fixture.link(".agents/skills", "alpha").exists());
     assert!(!fixture.link(".claude/skills", "beta").exists());
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
     assert!(ledger.for_source(&source_id).is_empty());
-    assert!(ledger.source(&source_id).is_none(), "the source is forgotten");
+    assert!(
+        ledger.source(&source_id).is_none(),
+        "the source is forgotten"
+    );
     for path in store_paths {
         assert!(!path.exists(), "content is collected: {}", path.display());
     }
@@ -289,14 +368,21 @@ fn an_update_relinks_only_what_changed() {
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
     let source_id = ledger.sources.first().unwrap().id.clone();
     let alpha_before = ledger
-        .for_skill(&astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(), Some(&source_id))
+        .for_skill(
+            &astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(),
+            Some(&source_id),
+        )
         .first()
         .unwrap()
         .hash
         .clone();
 
     // Change one skill, commit, update.
-    std::fs::write(repo.dir.path().join("alpha/SKILL.md"), "---\nname: alpha\ndescription: changed\n---\n").unwrap();
+    std::fs::write(
+        repo.dir.path().join("alpha/SKILL.md"),
+        "---\nname: alpha\ndescription: changed\n---\n",
+    )
+    .unwrap();
     repo.commit("update alpha");
     let report = manager::update(&fixture.ctx, &source_id).unwrap();
     assert_eq!(report.changed, vec!["alpha"], "{:?}", report);
@@ -305,14 +391,18 @@ fn an_update_relinks_only_what_changed() {
 
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
     let alpha_after = ledger
-        .for_skill(&astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(), Some(&source_id))
+        .for_skill(
+            &astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(),
+            Some(&source_id),
+        )
         .first()
         .unwrap()
         .hash
         .clone();
     assert_ne!(alpha_before, alpha_after, "the new hash is recorded");
     // The link still resolves to content that contains the change.
-    let content = std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
+    let content =
+        std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
     assert!(content.contains("changed"));
 }
 
@@ -329,7 +419,10 @@ fn the_doctor_reports_dangling_links_and_unmanaged_skills() {
     std::fs::create_dir_all(&stray).unwrap();
     std::fs::write(stray.join("SKILL.md"), "---\nname: stray\n---\n").unwrap();
     let store_path = ledger
-        .for_skill(&astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(), Some(&source_id))
+        .for_skill(
+            &astral_plasma::domain::skill::SkillId::parse("alpha").unwrap(),
+            Some(&source_id),
+        )
         .first()
         .unwrap()
         .origin
@@ -339,7 +432,10 @@ fn the_doctor_reports_dangling_links_and_unmanaged_skills() {
     std::fs::remove_dir_all(&store_path).unwrap();
 
     let findings = manager::doctor(&fixture.ctx).unwrap();
-    let kinds: Vec<&str> = findings.iter().map(|finding| finding.kind.as_str()).collect();
+    let kinds: Vec<&str> = findings
+        .iter()
+        .map(|finding| finding.kind.as_str())
+        .collect();
     assert!(kinds.contains(&"dangling"), "findings: {findings:?}");
     assert!(kinds.contains(&"unmanaged"), "findings: {findings:?}");
 }
@@ -350,24 +446,43 @@ fn an_existing_npx_farm_is_adopted_without_being_rewritten() {
     // What `npx skills` leaves behind: a real directory in the canonical farm.
     let farm = fixture.dir.path().join("home/.agents/skills/legacy");
     std::fs::create_dir_all(&farm).unwrap();
-    std::fs::write(farm.join("SKILL.md"), "---\nname: legacy\ndescription: from npx\n---\n").unwrap();
+    std::fs::write(
+        farm.join("SKILL.md"),
+        "---\nname: legacy\ndescription: from npx\n---\n",
+    )
+    .unwrap();
 
     let dry = manager::import_npx(&fixture.ctx, false).unwrap();
     assert!(!dry.applied);
     assert!(dry.adopted.iter().any(|entry| entry.skill == "legacy"));
-    assert!(read_ledger(&fixture.ctx.paths.ledger).unwrap().links.is_empty(), "dry run writes nothing");
+    assert!(
+        read_ledger(&fixture.ctx.paths.ledger)
+            .unwrap()
+            .links
+            .is_empty(),
+        "dry run writes nothing"
+    );
 
     let report = manager::import_npx(&fixture.ctx, true).unwrap();
     assert!(report.applied);
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
-    let row = ledger.links.iter().find(|row| row.skill.as_str() == "legacy").expect("adopted row");
+    let row = ledger
+        .links
+        .iter()
+        .find(|row| row.skill.as_str() == "legacy")
+        .expect("adopted row");
     assert!(matches!(row.origin, Origin::Adopted { .. }));
-    assert!(farm.join("SKILL.md").is_file(), "adoption never rewrites what it found");
+    assert!(
+        farm.join("SKILL.md").is_file(),
+        "adoption never rewrites what it found"
+    );
 
     // Doctor no longer calls it unmanaged, and it can be removed like anything else.
     let findings = manager::doctor(&fixture.ctx).unwrap();
     assert!(
-        !findings.iter().any(|finding| finding.skill == "legacy" && finding.kind == "unmanaged"),
+        !findings
+            .iter()
+            .any(|finding| finding.skill == "legacy" && finding.kind == "unmanaged"),
         "{findings:?}"
     );
 }
@@ -381,7 +496,10 @@ fn an_inspection_describes_a_source_without_changing_anything() {
     assert_eq!(inspection.skills[0].id, "alpha");
     assert!(!inspection.skills[0].installed);
     assert!(inspection.sha.is_some());
-    assert!(read_ledger(&fixture.ctx.paths.ledger).unwrap().links.is_empty());
+    assert!(read_ledger(&fixture.ctx.paths.ledger)
+        .unwrap()
+        .links
+        .is_empty());
 }
 
 #[test]
@@ -399,14 +517,36 @@ fn a_local_source_can_be_snapshotted_instead_of_linked() {
     let source = fixture.local_source("mine", &[("alpha", "a")]);
     let mut spec = SourceSpecHelper::local(&source);
     spec.copy = true;
-    manager::add_source(&fixture.ctx, source.to_str().unwrap(), None, None, true, true).unwrap();
-    manager::install(&fixture.ctx, source.to_str().unwrap(), None, &fixture.scope(), true).unwrap();
+    manager::add_source(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        None,
+        true,
+        true,
+    )
+    .unwrap();
+    manager::install(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        &fixture.scope(),
+        true,
+    )
+    .unwrap();
     let canonical = fixture.link(".agents/skills", "alpha");
     let ledger = read_ledger(&fixture.ctx.paths.ledger).unwrap();
     let row = ledger.row_for(&canonical).unwrap();
-    assert!(matches!(row.origin, Origin::Local { .. }), "a snapshot is still a local origin");
+    assert!(
+        matches!(row.origin, Origin::Local { .. }),
+        "a snapshot is still a local origin"
+    );
     // Editing the folder does not change what the agent reads.
-    std::fs::write(source.join("alpha/SKILL.md"), "---\nname: alpha\ndescription: edited\n---\n").unwrap();
+    std::fs::write(
+        source.join("alpha/SKILL.md"),
+        "---\nname: alpha\ndescription: edited\n---\n",
+    )
+    .unwrap();
     let content = std::fs::read_to_string(canonical.join("SKILL.md")).unwrap();
     assert!(!content.contains("edited"), "the snapshot is independent");
 }
@@ -433,10 +573,15 @@ fn an_adopted_skill_can_be_disabled_and_removed_without_deleting_it_in_place() {
     manager::import_npx(&fixture.ctx, true).unwrap();
 
     // A real directory that we adopted is not "replaced": the doctor stays quiet.
-    assert!(manager::doctor(&fixture.ctx).unwrap().is_empty(), "{:?}", manager::doctor(&fixture.ctx));
+    assert!(
+        manager::doctor(&fixture.ctx).unwrap().is_empty(),
+        "{:?}",
+        manager::doctor(&fixture.ctx)
+    );
 
     let selector = astral_plasma::domain::skill_install::Selector::Skill {
-        source_id: "adopted-".to_string() + &astral_plasma::domain::skill_source::slug(&farm.display().to_string()),
+        source_id: "adopted-".to_string()
+            + &astral_plasma::domain::skill_source::slug(&farm.display().to_string()),
         skill: "legacy".to_string(),
     };
     manager::set_enabled(&fixture.ctx, &selector, false).unwrap();
@@ -451,7 +596,11 @@ fn an_adopted_skill_can_be_disabled_and_removed_without_deleting_it_in_place() {
         .map(|entry| entry.path().join("legacy"))
         .find(|path| path.is_dir())
         .expect("the adopted skill is recoverable from the trash");
-    assert!(trashed.join("SKILL.md").is_file(), "and its content survived: {}", trashed.display());
+    assert!(
+        trashed.join("SKILL.md").is_file(),
+        "and its content survived: {}",
+        trashed.display()
+    );
 
     // Modifying adopted content is reported rather than silently accepted.
     let other = fixture.dir.path().join("home/.agents/skills/other");
@@ -460,14 +609,24 @@ fn an_adopted_skill_can_be_disabled_and_removed_without_deleting_it_in_place() {
     manager::import_npx(&fixture.ctx, true).unwrap();
     std::fs::write(other.join("SKILL.md"), "---\nname: other\n# changed\n---\n").unwrap();
     let findings = manager::doctor(&fixture.ctx).unwrap();
-    assert!(findings.iter().any(|finding| finding.kind == "modified"), "{findings:?}");
+    assert!(
+        findings.iter().any(|finding| finding.kind == "modified"),
+        "{findings:?}"
+    );
 }
 
 #[test]
 fn a_disabled_skill_is_not_a_doctor_finding() {
     let fixture = Fixture::new();
     let source = fixture.local_source("mine", &[("alpha", "a")]);
-    manager::install(&fixture.ctx, source.to_str().unwrap(), None, &fixture.scope(), true).unwrap();
+    manager::install(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        &fixture.scope(),
+        true,
+    )
+    .unwrap();
     let selector = astral_plasma::domain::skill_install::Selector::Skill {
         source_id: "local-mine".to_string(),
         skill: "alpha".to_string(),
@@ -476,7 +635,9 @@ fn a_disabled_skill_is_not_a_doctor_finding() {
     // Disabled on purpose: no link, no complaint. Only the unmanaged farm is reported, if any.
     let findings = manager::doctor(&fixture.ctx).unwrap();
     assert!(
-        !findings.iter().any(|finding| finding.kind == "missing" || finding.kind == "dangling"),
+        !findings
+            .iter()
+            .any(|finding| finding.kind == "missing" || finding.kind == "dangling"),
         "{findings:?}"
     );
 }
@@ -486,28 +647,44 @@ fn an_update_can_be_rolled_back_one_commit() {
     let fixture = Fixture::new();
     let repo = GitRepo::new(&[("alpha", "first version")]);
     manager::install(&fixture.ctx, &repo.url(), None, &fixture.scope(), true).unwrap();
-    let source_id = read_ledger(&fixture.ctx.paths.ledger).unwrap().sources[0].id.clone();
-    let before = std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
+    let source_id = read_ledger(&fixture.ctx.paths.ledger).unwrap().sources[0]
+        .id
+        .clone();
+    let before =
+        std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
     assert!(before.contains("first version"));
 
-    std::fs::write(repo.dir.path().join("alpha/SKILL.md"), "---\nname: alpha\ndescription: second version\n---\n").unwrap();
+    std::fs::write(
+        repo.dir.path().join("alpha/SKILL.md"),
+        "---\nname: alpha\ndescription: second version\n---\n",
+    )
+    .unwrap();
     repo.commit("second");
     let update = manager::update(&fixture.ctx, &source_id).unwrap();
     assert_eq!(update.changed, vec!["alpha"]);
-    let after = std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
+    let after =
+        std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
     assert!(after.contains("second version"));
 
     let rollback = manager::rollback(&fixture.ctx, &source_id).unwrap();
     assert_eq!(rollback.changed, vec!["alpha"], "{:?}", rollback);
     assert!(rollback.conflicts.is_empty(), "{:?}", rollback.conflicts);
-    let reverted = std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
-    assert!(reverted.contains("first version"), "the previous content is back: {reverted}");
+    let reverted =
+        std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
+    assert!(
+        reverted.contains("first version"),
+        "the previous content is back: {reverted}"
+    );
 
     // A second rollback swaps back, so the operation is not a trap.
     let again = manager::rollback(&fixture.ctx, &source_id).unwrap();
     assert_eq!(again.changed, vec!["alpha"]);
-    let forward = std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
-    assert!(forward.contains("second version"), "and rolling back twice returns: {forward}");
+    let forward =
+        std::fs::read_to_string(fixture.link(".agents/skills", "alpha").join("SKILL.md")).unwrap();
+    assert!(
+        forward.contains("second version"),
+        "and rolling back twice returns: {forward}"
+    );
 }
 
 #[test]
@@ -515,9 +692,14 @@ fn a_rollback_without_a_previous_version_says_so() {
     let fixture = Fixture::new();
     let repo = GitRepo::new(&[("alpha", "a")]);
     manager::install(&fixture.ctx, &repo.url(), None, &fixture.scope(), true).unwrap();
-    let source_id = read_ledger(&fixture.ctx.paths.ledger).unwrap().sources[0].id.clone();
+    let source_id = read_ledger(&fixture.ctx.paths.ledger).unwrap().sources[0]
+        .id
+        .clone();
     let error = manager::rollback(&fixture.ctx, &source_id).unwrap_err();
-    assert!(error.to_string().contains("no previous version"), "got: {error}");
+    assert!(
+        error.to_string().contains("no previous version"),
+        "got: {error}"
+    );
 }
 
 #[test]
@@ -534,12 +716,19 @@ fn a_copy_target_receives_files_where_the_others_receive_links() {
     let canonical = fixture.link(".agents/skills", "alpha");
     let copied = fixture.link(".claude/skills", "alpha");
     assert!(canonical.is_symlink(), "the canonical target still links");
-    assert!(!copied.is_symlink() && copied.is_dir(), "the copy target holds real files");
+    assert!(
+        !copied.is_symlink() && copied.is_dir(),
+        "the copy target holds real files"
+    );
     assert!(copied.join("SKILL.md").is_file());
 
     let ledger = read_ledger(&ctx.paths.ledger).unwrap();
     let row = ledger.row_for(&copied).expect("the copy is recorded too");
-    assert!(row.target.starts_with("copy:"), "the record says it is a copy: {}", row.target);
+    assert!(
+        row.target.starts_with("copy:"),
+        "the record says it is a copy: {}",
+        row.target
+    );
 
     // Disabling a copy moves it to the trash rather than deleting it in place.
     let selector = astral_plasma::domain::skill_install::Selector::Skill {
@@ -549,7 +738,10 @@ fn a_copy_target_receives_files_where_the_others_receive_links() {
     manager::set_enabled(&ctx, &selector, false).unwrap();
     assert!(!copied.exists(), "the copy is gone from the farm");
     let items = astral_plasma::infrastructure::skill_fs::trash_list(&ctx.paths).unwrap();
-    assert!(items.iter().any(|item| item.name == "alpha"), "and recoverable: {items:?}");
+    assert!(
+        items.iter().any(|item| item.name == "alpha"),
+        "and recoverable: {items:?}"
+    );
 }
 
 #[test]
@@ -560,20 +752,34 @@ fn a_skill_can_be_read_without_being_installed() {
 
     assert_eq!(content.source_id, "local-mine");
     assert_eq!(content.skill.id.as_str(), "alpha");
-    assert!(content.manifest.contains("# alpha"), "the manifest is returned verbatim: {}", content.manifest);
+    assert!(
+        content.manifest.contains("# alpha"),
+        "the manifest is returned verbatim: {}",
+        content.manifest
+    );
     assert!(
         content.files.iter().any(|file| file.path == "notes.md"),
         "bundled files are listed for skill_read: {:?}",
-        content.files.iter().map(|file| &file.path).collect::<Vec<_>>()
+        content
+            .files
+            .iter()
+            .map(|file| &file.path)
+            .collect::<Vec<_>>()
     );
 
     // The whole point: loading is not installing.
-    assert!(read_ledger(&fixture.ctx.paths.ledger).unwrap().links.is_empty());
+    assert!(read_ledger(&fixture.ctx.paths.ledger)
+        .unwrap()
+        .links
+        .is_empty());
     assert!(!fixture.link(".agents/skills", "alpha").exists());
     assert!(!fixture.link(".claude/skills", "alpha").exists());
 
     let error = manager::read_skill(&fixture.ctx, source.to_str().unwrap(), "nope").unwrap_err();
-    assert!(error.to_string().contains("available: alpha, beta"), "got: {error}");
+    assert!(
+        error.to_string().contains("available: alpha, beta"),
+        "got: {error}"
+    );
 }
 
 #[test]
@@ -584,11 +790,18 @@ fn a_git_skill_can_be_read_without_being_copied_into_the_store_or_installed() {
 
     assert_eq!(content.skill.id.as_str(), "alpha");
     assert!(content.manifest.contains("# alpha"));
-    assert!(content.sha.is_some(), "a git read is pinned to the commit it read");
-    assert!(read_ledger(&fixture.ctx.paths.ledger).unwrap().links.is_empty());
+    assert!(
+        content.sha.is_some(),
+        "a git read is pinned to the commit it read"
+    );
+    assert!(read_ledger(&fixture.ctx.paths.ledger)
+        .unwrap()
+        .links
+        .is_empty());
     assert!(!fixture.link(".agents/skills", "alpha").exists());
     assert!(
-        !fixture.ctx.paths.store.exists() || fixture.ctx.paths.store.read_dir().unwrap().next().is_none(),
+        !fixture.ctx.paths.store.exists()
+            || fixture.ctx.paths.store.read_dir().unwrap().next().is_none(),
         "a read must not write the immutable install store"
     );
 }
@@ -597,7 +810,15 @@ fn a_git_skill_can_be_read_without_being_copied_into_the_store_or_installed() {
 fn an_added_source_is_searchable_by_id_and_across_all_added_sources() {
     let fixture = Fixture::new();
     let source = fixture.local_source("mine", &[("alpha", "first"), ("beta", "second")]);
-    manager::add_source(&fixture.ctx, source.to_str().unwrap(), None, None, true, false).unwrap();
+    manager::add_source(
+        &fixture.ctx,
+        source.to_str().unwrap(),
+        None,
+        None,
+        true,
+        false,
+    )
+    .unwrap();
 
     let hits = manager::search(&fixture.ctx, "alph", "local-mine", 10, None).unwrap();
     assert_eq!(hits.len(), 1, "{hits:?}");
@@ -609,7 +830,10 @@ fn an_added_source_is_searchable_by_id_and_across_all_added_sources() {
     assert_eq!(names, vec!["alpha", "beta"]);
 
     let error = manager::search(&fixture.ctx, "", "github", 10, None).unwrap_err();
-    assert!(error.to_string().contains("query is required"), "got: {error}");
+    assert!(
+        error.to_string().contains("query is required"),
+        "got: {error}"
+    );
 }
 
 #[test]
@@ -617,7 +841,11 @@ fn reading_a_skill_does_not_include_a_nested_skill_s_or_its_files() {
     let fixture = Fixture::new();
     let root = fixture.dir.path().join("nested");
     std::fs::create_dir_all(root.join("parent/examples/child")).unwrap();
-    std::fs::write(root.join("parent/SKILL.md"), "---\nname: parent\ndescription: parent\n---\n").unwrap();
+    std::fs::write(
+        root.join("parent/SKILL.md"),
+        "---\nname: parent\ndescription: parent\n---\n",
+    )
+    .unwrap();
     std::fs::write(root.join("parent/notes.md"), "parent notes").unwrap();
     std::fs::write(
         root.join("parent/examples/child/SKILL.md"),
@@ -626,13 +854,21 @@ fn reading_a_skill_does_not_include_a_nested_skill_s_or_its_files() {
     .unwrap();
 
     let content = manager::read_skill(&fixture.ctx, root.to_str().unwrap(), "parent").unwrap();
-    let paths: Vec<&str> = content.files.iter().map(|file| file.path.as_str()).collect();
+    let paths: Vec<&str> = content
+        .files
+        .iter()
+        .map(|file| file.path.as_str())
+        .collect();
     assert!(paths.contains(&"notes.md"), "{paths:?}");
     assert!(
         !paths.iter().any(|path| path.contains("examples/child")),
         "the nested skill's files are its own: {paths:?}"
     );
-    assert!(!content.manifest.contains("child"), "and its manifest is not loaded: {}", content.manifest);
+    assert!(
+        !content.manifest.contains("child"),
+        "and its manifest is not loaded: {}",
+        content.manifest
+    );
 }
 
 #[test]
@@ -640,12 +876,24 @@ fn a_root_skill_does_not_swallow_a_nested_example_s_files() {
     let fixture = Fixture::new();
     let root = fixture.dir.path().join("root-skill");
     std::fs::create_dir_all(root.join("examples/child")).unwrap();
-    std::fs::write(root.join("SKILL.md"), "---\nname: whole-repo\ndescription: root\n---\n").unwrap();
+    std::fs::write(
+        root.join("SKILL.md"),
+        "---\nname: whole-repo\ndescription: root\n---\n",
+    )
+    .unwrap();
     std::fs::write(root.join("README.md"), "root readme").unwrap();
-    std::fs::write(root.join("examples/child/SKILL.md"), "---\nname: child\n---\n").unwrap();
+    std::fs::write(
+        root.join("examples/child/SKILL.md"),
+        "---\nname: child\n---\n",
+    )
+    .unwrap();
 
     let content = manager::read_skill(&fixture.ctx, root.to_str().unwrap(), "whole-repo").unwrap();
-    let paths: Vec<&str> = content.files.iter().map(|file| file.path.as_str()).collect();
+    let paths: Vec<&str> = content
+        .files
+        .iter()
+        .map(|file| file.path.as_str())
+        .collect();
     assert!(paths.contains(&"README.md"), "{paths:?}");
     assert!(
         !paths.iter().any(|path| path.starts_with("examples/child")),

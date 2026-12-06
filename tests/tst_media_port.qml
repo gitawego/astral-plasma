@@ -26,9 +26,7 @@ Item {
     }
 
     function run() {
-        const port = Qt.createQmlObject(
-            'import QtQuick; import "../modules/Astral/Kernel/Host"; MediaPort { }',
-            testRoot, "media");
+        const port = MediaPort;
         port.operationFailed.connect(function (operation, reason) {
             failures.push({ operation: operation, reason: reason });
         });
@@ -110,7 +108,6 @@ Item {
         assert(failures.some(function (item) { return item.operation === "previous"; }),
             "and is reported");
 
-        port.destroy();
         console.log("PASS: All media port tests passed!");
         Qt.exit(0);
     }

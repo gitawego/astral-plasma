@@ -1,15 +1,16 @@
-use crate::domain::model::{BatteryMetrics, CpuMetrics, DiskMetrics, GpuMetrics, SystemMetrics};
 use crate::domain::gpu_engine::{resolve_usage_staged, PdevKey};
+use crate::domain::model::{BatteryMetrics, CpuMetrics, DiskMetrics, GpuMetrics, SystemMetrics};
 use crate::domain::ports::{DynResult, MetricsPort};
 use crate::domain::sys_parser::{
-    calculate_cpu_usage_with_state, calculate_disk_metrics, parse_all_nvidia_gpus, parse_amdgpu_metrics, parse_battery_uevent,
-    parse_cpu_freq_ghz, parse_cpu_model, parse_cpu_stat, parse_cpu_temp, parse_intel_gpu_freq,
-    parse_loadavg, parse_lspci_vmm, parse_meminfo_detailed, parse_uptime_content,
+    calculate_cpu_usage_with_state, calculate_disk_metrics, parse_all_nvidia_gpus,
+    parse_amdgpu_metrics, parse_battery_uevent, parse_cpu_freq_ghz, parse_cpu_model,
+    parse_cpu_stat, parse_cpu_temp, parse_intel_gpu_freq, parse_loadavg, parse_lspci_vmm,
+    parse_meminfo_detailed, parse_uptime_content,
 };
+use std::collections::HashMap;
 use std::fs;
 use std::process::Command;
 use std::sync::Mutex;
-use std::collections::HashMap;
 
 pub struct ProcMetricsAdapter {
     prev_cpu: Mutex<Option<(u64, u64)>>,
@@ -54,8 +55,10 @@ impl MetricsPort for ProcMetricsAdapter {
         }
 
         let cpu_model = parse_cpu_model(&cpuinfo_content);
-        let scaling_freq_content = fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").ok();
-        let frequency_ghz = parse_cpu_freq_ghz(scaling_freq_content.as_deref(), Some(&cpuinfo_content));
+        let scaling_freq_content =
+            fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").ok();
+        let frequency_ghz =
+            parse_cpu_freq_ghz(scaling_freq_content.as_deref(), Some(&cpuinfo_content));
 
         // CPU temperature: check thermal_zone3 (x86_pkg_temp) first, then thermal_zone0
         let temp_content = fs::read_to_string("/sys/class/thermal/thermal_zone3/temp")
@@ -185,22 +188,24 @@ impl MetricsPort for ProcMetricsAdapter {
                 }
 
                 // If already parsed via nvidia-smi (matching PCI slot), skip duplicate
-                if driver == "nvidia" && discovered_gpus.iter().any(|g| !g.pci_slot.is_empty() && g.pci_slot == pci_slot) {
+                if driver == "nvidia"
+                    && discovered_gpus
+                        .iter()
+                        .any(|g| !g.pci_slot.is_empty() && g.pci_slot == pci_slot)
+                {
                     continue;
                 }
 
                 let pci_info = pci_gpus.get(&pci_slot);
-                let model = pci_info
-                    .map(|p| p.model.clone())
-                    .unwrap_or_else(|| {
-                        if driver == "i915" || driver == "xe" {
-                            "Intel Graphics".to_string()
-                        } else if driver == "amdgpu" || driver == "radeon" {
-                            "AMD Radeon Graphics".to_string()
-                        } else {
-                            "Graphics Device".to_string()
-                        }
-                    });
+                let model = pci_info.map(|p| p.model.clone()).unwrap_or_else(|| {
+                    if driver == "i915" || driver == "xe" {
+                        "Intel Graphics".to_string()
+                    } else if driver == "amdgpu" || driver == "radeon" {
+                        "AMD Radeon Graphics".to_string()
+                    } else {
+                        "Graphics Device".to_string()
+                    }
+                });
 
                 let is_integrated = pci_info.map(|p| p.is_integrated).unwrap_or_else(|| {
                     pci_slot.contains("00:02.0") || driver == "i915" || driver == "xe"
@@ -227,7 +232,12 @@ impl MetricsPort for ProcMetricsAdapter {
                     let (gt, per_client) =
                         engine_usage_sources(&pmu_rates, &mut per_client_rates, &pci_slot);
                     let usage = resolve_usage_staged(gt, per_client, clock_ratio);
-                    let clock_ghz = act_str.trim().parse::<f64>().ok().map(|mhz| (mhz / 1000.0 * 100.0).round() / 100.0).unwrap_or(0.0);
+                    let clock_ghz = act_str
+                        .trim()
+                        .parse::<f64>()
+                        .ok()
+                        .map(|mhz| (mhz / 1000.0 * 100.0).round() / 100.0)
+                        .unwrap_or(0.0);
 
                     // Intel Arc discrete memory or shared memory
                     let lmem_total = fs::read_to_string(card_path.join("lmem_total_bytes"))
@@ -238,7 +248,11 @@ impl MetricsPort for ProcMetricsAdapter {
                         .ok()
                         .and_then(|s| s.trim().parse::<u64>().ok())
                         .unwrap_or(0);
-                    let mem_used = if lmem_total > lmem_avail { lmem_total - lmem_avail } else { 0 };
+                    let mem_used = if lmem_total > lmem_avail {
+                        lmem_total - lmem_avail
+                    } else {
+                        0
+                    };
 
                     discovered_gpus.push(GpuMetrics {
                         id: format!("gpu-{}", file_name),
@@ -246,7 +260,11 @@ impl MetricsPort for ProcMetricsAdapter {
                         name: "GPU".to_string(),
                         vendor: "Intel".to_string(),
                         model,
-                        gpu_type: if is_integrated { "integrated".to_string() } else { "discrete".to_string() },
+                        gpu_type: if is_integrated {
+                            "integrated".to_string()
+                        } else {
+                            "discrete".to_string()
+                        },
                         driver,
                         pci_slot,
                         usage,
@@ -259,7 +277,8 @@ impl MetricsPort for ProcMetricsAdapter {
                     // AMD DRM telemetry
                     let busy_pct = fs::read_to_string(device_path.join("gpu_busy_percent")).ok();
                     let vram_used = fs::read_to_string(device_path.join("mem_info_vram_used")).ok();
-                    let vram_total = fs::read_to_string(device_path.join("mem_info_vram_total")).ok();
+                    let vram_total =
+                        fs::read_to_string(device_path.join("mem_info_vram_total")).ok();
 
                     // Find hwmon for amdgpu
                     let mut temp_str = None;
@@ -286,7 +305,11 @@ impl MetricsPort for ProcMetricsAdapter {
                     );
                     amd_metric.id = format!("gpu-{}", file_name);
                     amd_metric.model = model;
-                    amd_metric.gpu_type = if is_integrated { "integrated".to_string() } else { "discrete".to_string() };
+                    amd_metric.gpu_type = if is_integrated {
+                        "integrated".to_string()
+                    } else {
+                        "discrete".to_string()
+                    };
                     amd_metric.driver = driver;
                     amd_metric.pci_slot = pci_slot;
                     // `gpu_busy_percent` is a real utilisation counter, but the DRM
@@ -365,7 +388,9 @@ impl MetricsPort for ProcMetricsAdapter {
     }
 }
 
-fn fetch_and_cache_lspci(cache_path: &std::path::Path) -> std::collections::HashMap<String, crate::domain::sys_parser::PciGpuDevice> {
+fn fetch_and_cache_lspci(
+    cache_path: &std::path::Path,
+) -> std::collections::HashMap<String, crate::domain::sys_parser::PciGpuDevice> {
     if let Ok(output) = Command::new("lspci").args(["-vmm", "-D"]).output() {
         if output.status.success() {
             let s = String::from_utf8_lossy(&output.stdout).to_string();
@@ -397,4 +422,3 @@ fn engine_usage_sources(
     let rates = per_client.get_or_insert_with(|| measure_engine_usage(&engine_state_path()));
     (None, measured_usage_for_pci_slot(rates, pci_slot))
 }
-

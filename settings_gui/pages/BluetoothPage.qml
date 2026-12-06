@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 SettingsPage {
     id: root
@@ -27,11 +28,11 @@ SettingsPage {
     property bool testPowered: true
     property var testDevices: []
 
-    readonly property bool powered: testMode ? testPowered : ((typeof BluetoothService !== "undefined") ? BluetoothService.powered : true)
+    readonly property bool powered: testMode ? testPowered : ((typeof NetworkPort !== "undefined") ? NetworkPort.powered : true)
     readonly property var devicesList: {
         if (testMode && testDevices.length > 0) return testDevices;
-        if (typeof BluetoothService !== "undefined" && BluetoothService.devices) {
-            return BluetoothService.devices;
+        if (typeof NetworkPort !== "undefined" && NetworkPort.devices) {
+            return NetworkPort.devices;
         }
         return [];
     }
@@ -52,8 +53,8 @@ SettingsPage {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (!root.testMode && typeof BluetoothService !== "undefined") {
-                    BluetoothService.togglePower();
+                if (!root.testMode && typeof NetworkPort !== "undefined") {
+                    NetworkPort.togglePower();
                 } else {
                     root.testPowered = !root.testPowered;
                 }
@@ -211,14 +212,14 @@ SettingsPage {
                                     if (modelData.connected) {
                                         if (modelData.disconnect) {
                                             modelData.disconnect();
-                                        } else if (typeof BluetoothService !== "undefined") {
-                                            BluetoothService.disconnectDevice(addr);
+                                        } else if (typeof NetworkPort !== "undefined") {
+                                            NetworkPort.disconnectDevice(addr);
                                         }
                                     } else {
                                         if (modelData.connect) {
                                             modelData.connect();
-                                        } else if (typeof BluetoothService !== "undefined") {
-                                            BluetoothService.connectDevice(addr);
+                                        } else if (typeof NetworkPort !== "undefined") {
+                                            NetworkPort.connectDevice(addr);
                                         }
                                     }
                                 }

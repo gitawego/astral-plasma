@@ -38,7 +38,7 @@ Item {
         testDockPillMode: "dynamic"
         testWarningThreshold: 80
         testCriticalThreshold: 95
-        testPollInterval: 5
+        testPollInterval: 15
         testProviders: [
             {
                 provider: "gemini",
@@ -95,7 +95,7 @@ Item {
         assert(aiPage.dockPillMode === "dynamic", "Dock pill mode must start dynamic");
         assert(aiPage.warningThreshold === 80, "Warning threshold must start at 80");
         assert(aiPage.criticalThreshold === 95, "Critical threshold must start at 95");
-        assert(aiPage.pollInterval === 5, "Poll interval must start at 5m");
+        assert(aiPage.pollInterval === 15, "Poll interval must start at 15m");
         assert(aiPage.providersList.length === 3, "Must have 3 test providers");
 
         // 2. Toggle AI enabled
@@ -117,21 +117,10 @@ Item {
         aiPage.setPollInterval(10);
         assert(aiPage.pollInterval === 10, "Poll interval must update to 10m");
 
-        // 6. Gemini Monthly Quota settings
-        assert(aiPage.geminiMonthlyEnabled === true, "Gemini monthly tracking must start enabled");
-        assert(aiPage.geminiMonthlyRemainingPercent === 85.0, "Gemini monthly remaining % must start at 85");
-        assert(aiPage.geminiMonthlyResetDay === 1, "Gemini monthly reset day must start at 1");
-
-        aiPage.setGeminiMonthlyEnabled(false);
-        assert(aiPage.geminiMonthlyEnabled === false, "Gemini monthly tracking must be disabled after toggle");
-        aiPage.setGeminiMonthlyEnabled(true);
-        assert(aiPage.geminiMonthlyEnabled === true, "Gemini monthly tracking must be re-enabled");
-
-        aiPage.setGeminiMonthlyRemainingPercent(75.0);
-        assert(aiPage.geminiMonthlyRemainingPercent === 75.0, "Gemini monthly remaining % must update to 75");
-
-        aiPage.setGeminiMonthlyResetDay(15);
-        assert(aiPage.geminiMonthlyResetDay === 15, "Gemini monthly reset day must update to 15");
+        // 6. Antigravity has no Gemini monthly meter. The page must not expose a
+        // synthetic monthly setting that policy does not define.
+        assert(typeof aiPage.geminiMonthlyEnabled === "undefined", "AiPage must not expose Gemini monthly tracking");
+        assert(typeof aiPage.setGeminiMonthlyEnabled === "undefined", "AiPage must not expose a Gemini monthly setter");
 
         // 7. Configured Accounts verification & Layout Regression Guard
         assert(aiPage.providersList[0].accounts.length === 2, "Must have 2 configured Gemini accounts");

@@ -5,6 +5,7 @@ import "../modules/Astral/Kernel/theme"
 import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/components"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -17,8 +18,8 @@ Item {
     readonly property color trackBg: (typeof Colors !== "undefined" && Colors.surfaceContainerHighest) ? Qt.alpha(Colors.surfaceContainerHighest, 0.72) : Qt.rgba(1, 1, 1, 0.12)
     readonly property color trackBorder: (typeof Colors !== "undefined" && Colors.outlineVariant) ? Qt.alpha(Colors.outlineVariant, 0.3) : Qt.rgba(1, 1, 1, 0.08)
 
-    readonly property real currentVolume: (typeof PipewireAudio !== "undefined" && PipewireAudio) ? (PipewireAudio.volume ?? 0.5) : 0.5
-    readonly property bool isMuted: (typeof PipewireAudio !== "undefined" && PipewireAudio) ? (PipewireAudio.muted ?? false) : false
+    readonly property real currentVolume: (typeof AudioPort !== "undefined" && PipewireAudio) ? (AudioPort.volume ?? 0.5) : 0.5
+    readonly property bool isMuted: (typeof AudioPort !== "undefined" && PipewireAudio) ? (AudioPort.muted ?? false) : false
     readonly property string volumeIcon: {
         if (isMuted || currentVolume <= 0.01) return "volume_mute";
         if (currentVolume < 0.5) return "volume_down";
@@ -52,8 +53,8 @@ Item {
         onWheel: event => {
             if (typeof Config !== "undefined") Config.keepRightEdgeControl();
             const step = event.angleDelta.y > 0 ? 0.05 : -0.05;
-            if (typeof PipewireAudio !== "undefined" && typeof PipewireAudio.setVolume === "function") {
-                PipewireAudio.setVolume(Math.max(0.0, Math.min(1.0, root.currentVolume + step)));
+            if (typeof AudioPort !== "undefined" && typeof AudioPort.setVolume === "function") {
+                AudioPort.setVolume(Math.max(0.0, Math.min(1.0, root.currentVolume + step)));
             }
         }
     }
@@ -328,8 +329,8 @@ Item {
                     const availableH = volumeSlider.height - volumeKnob.height;
                     const clampedY = Math.max(0, Math.min(availableH, mouseY - volumeKnob.height / 2));
                     const norm = Math.max(0.0, Math.min(1.0, 1.0 - (clampedY / availableH)));
-                    if (typeof PipewireAudio !== "undefined" && typeof PipewireAudio.setVolume === "function") {
-                        PipewireAudio.setVolume(norm);
+                    if (typeof AudioPort !== "undefined" && typeof AudioPort.setVolume === "function") {
+                        AudioPort.setVolume(norm);
                     }
                 }
 
@@ -359,8 +360,8 @@ Item {
                         const knobBottom = volumeKnob.y + volumeKnob.height;
                         if (mouse.y >= knobTop - 4 && mouse.y <= knobBottom + 4) {
                             // Single click on knob: toggle mute
-                            if (typeof PipewireAudio !== "undefined" && typeof PipewireAudio.toggleMute === "function") {
-                                PipewireAudio.toggleMute();
+                            if (typeof AudioPort !== "undefined" && typeof AudioPort.toggleMute === "function") {
+                                AudioPort.toggleMute();
                             }
                         } else {
                             // Single click on track: jump volume to clicked level
@@ -373,8 +374,8 @@ Item {
                 onWheel: wheel => {
                     if (typeof Config !== "undefined") Config.keepRightEdgeControl();
                     const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-                    if (typeof PipewireAudio !== "undefined" && typeof PipewireAudio.setVolume === "function") {
-                        PipewireAudio.setVolume(Math.max(0.0, Math.min(1.0, root.currentVolume + step)));
+                    if (typeof AudioPort !== "undefined" && typeof AudioPort.setVolume === "function") {
+                        AudioPort.setVolume(Math.max(0.0, Math.min(1.0, root.currentVolume + step)));
                     }
                 }
             }

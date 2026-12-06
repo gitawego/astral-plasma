@@ -61,11 +61,14 @@ impl PiHarness {
                         if path.is_dir() {
                             let skill_file = path.join("SKILL.md");
                             if skill_file.exists() {
-                                let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let name = path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 if seen.insert(name.clone()) {
-                                    let desc = Self::extract_description(&skill_file).unwrap_or_else(|| {
-                                        format!("Linux system skill: {}", name)
-                                    });
+                                    let desc = Self::extract_description(&skill_file)
+                                        .unwrap_or_else(|| format!("Linux system skill: {}", name));
                                     skills.push(SkillDescriptor {
                                         name,
                                         description: desc,
@@ -91,11 +94,14 @@ impl PiHarness {
                         if path.is_dir() {
                             let skill_file = path.join("SKILL.md");
                             if skill_file.exists() {
-                                let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                let name = path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .to_string();
                                 if seen.insert(name.clone()) {
-                                    let desc = Self::extract_description(&skill_file).unwrap_or_else(|| {
-                                        format!("Agent skill: {}", name)
-                                    });
+                                    let desc = Self::extract_description(&skill_file)
+                                        .unwrap_or_else(|| format!("Agent skill: {}", name));
                                     skills.push(SkillDescriptor {
                                         name,
                                         description: desc,
@@ -128,7 +134,10 @@ impl PiHarness {
                 }
             }
             if in_frontmatter && trimmed.starts_with("description:") {
-                let desc = trimmed.trim_start_matches("description:").trim().trim_matches('"');
+                let desc = trimmed
+                    .trim_start_matches("description:")
+                    .trim()
+                    .trim_matches('"');
                 return Some(desc.to_string());
             }
         }
@@ -198,7 +207,10 @@ impl PiHarness {
     }
 
     pub fn harness_info(&self) -> HarnessInfo {
-        let path_str = self.executable.as_ref().map(|p| p.to_string_lossy().to_string());
+        let path_str = self
+            .executable
+            .as_ref()
+            .map(|p| p.to_string_lossy().to_string());
         HarnessInfo {
             id: "pi".to_string(),
             name: "Pi Agent".to_string(),
@@ -223,8 +235,14 @@ impl PiHarness {
         let settings_path = Path::new(&home).join(".pi/agent/settings.json");
         if let Ok(content) = std::fs::read_to_string(&settings_path) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                let p = v.get("defaultProvider").and_then(|x| x.as_str()).map(|s| s.to_string());
-                let m = v.get("defaultModel").and_then(|x| x.as_str()).map(|s| s.to_string());
+                let p = v
+                    .get("defaultProvider")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string());
+                let m = v
+                    .get("defaultModel")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string());
                 return (p, m);
             }
         }
@@ -234,58 +252,81 @@ impl PiHarness {
     pub fn set_pi_defaults(provider: &str, model: &str) -> Result<(), String> {
         let home = std::env::var("HOME").map_err(|_| "HOME not set".to_string())?;
         let dir = Path::new(&home).join(".pi/agent");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create ~/.pi/agent: {}", e))?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("Failed to create ~/.pi/agent: {}", e))?;
         let settings_path = dir.join("settings.json");
 
         let mut v: serde_json::Value = if settings_path.exists() {
-            let content = std::fs::read_to_string(&settings_path).unwrap_or_else(|_| "{}".to_string());
+            let content =
+                std::fs::read_to_string(&settings_path).unwrap_or_else(|_| "{}".to_string());
             serde_json::from_str(&content).unwrap_or_else(|_| serde_json::json!({}))
         } else {
             serde_json::json!({})
         };
 
         if let Some(map) = v.as_object_mut() {
-            map.insert("defaultProvider".to_string(), serde_json::Value::String(provider.to_string()));
-            map.insert("defaultModel".to_string(), serde_json::Value::String(model.to_string()));
+            map.insert(
+                "defaultProvider".to_string(),
+                serde_json::Value::String(provider.to_string()),
+            );
+            map.insert(
+                "defaultModel".to_string(),
+                serde_json::Value::String(model.to_string()),
+            );
         }
 
-        let formatted = serde_json::to_string_pretty(&v).map_err(|e| format!("JSON serialize error: {}", e))?;
-        std::fs::write(&settings_path, formatted).map_err(|e| format!("Failed to write settings.json: {}", e))?;
+        let formatted =
+            serde_json::to_string_pretty(&v).map_err(|e| format!("JSON serialize error: {}", e))?;
+        std::fs::write(&settings_path, formatted)
+            .map_err(|e| format!("Failed to write settings.json: {}", e))?;
         Ok(())
     }
 
     pub fn list_providers_and_models() -> Vec<ProviderDescriptor> {
-        let mut known_models: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+        let mut known_models: std::collections::BTreeMap<&str, Vec<String>> =
+            std::collections::BTreeMap::new();
         known_models.insert("opencode-go", vec![]);
         known_models.insert("minimax", vec![]);
         known_models.insert("minimax-cn", vec![]);
-        known_models.insert("gemini", vec![
-            "gemini-2.5-flash".to_string(),
-            "gemini-2.5-pro".to_string(),
-            "gemini-2.0-flash".to_string(),
-            "gemini-1.5-pro".to_string(),
-        ]);
-        known_models.insert("claude", vec![
-            "claude-3-7-sonnet".to_string(),
-            "claude-3-5-sonnet".to_string(),
-            "claude-3-5-haiku".to_string(),
-        ]);
-        known_models.insert("deepseek", vec![
-            "deepseek-chat".to_string(),
-            "deepseek-reasoner".to_string(),
-        ]);
-        known_models.insert("openai", vec![
-            "gpt-4o".to_string(),
-            "gpt-4o-mini".to_string(),
-            "o3-mini".to_string(),
-            "o1".to_string(),
-        ]);
-        known_models.insert("ollama", vec![
-            "llama3.2".to_string(),
-            "mistral".to_string(),
-            "deepseek-r1".to_string(),
-            "qwen2.5-coder".to_string(),
-        ]);
+        known_models.insert(
+            "gemini",
+            vec![
+                "gemini-2.5-flash".to_string(),
+                "gemini-2.5-pro".to_string(),
+                "gemini-2.0-flash".to_string(),
+                "gemini-1.5-pro".to_string(),
+            ],
+        );
+        known_models.insert(
+            "claude",
+            vec![
+                "claude-3-7-sonnet".to_string(),
+                "claude-3-5-sonnet".to_string(),
+                "claude-3-5-haiku".to_string(),
+            ],
+        );
+        known_models.insert(
+            "deepseek",
+            vec!["deepseek-chat".to_string(), "deepseek-reasoner".to_string()],
+        );
+        known_models.insert(
+            "openai",
+            vec![
+                "gpt-4o".to_string(),
+                "gpt-4o-mini".to_string(),
+                "o3-mini".to_string(),
+                "o1".to_string(),
+            ],
+        );
+        known_models.insert(
+            "ollama",
+            vec![
+                "llama3.2".to_string(),
+                "mistral".to_string(),
+                "deepseek-r1".to_string(),
+                "qwen2.5-coder".to_string(),
+            ],
+        );
 
         let home = std::env::var("HOME").unwrap_or_default();
         if !home.is_empty() {
@@ -297,13 +338,18 @@ impl PiHarness {
                             if let Some(models_arr) = v.get("models").and_then(|m| m.as_array()) {
                                 let ids: Vec<String> = models_arr
                                     .iter()
-                                    .filter_map(|m| m.get("id").and_then(|id| id.as_str()).map(|s| s.to_string()))
+                                    .filter_map(|m| {
+                                        m.get("id")
+                                            .and_then(|id| id.as_str())
+                                            .map(|s| s.to_string())
+                                    })
                                     .collect();
                                 if !ids.is_empty() {
                                     if let Some(existing) = known_models.get_mut(k.as_str()) {
                                         *existing = ids;
                                     } else {
-                                        known_models.insert(Box::leak(k.clone().into_boxed_str()), ids);
+                                        known_models
+                                            .insert(Box::leak(k.clone().into_boxed_str()), ids);
                                     }
                                 }
                             }
@@ -327,7 +373,16 @@ impl PiHarness {
             }
         };
 
-        let priority = ["opencode-go", "gemini", "claude", "deepseek", "openai", "minimax", "minimax-cn", "ollama"];
+        let priority = [
+            "opencode-go",
+            "gemini",
+            "claude",
+            "deepseek",
+            "openai",
+            "minimax",
+            "minimax-cn",
+            "ollama",
+        ];
         let mut result = Vec::new();
         for &pid in &priority {
             if let Some(models) = known_models.remove(pid) {
@@ -349,7 +404,7 @@ impl PiHarness {
         result
     }
 
-pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
+    pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with("[pi-") {
             return None;
@@ -369,11 +424,20 @@ pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
                             if let Some(tc) = ame.get("toolCall") {
                                 let name = tc.get("name").and_then(|n| n.as_str()).unwrap_or("");
                                 if name == "bash" {
-                                    if let Some(cmd_str) = tc.get("arguments").and_then(|a| a.get("command")).and_then(|c| c.as_str()) {
-                                        let (dangerous, sudo) = ToolCallProposal::assess_safety(cmd_str);
+                                    if let Some(cmd_str) = tc
+                                        .get("arguments")
+                                        .and_then(|a| a.get("command"))
+                                        .and_then(|c| c.as_str())
+                                    {
+                                        let (dangerous, sudo) =
+                                            ToolCallProposal::assess_safety(cmd_str);
                                         if dangerous || sudo {
                                             let prop = ToolCallProposal {
-                                                id: tc.get("id").and_then(|i| i.as_str()).unwrap_or("tool_call").to_string(),
+                                                id: tc
+                                                    .get("id")
+                                                    .and_then(|i| i.as_str())
+                                                    .unwrap_or("tool_call")
+                                                    .to_string(),
                                                 tool_name: "bash".to_string(),
                                                 command: cmd_str.to_string(),
                                                 args: vec![],
@@ -390,17 +454,33 @@ pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
                 }
                 "tool_execution_start" => {
                     let tool_name = v.get("toolName").and_then(|n| n.as_str()).unwrap_or("tool");
-                    if let Some(cmd) = v.get("args").and_then(|a| a.get("command")).and_then(|c| c.as_str()) {
-                        return Some(vec![AssistantEvent::TextChunk(format!("*Inspecting: `{}`...*\n\n", cmd))]);
+                    if let Some(cmd) = v
+                        .get("args")
+                        .and_then(|a| a.get("command"))
+                        .and_then(|c| c.as_str())
+                    {
+                        return Some(vec![AssistantEvent::TextChunk(format!(
+                            "*Inspecting: `{}`...*\n\n",
+                            cmd
+                        ))]);
                     } else {
-                        return Some(vec![AssistantEvent::TextChunk(format!("*Running {}...*\n\n", tool_name))]);
+                        return Some(vec![AssistantEvent::TextChunk(format!(
+                            "*Running {}...*\n\n",
+                            tool_name
+                        ))]);
                     }
                 }
                 "auto_retry_end" => {
                     let success = v.get("success").and_then(|s| s.as_bool()).unwrap_or(true);
                     if !success {
-                        let err = v.get("finalError").and_then(|e| e.as_str()).unwrap_or("Model request failed");
-                        return Some(vec![AssistantEvent::Error(format!("Request failed: {}", err))]);
+                        let err = v
+                            .get("finalError")
+                            .and_then(|e| e.as_str())
+                            .unwrap_or("Model request failed");
+                        return Some(vec![AssistantEvent::Error(format!(
+                            "Request failed: {}",
+                            err
+                        ))]);
                     }
                 }
                 "agent_end" => {
@@ -435,7 +515,11 @@ pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
         let exe = match &self.executable {
             Some(e) => e,
             None => {
-                let _ = event_sender.send(AssistantEvent::Error("Pi binary is not available".to_string())).await;
+                let _ = event_sender
+                    .send(AssistantEvent::Error(
+                        "Pi binary is not available".to_string(),
+                    ))
+                    .await;
                 return Err("Pi binary is not available".to_string());
             }
         };
@@ -453,7 +537,9 @@ pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| format!("Failed to spawn Pi: {}", e))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to spawn Pi: {}", e))?;
 
         let stdout = child.stdout.take().ok_or("Failed to capture Pi stdout")?;
         let stderr = child.stderr.take().ok_or("Failed to capture Pi stderr")?;
@@ -476,22 +562,37 @@ pub fn parse_pi_json_event(line: &str) -> Option<Vec<AssistantEvent>> {
             while let Ok(Some(line)) = reader.next_line().await {
                 let trimmed = line.trim();
                 // Filter out extension/plugin debug notices
-                if !trimmed.is_empty() && !trimmed.starts_with("[pi-") && (trimmed.contains("error") || trimmed.contains("Error") || trimmed.contains("fatal") || trimmed.contains("Fatal")) {
-                    let _ = err_sender.send(AssistantEvent::TextChunk(format!("⚠️ {}\n", trimmed))).await;
+                if !trimmed.is_empty()
+                    && !trimmed.starts_with("[pi-")
+                    && (trimmed.contains("error")
+                        || trimmed.contains("Error")
+                        || trimmed.contains("fatal")
+                        || trimmed.contains("Fatal"))
+                {
+                    let _ = err_sender
+                        .send(AssistantEvent::TextChunk(format!("⚠️ {}\n", trimmed)))
+                        .await;
                 }
             }
         });
 
-        let status = child.wait().await.map_err(|e| format!("Pi execution error: {}", e))?;
+        let status = child
+            .wait()
+            .await
+            .map_err(|e| format!("Pi execution error: {}", e))?;
         let _ = stdout_handle.await;
         let _ = stderr_handle.await;
 
         if status.success() {
-            let _ = event_sender.send(AssistantEvent::TurnCompleted { total_tokens: None }).await;
+            let _ = event_sender
+                .send(AssistantEvent::TurnCompleted { total_tokens: None })
+                .await;
             Ok(())
         } else {
             let err_msg = format!("Pi exited with status: {}", status);
-            let _ = event_sender.send(AssistantEvent::Error(err_msg.clone())).await;
+            let _ = event_sender
+                .send(AssistantEvent::Error(err_msg.clone()))
+                .await;
             Err(err_msg)
         }
     }
@@ -504,7 +605,10 @@ mod tests {
     #[test]
     fn test_pi_harness_scan_skills() {
         let skills = PiHarness::scan_skills();
-        assert!(!skills.is_empty(), "Should discover skills from repository or ~/.agents/skills");
+        assert!(
+            !skills.is_empty(),
+            "Should discover skills from repository or ~/.agents/skills"
+        );
         let has_diag = skills.iter().any(|s| s.name == "system-diagnostics");
         assert!(has_diag, "Should discover system-diagnostics skill");
     }

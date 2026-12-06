@@ -117,15 +117,28 @@ fn run_script(script: String) -> DynResult<()> {
     fs::write(&script_file, script)?;
 
     let num_out = Command::new("qdbus6")
-        .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+        .args([
+            "org.kde.KWin",
+            "/Scripting",
+            "org.kde.kwin.Scripting.loadScript",
+            &script_file.to_string_lossy(),
+        ])
         .output()?;
     let num = String::from_utf8_lossy(&num_out.stdout).trim().to_string();
 
     let _ = Command::new("qdbus6")
-        .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.run"])
+        .args([
+            "org.kde.KWin",
+            &format!("/Scripting/Script{}", num),
+            "org.kde.kwin.Script.run",
+        ])
         .output();
     let _ = Command::new("qdbus6")
-        .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.stop"])
+        .args([
+            "org.kde.KWin",
+            &format!("/Scripting/Script{}", num),
+            "org.kde.kwin.Script.stop",
+        ])
         .output();
 
     Ok(())
@@ -148,11 +161,20 @@ impl KWinAdapter {
     fn query_krunner_icons(&self) -> HashMap<String, String> {
         let mut icons = HashMap::new();
         if let Ok(out) = Command::new("qdbus6")
-            .args(["--literal", "org.kde.KWin", "/WindowsRunner", "org.kde.krunner1.Match", ""])
+            .args([
+                "--literal",
+                "org.kde.KWin",
+                "/WindowsRunner",
+                "org.kde.krunner1.Match",
+                "",
+            ])
             .output()
         {
             let text = String::from_utf8_lossy(&out.stdout);
-            let re = Regex::new(r#"\[Argument:\s*\(sssida\{sv\}\)\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]*)""#).unwrap();
+            let re = Regex::new(
+                r#"\[Argument:\s*\(sssida\{sv\}\)\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]*)""#,
+            )
+            .unwrap();
             for cap in re.captures_iter(&text) {
                 let title = cap[2].to_string();
                 let icon = cap[3].to_string();
@@ -204,15 +226,28 @@ console.warn('ASTRAL_PLASMA_WINS:' + JSON.stringify(res));
         fs::write(&script_file, script)?;
 
         let num_out = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+            .args([
+                "org.kde.KWin",
+                "/Scripting",
+                "org.kde.kwin.Scripting.loadScript",
+                &script_file.to_string_lossy(),
+            ])
             .output()?;
         let num = String::from_utf8_lossy(&num_out.stdout).trim().to_string();
 
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.run"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.run",
+            ])
             .output();
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.stop"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.stop",
+            ])
             .output();
 
         let j_out = Command::new("journalctl")
@@ -234,7 +269,6 @@ console.warn('ASTRAL_PLASMA_WINS:' + JSON.stringify(res));
         Ok(raw_wins_opt)
     }
 }
-
 
 impl Default for KWinAdapter {
     fn default() -> Self {
@@ -354,15 +388,28 @@ for (var i = 0; i < wins.length; i++) {{
         fs::write(&script_file, script)?;
 
         let num_out = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+            .args([
+                "org.kde.KWin",
+                "/Scripting",
+                "org.kde.kwin.Scripting.loadScript",
+                &script_file.to_string_lossy(),
+            ])
             .output()?;
         let num = String::from_utf8_lossy(&num_out.stdout).trim().to_string();
 
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.run"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.run",
+            ])
             .output();
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.stop"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.stop",
+            ])
             .output();
 
         Ok(())
@@ -372,17 +419,28 @@ for (var i = 0; i < wins.length; i++) {{
 impl WorkspacePort for KWinAdapter {
     fn query_desktops(&self) -> DynResult<(String, u32, Vec<Desktop>)> {
         let out = match Command::new("qdbus6")
-            .args(["--literal", "org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.desktops"])
-            .output() {
-                Ok(o) if o.status.success() => o,
-                _ => return Ok((String::new(), 0, Vec::new())),
-            };
+            .args([
+                "--literal",
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.desktops",
+            ])
+            .output()
+        {
+            Ok(o) if o.status.success() => o,
+            _ => return Ok((String::new(), 0, Vec::new())),
+        };
         let curr_out = match Command::new("qdbus6")
-            .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.current"])
-            .output() {
-                Ok(o) if o.status.success() => o,
-                _ => return Ok((String::new(), 0, Vec::new())),
-            };
+            .args([
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.current",
+            ])
+            .output()
+        {
+            Ok(o) if o.status.success() => o,
+            _ => return Ok((String::new(), 0, Vec::new())),
+        };
 
         let out_str = String::from_utf8_lossy(&out.stdout);
         let curr = String::from_utf8_lossy(&curr_out.stdout).trim().to_string();
@@ -395,7 +453,12 @@ impl WorkspacePort for KWinAdapter {
 
     fn switch_to(&self, id: &str) -> DynResult<()> {
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.current", id])
+            .args([
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.current",
+                id,
+            ])
             .output()?;
         Ok(())
     }
@@ -407,7 +470,13 @@ impl WorkspacePort for KWinAdapter {
         for i in current_len..=target_index {
             let name = format!("Desktop {}", i + 1);
             let _ = Command::new("qdbus6")
-                .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.createDesktop", &i.to_string(), &name])
+                .args([
+                    "org.kde.KWin",
+                    "/VirtualDesktopManager",
+                    "org.kde.KWin.VirtualDesktopManager.createDesktop",
+                    &i.to_string(),
+                    &name,
+                ])
                 .output();
         }
 
@@ -457,15 +526,28 @@ if (targetD) {{
         fs::write(&script_file, script)?;
 
         let num_out = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+            .args([
+                "org.kde.KWin",
+                "/Scripting",
+                "org.kde.kwin.Scripting.loadScript",
+                &script_file.to_string_lossy(),
+            ])
             .output()?;
         let num = String::from_utf8_lossy(&num_out.stdout).trim().to_string();
 
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.run"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.run",
+            ])
             .output();
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.stop"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.stop",
+            ])
             .output();
 
         Ok(())
@@ -473,37 +555,66 @@ if (targetD) {{
 
     fn create_desktop(&self, name: Option<&str>) -> DynResult<()> {
         let (_, count, _) = self.query_desktops()?;
-        let dname = name.map(|s| s.to_string()).unwrap_or_else(|| format!("Desktop {}", count + 1));
+        let dname = name
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("Desktop {}", count + 1));
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.createDesktop", &count.to_string(), &dname])
+            .args([
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.createDesktop",
+                &count.to_string(),
+                &dname,
+            ])
             .output()?;
         Ok(())
     }
 
     fn remove_desktop(&self, id: &str) -> DynResult<()> {
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.removeDesktop", id])
+            .args([
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.removeDesktop",
+                id,
+            ])
             .output()?;
         Ok(())
     }
 
     fn set_desktop_name(&self, id: &str, name: &str) -> DynResult<()> {
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager.setDesktopName", id, name])
+            .args([
+                "org.kde.KWin",
+                "/VirtualDesktopManager",
+                "org.kde.KWin.VirtualDesktopManager.setDesktopName",
+                id,
+                name,
+            ])
             .output()?;
         Ok(())
     }
 
     fn toggle_overview(&self) -> DynResult<()> {
         let _ = Command::new("qdbus6")
-            .args(["org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "Overview"])
+            .args([
+                "org.kde.kglobalaccel",
+                "/component/kwin",
+                "org.kde.kglobalaccel.Component.invokeShortcut",
+                "Overview",
+            ])
             .output()?;
         Ok(())
     }
 
     fn toggle_grid(&self) -> DynResult<()> {
         let _ = Command::new("qdbus6")
-            .args(["org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "Grid View"])
+            .args([
+                "org.kde.kglobalaccel",
+                "/component/kwin",
+                "org.kde.kglobalaccel.Component.invokeShortcut",
+                "Grid View",
+            ])
             .output()?;
         Ok(())
     }
@@ -524,14 +635,27 @@ for (var i = 0; i < wins.length; i++) {
         let script_file = branding::tmp_file("kwin_focus_restore.js");
         fs::write(&script_file, script)?;
         let num_out = Command::new("qdbus6")
-            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+            .args([
+                "org.kde.KWin",
+                "/Scripting",
+                "org.kde.kwin.Scripting.loadScript",
+                &script_file.to_string_lossy(),
+            ])
             .output()?;
         let num = String::from_utf8_lossy(&num_out.stdout).trim().to_string();
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.run"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.run",
+            ])
             .output();
         let _ = Command::new("qdbus6")
-            .args(["org.kde.KWin", &format!("/Scripting/Script{}", num), "org.kde.kwin.Script.stop"])
+            .args([
+                "org.kde.KWin",
+                &format!("/Scripting/Script{}", num),
+                "org.kde.kwin.Script.stop",
+            ])
             .output();
         Ok(())
     }
@@ -554,40 +678,57 @@ impl CompositorEffectsPort for KWinAdapter {
 impl DesktopSessionPort for KWinAdapter {
     fn get_snapshot(&self) -> DynResult<crate::domain::model::DesktopSessionSnapshot> {
         let (windows, _) = self.query_windows()?;
-        let (_, _, desktops) = self.query_desktops().unwrap_or_else(|_| (String::new(), 0, Vec::new()));
-        let workspaces = desktops.into_iter().map(|d| crate::domain::model::Workspace {
-            id: d.id,
-            name: d.name,
-            index: d.index,
-            output_id: None,
-            active: d.active,
-        }).collect();
+        let (_, _, desktops) = self
+            .query_desktops()
+            .unwrap_or_else(|_| (String::new(), 0, Vec::new()));
+        let workspaces = desktops
+            .into_iter()
+            .map(|d| crate::domain::model::Workspace {
+                id: d.id,
+                name: d.name,
+                index: d.index,
+                output_id: None,
+                active: d.active,
+            })
+            .collect();
 
         let mut capabilities = HashMap::new();
-        capabilities.insert("workspaceSwitch".to_string(), crate::domain::model::Capability {
-            available: true,
-            mode: Some("virtual_desktops".to_string()),
-            reason: None,
-            owner: Some("kwin".to_string()),
-        });
-        capabilities.insert("backgroundBlur".to_string(), crate::domain::model::Capability {
-            available: true,
-            mode: Some("kwin_blurRegion".to_string()),
-            reason: None,
-            owner: Some("kwin".to_string()),
-        });
-        capabilities.insert("focusRestore".to_string(), crate::domain::model::Capability {
-            available: true,
-            mode: Some("kwin_scripting".to_string()),
-            reason: None,
-            owner: Some("kwin".to_string()),
-        });
-        capabilities.insert("windowPreview".to_string(), crate::domain::model::Capability {
-            available: true,
-            mode: Some("ScreenShot2".to_string()),
-            reason: None,
-            owner: Some("kwin".to_string()),
-        });
+        capabilities.insert(
+            "workspaceSwitch".to_string(),
+            crate::domain::model::Capability {
+                available: true,
+                mode: Some("virtual_desktops".to_string()),
+                reason: None,
+                owner: Some("kwin".to_string()),
+            },
+        );
+        capabilities.insert(
+            "backgroundBlur".to_string(),
+            crate::domain::model::Capability {
+                available: true,
+                mode: Some("kwin_blurRegion".to_string()),
+                reason: None,
+                owner: Some("kwin".to_string()),
+            },
+        );
+        capabilities.insert(
+            "focusRestore".to_string(),
+            crate::domain::model::Capability {
+                available: true,
+                mode: Some("kwin_scripting".to_string()),
+                reason: None,
+                owner: Some("kwin".to_string()),
+            },
+        );
+        capabilities.insert(
+            "windowPreview".to_string(),
+            crate::domain::model::Capability {
+                available: true,
+                mode: Some("ScreenShot2".to_string()),
+                reason: None,
+                owner: Some("kwin".to_string()),
+            },
+        );
 
         Ok(crate::domain::model::DesktopSessionSnapshot {
             schema_version: 1,
@@ -612,7 +753,10 @@ impl DesktopSessionPort for KWinAdapter {
         Ok(snap.capabilities)
     }
 
-    fn execute_intent(&self, intent: crate::domain::model::UserIntent) -> DynResult<crate::domain::model::ActionResult> {
+    fn execute_intent(
+        &self,
+        intent: crate::domain::model::UserIntent,
+    ) -> DynResult<crate::domain::model::ActionResult> {
         match intent.kind.as_str() {
             "activate-window" => {
                 if let Some(id) = intent.target.get("windowId").and_then(|v| v.as_str()) {
@@ -694,4 +838,3 @@ impl DesktopSessionPort for KWinAdapter {
         }
     }
 }
-

@@ -29,7 +29,11 @@ impl UniversalCoverResolver {
 
     /// Computes a stable alphanumeric cache key from title and artist.
     pub fn cache_key(title: &str, artist: &str) -> String {
-        let normalized = format!("{}:{}", title.trim().to_lowercase(), artist.trim().to_lowercase());
+        let normalized = format!(
+            "{}:{}",
+            title.trim().to_lowercase(),
+            artist.trim().to_lowercase()
+        );
         let mut hash: u64 = 0xcbf29ce484222325; // FNV-1a 64-bit
         for byte in normalized.bytes() {
             hash ^= byte as u64;
@@ -57,7 +61,10 @@ impl UniversalCoverResolver {
     fn query_itunes(&self, title: &str, artist: &str) -> Option<(String, u64)> {
         let query = format!("{} {}", title, artist);
         let encoded = Self::url_encode(query.trim());
-        let url = format!("https://itunes.apple.com/search?term={}&media=music&limit=1", encoded);
+        let url = format!(
+            "https://itunes.apple.com/search?term={}&media=music&limit=1",
+            encoded
+        );
 
         let output = Command::new("curl")
             .args(["-s", "-m", "2", "-A", "Mozilla/5.0", &url])
@@ -103,10 +110,22 @@ impl UniversalCoverResolver {
     fn query_qqmusic(&self, title: &str, artist: &str) -> Option<(String, u64)> {
         let query = format!("{} {}", title, artist);
         let encoded = Self::url_encode(query.trim());
-        let url = format!("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w={}&n=1&format=json", encoded);
+        let url = format!(
+            "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w={}&n=1&format=json",
+            encoded
+        );
 
         let output = Command::new("curl")
-            .args(["-s", "-m", "2", "-A", "Mozilla/5.0", "-e", "https://y.qq.com/", &url])
+            .args([
+                "-s",
+                "-m",
+                "2",
+                "-A",
+                "Mozilla/5.0",
+                "-e",
+                "https://y.qq.com/",
+                &url,
+            ])
             .output()
             .ok()?;
 
@@ -132,13 +151,13 @@ impl UniversalCoverResolver {
             .and_then(|m| m.as_str())
             .unwrap_or_default();
 
-        let interval = first
-            .get("interval")
-            .and_then(|i| i.as_u64())
-            .unwrap_or(0);
+        let interval = first.get("interval").and_then(|i| i.as_u64()).unwrap_or(0);
 
         if !albummid.is_empty() {
-            let art_url = format!("https://y.gtimg.cn/music/photo_new/T002R300x300M000{}.jpg", albummid);
+            let art_url = format!(
+                "https://y.gtimg.cn/music/photo_new/T002R300x300M000{}.jpg",
+                albummid
+            );
             Some((art_url, interval * 1000))
         } else {
             None
@@ -160,7 +179,16 @@ impl UniversalCoverResolver {
 
         let clean_url = url.split('?').next().unwrap_or(url);
         let _ = Command::new("curl")
-            .args(["-s", "-m", "3", "-A", "Mozilla/5.0", clean_url, "-o", &path_str])
+            .args([
+                "-s",
+                "-m",
+                "3",
+                "-A",
+                "Mozilla/5.0",
+                clean_url,
+                "-o",
+                &path_str,
+            ])
             .output();
 
         if target_path.exists() {
@@ -180,7 +208,12 @@ impl UniversalCoverResolver {
     }
 
     /// Resolves metadata and cover art directly.
-    pub fn resolve_metadata(&self, title: &str, artist: &str, raw_url: Option<&str>) -> (Option<String>, u64) {
+    pub fn resolve_metadata(
+        &self,
+        title: &str,
+        artist: &str,
+        raw_url: Option<&str>,
+    ) -> (Option<String>, u64) {
         if title.trim().is_empty() {
             return (None, 0);
         }
@@ -234,7 +267,12 @@ impl UniversalCoverResolver {
 }
 
 impl CoverArtResolverPort for UniversalCoverResolver {
-    fn resolve_metadata(&self, title: &str, artist: &str, raw_url: Option<&str>) -> (Option<String>, u64) {
+    fn resolve_metadata(
+        &self,
+        title: &str,
+        artist: &str,
+        raw_url: Option<&str>,
+    ) -> (Option<String>, u64) {
         self.resolve_metadata(title, artist, raw_url)
     }
 

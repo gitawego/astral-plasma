@@ -6,16 +6,25 @@
 //! no bound at all. These tests pin the two rules: the newest covers stay, and a
 //! cover that has not been touched for the age limit goes regardless of count.
 
-use astral_plasma::infrastructure::media::art_cache::{ArtCache, DEFAULT_KEEP_FILES, DEFAULT_MAX_AGE};
+use astral_plasma::infrastructure::media::art_cache::{
+    ArtCache, DEFAULT_KEEP_FILES, DEFAULT_MAX_AGE,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 fn write_cover(dir: &Path, name: &str, age: Duration) -> PathBuf {
     let path = dir.join(name);
-    fs::write(&path, b"jpeg-bytes, deliberately longer than a failed download").expect("write cover");
+    fs::write(
+        &path,
+        b"jpeg-bytes, deliberately longer than a failed download",
+    )
+    .expect("write cover");
     if age > Duration::ZERO {
-        let file = fs::OpenOptions::new().write(true).open(&path).expect("open cover");
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .expect("open cover");
         let when = SystemTime::now() - age;
         file.set_times(fs::FileTimes::new().set_modified(when))
             .expect("set mtime");
@@ -40,12 +49,19 @@ fn the_newest_covers_survive_and_the_tail_is_removed() {
 
     // Six covers, one hour apart, all inside the age limit.
     for i in 0..6u64 {
-        write_cover(temp.path(), &format!("cover{}.jpg", i), Duration::from_secs(3600 * (6 - i)));
+        write_cover(
+            temp.path(),
+            &format!("cover{}.jpg", i),
+            Duration::from_secs(3600 * (6 - i)),
+        );
     }
 
     let removed = cache.prune(None);
 
-    assert_eq!(removed, 3, "only the tail beyond the keep count may be removed");
+    assert_eq!(
+        removed, 3,
+        "only the tail beyond the keep count may be removed"
+    );
     assert_eq!(
         names(temp.path()),
         vec!["cover3.jpg", "cover4.jpg", "cover5.jpg"],
@@ -56,9 +72,17 @@ fn the_newest_covers_survive_and_the_tail_is_removed() {
 #[test]
 fn a_cover_older_than_the_age_limit_is_removed_even_under_the_count() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let cache = ArtCache::with_limits(temp.path(), DEFAULT_KEEP_FILES, Duration::from_secs(24 * 3600));
+    let cache = ArtCache::with_limits(
+        temp.path(),
+        DEFAULT_KEEP_FILES,
+        Duration::from_secs(24 * 3600),
+    );
 
-    write_cover(temp.path(), "ancient.jpg", Duration::from_secs(3 * 24 * 3600));
+    write_cover(
+        temp.path(),
+        "ancient.jpg",
+        Duration::from_secs(3 * 24 * 3600),
+    );
     write_cover(temp.path(), "fresh.jpg", Duration::from_secs(60));
 
     let removed = cache.prune(None);
@@ -92,7 +116,11 @@ fn a_missing_directory_is_not_an_error() {
     let temp = tempfile::tempdir().expect("tempdir");
     let cache = ArtCache::new(temp.path().join("never-created"));
 
-    assert_eq!(cache.prune(None), 0, "an absent cache simply has nothing to prune");
+    assert_eq!(
+        cache.prune(None),
+        0,
+        "an absent cache simply has nothing to prune"
+    );
 }
 
 #[test]
@@ -107,8 +135,15 @@ fn directories_and_unrelated_entries_are_left_alone() {
 
     cache.prune(None);
 
-    assert!(temp.path().join("nested/keep.txt").exists(), "a directory in the cache is not a cover");
-    assert_eq!(names(temp.path()).len(), 2, "the nested directory must still be listed");
+    assert!(
+        temp.path().join("nested/keep.txt").exists(),
+        "a directory in the cache is not a cover"
+    );
+    assert_eq!(
+        names(temp.path()).len(),
+        2,
+        "the nested directory must still be listed"
+    );
 }
 
 #[test]
@@ -128,6 +163,9 @@ fn the_shipped_defaults_bound_a_directory_that_has_been_written_for_a_year() {
 
     let removed = cache.prune(None);
 
-    assert_eq!(removed, 100, "the directory must be trimmed back to the keep count");
+    assert_eq!(
+        removed, 100,
+        "the directory must be trimmed back to the keep count"
+    );
     assert_eq!(names(temp.path()).len(), DEFAULT_KEEP_FILES);
 }

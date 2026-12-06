@@ -1,13 +1,19 @@
 use astral_plasma::domain::sys_parser::{
-    calculate_cpu_usage, parse_battery_uevent, parse_cpu_freq_ghz, parse_cpu_model,
-    parse_cpu_stat, parse_cpu_temp, parse_gpu_nvidia_csv, parse_loadavg, parse_meminfo_detailed,
+    calculate_cpu_usage, parse_battery_uevent, parse_cpu_freq_ghz, parse_cpu_model, parse_cpu_stat,
+    parse_cpu_temp, parse_gpu_nvidia_csv, parse_loadavg, parse_meminfo_detailed,
     parse_uptime_content,
 };
 
 #[test]
 fn test_parse_uptime() {
-    assert_eq!(parse_uptime_content("3660.12 12345.67"), "up 1 hour, 1 minute");
-    assert_eq!(parse_uptime_content("7325.0 12345.0"), "up 2 hours, 2 minutes");
+    assert_eq!(
+        parse_uptime_content("3660.12 12345.67"),
+        "up 1 hour, 1 minute"
+    );
+    assert_eq!(
+        parse_uptime_content("7325.0 12345.0"),
+        "up 2 hours, 2 minutes"
+    );
     assert_eq!(parse_uptime_content("120.0 500.0"), "up 2 minutes");
     assert_eq!(parse_uptime_content(""), "up 0 minutes");
 }
@@ -170,7 +176,7 @@ fn test_calculate_cpu_usage_with_state() {
 fn test_calculate_disk_metrics() {
     use astral_plasma::domain::sys_parser::calculate_disk_metrics;
     let total = 100_000_000_000; // 100 GB
-    let free = 60_000_000_000;   // 60 GB free
+    let free = 60_000_000_000; // 60 GB free
     let m = calculate_disk_metrics(total, free);
     assert_eq!(m.total_bytes, total);
     assert_eq!(m.available_bytes, free);

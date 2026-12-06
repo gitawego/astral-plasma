@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/components/motion"
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
+import Astral.Kernel.Host 1.0
 
 // Performance app (`manifest.entry.dashboardTab` = "performance").
 //
@@ -15,6 +14,12 @@ Item {
     property var metrics: null
     property var shellState: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     implicitWidth: 680
     implicitHeight: 350
@@ -140,8 +145,8 @@ Item {
 
     function openSystemMonitor() {
         if (root.testMode) return;
-        if (typeof WindowService !== "undefined" && WindowService && typeof WindowService.openSystemMonitor === "function") {
-            WindowService.openSystemMonitor();
+        if (typeof WindowPort.openSystemMonitor === "function") {
+            WindowPort.openSystemMonitor();
             return;
         }
         if (root.metrics !== null && root.metrics && typeof root.metrics.openSystemMonitor === "function") {
@@ -189,8 +194,8 @@ Item {
 
     MotionTween {
         id: slideTween
-        duration: Theme.animExpressiveFastEffects
-        bezier: Theme.curveExpressiveFastEffects
+        duration: theme.animExpressiveFastEffects
+        bezier: theme.curveExpressiveFastEffects
         from: 0.0
         to: 1.0
         onAdvanced: {
@@ -206,24 +211,24 @@ Item {
     MotionValue {
         id: cpuBar
         animated: root.isTargetVisible
-        duration: Theme.animExpressiveFastSpatial
-        bezier: Theme.curveExpressiveFastSpatial
+        duration: theme.animExpressiveFastSpatial
+        bezier: theme.curveExpressiveFastSpatial
         target: Math.min(1.0, Math.max(0.0, (root.metrics !== null && root.metrics.cpuUsage !== undefined) ? root.metrics.cpuUsage : 0.0))
     }
 
     MotionValue {
         id: ramBar
         animated: root.isTargetVisible
-        duration: Theme.animExpressiveFastSpatial
-        bezier: Theme.curveExpressiveFastSpatial
+        duration: theme.animExpressiveFastSpatial
+        bezier: theme.curveExpressiveFastSpatial
         target: Math.min(1.0, Math.max(0.0, (root.metrics !== null && root.metrics.ramUsage !== undefined) ? root.metrics.ramUsage : 0.0))
     }
 
     MotionValue {
         id: batteryBar
         animated: root.isTargetVisible
-        duration: Theme.animExpressiveFastSpatial
-        bezier: Theme.curveExpressiveFastSpatial
+        duration: theme.animExpressiveFastSpatial
+        bezier: theme.curveExpressiveFastSpatial
         target: Math.min(1.0, Math.max(0.0, (root.metrics !== null && root.metrics.batteryPercentage !== undefined) ? (root.metrics.batteryPercentage / 100.0) : 1.0))
     }
 
@@ -231,8 +236,8 @@ Item {
     MotionValue {
         id: mainUsage
         animated: root.isTargetVisible
-        duration: Theme.animExpressiveFastSpatial
-        bezier: Theme.curveExpressiveFastSpatial
+        duration: theme.animExpressiveFastSpatial
+        bezier: theme.curveExpressiveFastSpatial
         target: detailContainer.targetMainUsage
     }
 
@@ -273,7 +278,7 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 12
+        spacing: (typeof Theme !== "undefined" && theme.spaceMedium) ? theme.spaceMedium : 12
 
         // =========================================================================
         // LEFT COLUMN: Master Device Selector List
@@ -294,7 +299,7 @@ Item {
                 interactive: true
                 selected: root.selectedDevice === "cpu"
                 accentGlint: root.cpuColor
-                radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 12
+                radius: (typeof Theme !== "undefined" && theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 12
                 showShadow: true
                 hovered: cpuMa.containsMouse
 
@@ -322,13 +327,13 @@ Item {
                         }
                         Text {
                             text: "CPU"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             Layout.fillWidth: true
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
 
                         // Mini Live Sparkline
@@ -370,21 +375,21 @@ Item {
 
                         Text {
                             text: Math.round(((root.metrics !== null && root.metrics.cpuUsage !== undefined) ? root.metrics.cpuUsage : 0.0) * 100) + "%"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.Bold
                             color: root.cpuColor
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
                     }
 
                     Text {
                         text: ((root.metrics !== null && root.metrics.cpuFreqGhz > 0) ? (root.metrics.cpuFreqGhz.toFixed(2) + " GHz") : "3.60 GHz") +
                               ((root.metrics !== null && root.metrics.cpuTemp > 0) ? (" • " + Math.round(root.metrics.cpuTemp) + "°C") : "")
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                         font.pixelSize: 11
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -393,7 +398,7 @@ Item {
                         Layout.fillWidth: true
                         height: 4
                         radius: 2
-                        color: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
+                        color: (typeof Colors !== "undefined" && colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
 
                         Rectangle {
                             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -413,7 +418,7 @@ Item {
                 interactive: true
                 selected: root.selectedDevice === "memory"
                 accentGlint: root.memoryColor
-                radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 12
+                radius: (typeof Theme !== "undefined" && theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 12
                 showShadow: true
                 hovered: memMa.containsMouse
 
@@ -441,13 +446,13 @@ Item {
                         }
                         Text {
                             text: "Memory"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             Layout.fillWidth: true
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
 
                         // Mini Live Sparkline
@@ -489,12 +494,12 @@ Item {
 
                         Text {
                             text: Math.round(((root.metrics !== null && root.metrics.ramUsage !== undefined) ? root.metrics.ramUsage : 0.0) * 100) + "%"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.Bold
                             color: root.memoryColor
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
                     }
 
@@ -502,9 +507,9 @@ Item {
                         text: (root.metrics !== null && root.metrics.ramTotalBytes > 0)
                             ? (root.formatBytes(root.metrics.ramUsedBytes) + " / " + root.formatBytes(root.metrics.ramTotalBytes))
                             : "16.0 GiB / 32.0 GiB"
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                         font.pixelSize: 11
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -513,7 +518,7 @@ Item {
                         Layout.fillWidth: true
                         height: 4
                         radius: 2
-                        color: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
+                        color: (typeof Colors !== "undefined" && colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
 
                         Rectangle {
                             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -540,8 +545,8 @@ Item {
                     MotionValue {
                         id: gpuBar
                         animated: root.isTargetVisible
-                        duration: Theme.animExpressiveFastSpatial
-                        bezier: Theme.curveExpressiveFastSpatial
+                        duration: theme.animExpressiveFastSpatial
+                        bezier: theme.curveExpressiveFastSpatial
                         target: Math.min(1.0, Math.max(0.0, (gpuCardDelegate.gpuData && gpuCardDelegate.gpuData.usage !== undefined) ? gpuCardDelegate.gpuData.usage : 0.0))
                     }
 
@@ -566,7 +571,7 @@ Item {
 
                     selected: (root.selectedDevice === "gpu" && (cardGpuIndex === 0 || root.selectedGpuIndex === cardGpuIndex)) || root.selectedDevice === ("gpu:" + cardGpuIndex)
                     accentGlint: root.gpuColor
-                    radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 12
+                    radius: (typeof Theme !== "undefined" && theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 12
                     showShadow: true
                     hovered: gpuCardMa.containsMouse
 
@@ -600,13 +605,13 @@ Item {
                             }
                             Text {
                                 text: (gpuCardDelegate.gpuData && gpuCardDelegate.gpuData.name) || ("GPU " + gpuCardDelegate.cardGpuIndex)
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                                 font.weight: Font.DemiBold
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                 Layout.fillWidth: true
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                                styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                             }
 
                             // Mini Live Sparkline
@@ -651,12 +656,12 @@ Item {
 
                             Text {
                                 text: Math.round(((gpuCardDelegate.gpuData && gpuCardDelegate.gpuData.usage !== undefined) ? gpuCardDelegate.gpuData.usage : 0.0) * 100) + "%"
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                                 font.weight: Font.Bold
                                 color: root.gpuColor
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                                styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                             }
                         }
 
@@ -674,9 +679,9 @@ Item {
                                     return tmp + mem;
                                 }
                             }
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 11
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
+                            color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -685,7 +690,7 @@ Item {
                             Layout.fillWidth: true
                             height: 4
                             radius: 2
-                            color: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
+                            color: (typeof Colors !== "undefined" && colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
 
                             Rectangle {
                                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -706,7 +711,7 @@ Item {
                 interactive: true
                 selected: root.selectedDevice === "battery"
                 accentGlint: root.batteryColor
-                radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 12
+                radius: (typeof Theme !== "undefined" && theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 12
                 showShadow: true
                 hovered: batMa.containsMouse
 
@@ -734,13 +739,13 @@ Item {
                         }
                         Text {
                             text: "Battery"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             Layout.fillWidth: true
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
 
                         // Mini Live Sparkline
@@ -782,21 +787,21 @@ Item {
 
                         Text {
                             text: ((root.metrics !== null && root.metrics.batteryPercentage !== undefined) ? root.metrics.batteryPercentage : 100) + "%"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                             font.weight: Font.Bold
                             color: root.batteryColor
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
                     }
 
                     Text {
                         text: ((root.metrics !== null && root.metrics.batteryWatts > 0) ? (root.metrics.batteryWatts.toFixed(1) + " W") : ((root.metrics !== null && root.metrics.batteryState) ? root.metrics.batteryState : "Full")) +
                               ((root.metrics !== null && root.metrics.powerProfile) ? (" • " + root.metrics.powerProfile) : "")
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                         font.pixelSize: 11
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.6)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -805,7 +810,7 @@ Item {
                         Layout.fillWidth: true
                         height: 4
                         radius: 2
-                        color: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
+                        color: (typeof Colors !== "undefined" && colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : Qt.rgba(1, 1, 1, 0.12)
 
                         Rectangle {
                             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -826,7 +831,7 @@ Item {
             Layout.minimumWidth: 400
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 16
+            radius: (typeof Theme !== "undefined" && theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 16
             showShadow: true
             accentGlint: root.activeDeviceColor
 
@@ -878,12 +883,12 @@ Item {
                                     default: return "CPU";
                                 }
                             }
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                            font.pixelSize: (typeof Theme !== "undefined" && Theme.fontTitleMedium) ? Theme.fontTitleMedium : 16
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: (typeof Theme !== "undefined" && theme.fontTitleMedium) ? theme.fontTitleMedium : 16
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                            styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                         }
 
                         Text {
@@ -913,9 +918,9 @@ Item {
                                             : "Intel Core Processor";
                                 }
                             }
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 11
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.65)
+                            color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.65)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -951,7 +956,7 @@ Item {
                                     }
                                     font.pixelSize: 10
                                     font.weight: root.selectedGpuIndex === chipIndex ? Font.Bold : Font.Normal
-                                    color: root.selectedGpuIndex === chipIndex ? root.gpuColor : (typeof Colors !== "undefined" ? Colors.m3onSurface : "#FFFFFF")
+                                    color: root.selectedGpuIndex === chipIndex ? root.gpuColor : (typeof Colors !== "undefined" ? colors.m3onSurface : "#FFFFFF")
                                 }
 
                                 MouseArea {
@@ -968,12 +973,12 @@ Item {
                     // Main Metric Large Number
                     Text {
                         text: Math.round(detailContainer.animatedMainUsage * 100) + "%"
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                         font.pixelSize: 22
                         font.weight: Font.Bold
                         color: root.activeDeviceColor
                         style: Text.Outline
-                        styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
+                        styleColor: (typeof Colors !== "undefined" && colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.6)
                     }
                 }
 
@@ -1163,7 +1168,7 @@ Item {
                             Layout.fillWidth: true
                             height: 38
                             radius: 8
-                            color: (typeof Colors !== "undefined" && Colors.surfaceContainer) ? Colors.surfaceContainer : Qt.rgba(1, 1, 1, 0.04)
+                            color: (typeof Colors !== "undefined" && colors.surfaceContainer) ? colors.surfaceContainer : Qt.rgba(1, 1, 1, 0.04)
                             border.width: 1
                             border.color: Qt.rgba(root.activeDeviceColor.r, root.activeDeviceColor.g, root.activeDeviceColor.b, 0.18)
 
@@ -1177,20 +1182,20 @@ Item {
 
                                 Text {
                                     text: modelData.label
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 9
                                     font.weight: Font.DemiBold
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
+                                    color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
 
                                 Text {
                                     text: modelData.val
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 12
                                     font.weight: Font.Bold
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                    color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -1207,14 +1212,14 @@ Item {
                     MaterialIcon {
                         text: "info"
                         size: 14
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
                     }
 
                     Text {
                         text: "Live physical ground-truth hardware metrics (60s history)"
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                         font.pixelSize: 11
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : Qt.rgba(1, 1, 1, 0.5)
                         Layout.fillWidth: true
                     }
 
@@ -1225,7 +1230,7 @@ Item {
                         height: 28
                         radius: 14
                         color: sysMonMa.containsMouse
-                            ? ((typeof Colors !== "undefined" && Colors.primaryContainer) ? Colors.primaryContainer : Qt.rgba(1, 1, 1, 0.20))
+                            ? ((typeof Colors !== "undefined" && colors.primaryContainer) ? colors.primaryContainer : Qt.rgba(1, 1, 1, 0.20))
                             : Qt.rgba(1, 1, 1, 0.08)
                         border.width: 1
                         border.color: root.activeDeviceColor
@@ -1250,10 +1255,10 @@ Item {
 
                             Text {
                                 text: "System Monitor"
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             }
                         }
                     }

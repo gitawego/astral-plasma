@@ -56,8 +56,5 @@ fn the_shell_config_dir_is_the_one_holding_shell_qml() {
 
     // A stale binary that no longer sits in an install falls back to the
     // extracted package rather than addressing nothing.
-    assert_eq!(
-        shell_config_dir_from(None),
-        branding::default_package_dir()
-    );
+    assert_eq!(shell_config_dir_from(None), branding::default_package_dir());
 }

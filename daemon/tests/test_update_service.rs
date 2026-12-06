@@ -5,9 +5,7 @@
 use astral_plasma::application::update_service::{UpdatePaths, UpdateService};
 use astral_plasma::domain::install_record::{InstallMethod, InstallRecord};
 use astral_plasma::domain::ports::DynResult;
-use astral_plasma::domain::update::{
-    Channel, ManifestFetch, ReleaseManifest, UpdateSourcePort,
-};
+use astral_plasma::domain::update::{Channel, ManifestFetch, ReleaseManifest, UpdateSourcePort};
 use astral_plasma::domain::update_state::{RestartRequest, UpdateState};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -40,7 +38,10 @@ impl FakeSource {
 
 impl UpdateSourcePort for FakeSource {
     fn fetch_manifest(&self, _url: &str, etag: Option<&str>) -> DynResult<ManifestFetch> {
-        self.etags_seen.lock().unwrap().push(etag.map(str::to_string));
+        self.etags_seen
+            .lock()
+            .unwrap()
+            .push(etag.map(str::to_string));
         if *self.not_modified.lock().unwrap() {
             return Ok(ManifestFetch {
                 not_modified: true,
@@ -208,7 +209,10 @@ fn a_failed_check_is_recorded_and_does_not_break_status() {
     assert!(service.check(false).is_err());
 
     let status = service.status().unwrap();
-    assert!(status.last_error.unwrap_or_default().contains("network is down"));
+    assert!(status
+        .last_error
+        .unwrap_or_default()
+        .contains("network is down"));
 }
 
 #[test]
@@ -234,7 +238,11 @@ fn apply_stages_a_verified_binary_and_asks_for_a_restart() {
     let staged = fs::read(&paths.staged_binary).unwrap();
     assert_eq!(staged, bytes);
     assert_eq!(
-        fs::metadata(&paths.staged_binary).unwrap().permissions().mode() & 0o777,
+        fs::metadata(&paths.staged_binary)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
         0o755
     );
 
@@ -245,7 +253,10 @@ fn apply_stages_a_verified_binary_and_asks_for_a_restart() {
     // A second apply is refused while the staged update waits for its restart.
     let status = service.status().unwrap();
     assert!(status.restart_pending.is_some());
-    assert!(status.refuse_reason.unwrap_or_default().contains("already staged"));
+    assert!(status
+        .refuse_reason
+        .unwrap_or_default()
+        .contains("already staged"));
 }
 
 #[test]
@@ -261,7 +272,9 @@ fn a_tampered_artifact_is_refused_before_anything_is_staged() {
     let service = service(paths.clone(), &manifest, bytes);
     service.check(false).unwrap();
 
-    let err = service.apply(|| true).expect_err("digest mismatch must refuse");
+    let err = service
+        .apply(|| true)
+        .expect_err("digest mismatch must refuse");
     assert!(err.to_string().contains("checksum mismatch"), "{err}");
     assert!(!paths.staged_binary.exists());
     assert!(!paths.restart_path.exists());
@@ -279,7 +292,9 @@ fn an_artifact_of_the_wrong_size_is_refused() {
     let service = service(paths.clone(), &manifest, bytes);
     service.check(false).unwrap();
 
-    let err = service.apply(|| true).expect_err("size mismatch must refuse");
+    let err = service
+        .apply(|| true)
+        .expect_err("size mismatch must refuse");
     assert!(err.to_string().contains("declares"), "{err}");
     assert!(!paths.staged_binary.exists());
 }
@@ -337,7 +352,11 @@ fn a_checked_current_install_is_not_reported_as_never_checked() {
 
     let fresh = service.status().unwrap();
     assert!(
-        fresh.refuse_reason.as_deref().unwrap_or_default().contains("been checked"),
+        fresh
+            .refuse_reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("been checked"),
         "before any check, say so: {fresh:?}"
     );
 
@@ -358,7 +377,9 @@ fn an_unsigned_release_is_refused_when_signatures_are_required() {
     let mut service = service(paths.clone(), &manifest_for("0.2.0", &bytes), bytes);
     service.require_signature = true;
 
-    let err = service.check(false).expect_err("an unsigned release must not be offered");
+    let err = service
+        .check(false)
+        .expect_err("an unsigned release must not be offered");
     assert!(err.to_string().contains("unsigned"), "{err}");
 
     let status = service.status().unwrap();
@@ -366,7 +387,7 @@ fn an_unsigned_release_is_refused_when_signatures_are_required() {
     assert!(status.last_error.unwrap_or_default().contains("unsigned"));
 
     // The same release is accepted when signatures are not required yet.
-    let mut lenient = service_without_signature_requirement(root.path());
+    let lenient = service_without_signature_requirement(root.path());
     let status = lenient.check(false).unwrap();
     assert!(status.can_apply, "{status:?}");
 }
@@ -399,8 +420,13 @@ fn a_signature_that_does_not_verify_is_recorded_for_the_user() {
     let mut service = UpdateService::with_paths(paths.clone(), Box::new(source));
     service.current_version = "0.1.3".to_string();
 
-    let err = service.check(false).expect_err("a bad signature must be refused");
-    assert!(err.to_string().to_lowercase().contains("signature"), "{err}");
+    let err = service
+        .check(false)
+        .expect_err("a bad signature must be refused");
+    assert!(
+        err.to_string().to_lowercase().contains("signature"),
+        "{err}"
+    );
 
     let status = service.status().unwrap();
     assert!(status.candidate.is_none());

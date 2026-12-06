@@ -34,7 +34,10 @@ Type=Application
 Categories=GNOME;GTK;System;Monitor;
 "#;
     assert!(
-        desktop_entry_supports_system_monitor(mission_center_desktop, "io.missioncenter.MissionCenter"),
+        desktop_entry_supports_system_monitor(
+            mission_center_desktop,
+            "io.missioncenter.MissionCenter"
+        ),
         "Mission Center desktop entry must be recognized"
     );
 
@@ -180,5 +183,8 @@ fn test_system_monitor_adapter_and_use_case_resolution() {
     let override_uc = OpenSystemMonitorUseCase::with_override("my-special-monitor");
     assert_eq!(override_uc.override_id(), Some("my-special-monitor"));
     let res_override = override_uc.resolve();
-    assert_eq!(res_override.first().map(|s| s.as_str()), Some("my-special-monitor"));
+    assert_eq!(
+        res_override.first().map(|s| s.as_str()),
+        Some("my-special-monitor")
+    );
 }

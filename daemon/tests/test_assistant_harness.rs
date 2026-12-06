@@ -24,9 +24,15 @@ fn test_runtime_provisioning_status() {
     let status = RuntimeProvisioner::get_status();
     assert_eq!(status.pi_executable, RuntimeProvisioner::locate_pi());
     if status.pi_executable.is_some() {
-        assert!(status.has_mcp_support, "pi built-in MCP should be available when pi is installed");
+        assert!(
+            status.has_mcp_support,
+            "pi built-in MCP should be available when pi is installed"
+        );
     } else {
-        assert!(!status.has_mcp_support, "MCP should not be reported when pi is not installed");
+        assert!(
+            !status.has_mcp_support,
+            "MCP should not be reported when pi is not installed"
+        );
     }
 }
 
@@ -62,7 +68,10 @@ fn test_provider_and_model_listing() {
 
     let gemini = providers.iter().find(|p| p.id == "gemini");
     assert!(gemini.is_some(), "Must list gemini provider");
-    assert!(!gemini.unwrap().models.is_empty(), "Gemini must have models listed");
+    assert!(
+        !gemini.unwrap().models.is_empty(),
+        "Gemini must have models listed"
+    );
 
     let claude = providers.iter().find(|p| p.id == "claude");
     assert!(claude.is_some(), "Claude must have models listed");
@@ -90,8 +99,14 @@ fn fake_pi(version_output: &str) -> PathBuf {
         std::process::id(),
         version_output.replace(['.', '\n'], "_")
     ));
-    std::fs::write(&path, format!("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo {}; exit 0; fi\nexit 0\n", version_output.trim()))
-        .expect("write fake pi");
+    std::fs::write(
+        &path,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo {}; exit 0; fi\nexit 0\n",
+            version_output.trim()
+        ),
+    )
+    .expect("write fake pi");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -106,19 +121,31 @@ fn fake_pi(version_output: &str) -> PathBuf {
 fn test_pi_version_is_read_from_the_binary() {
     let bin = fake_pi("9.9.9");
     let status = RuntimeProvisioner::get_status();
-    assert_eq!(status.pi_version, RuntimeProvisioner::probe_pi_version(status.pi_executable.as_deref()),
-        "the reported version comes from the installed binary");
+    assert_eq!(
+        status.pi_version,
+        RuntimeProvisioner::probe_pi_version(status.pi_executable.as_deref()),
+        "the reported version comes from the installed binary"
+    );
 
     assert_eq!(parse_pi_version("9.9.9\n").as_deref(), Some("9.9.9"));
-    assert_eq!(parse_pi_version("pi 1.0.0 (build 42)").as_deref(), Some("1.0.0"),
-        "a decorated version line still yields the version");
+    assert_eq!(
+        parse_pi_version("pi 1.0.0 (build 42)").as_deref(),
+        Some("1.0.0"),
+        "a decorated version line still yields the version"
+    );
     assert_eq!(parse_pi_version("no version here"), None);
     assert_eq!(parse_pi_version(""), None);
 
     // A binary that answers is the only source of a version.
     assert_eq!(RuntimeProvisioner::probe_pi_version(None), None);
-    assert_eq!(RuntimeProvisioner::probe_pi_version(Some(Path::new("/nonexistent/pi"))), None);
-    assert_eq!(RuntimeProvisioner::probe_pi_version(Some(bin.as_path())).as_deref(), Some("9.9.9"));
+    assert_eq!(
+        RuntimeProvisioner::probe_pi_version(Some(Path::new("/nonexistent/pi"))),
+        None
+    );
+    assert_eq!(
+        RuntimeProvisioner::probe_pi_version(Some(bin.as_path())).as_deref(),
+        Some("9.9.9")
+    );
     std::fs::remove_file(&bin).ok();
 }
 
@@ -127,10 +154,16 @@ fn test_harness_info_reports_the_installed_version_not_a_constant() {
     let harness = PiHarness::new();
     let info = harness.harness_info();
     let expected = RuntimeProvisioner::probe_pi_version(RuntimeProvisioner::locate_pi().as_deref());
-    assert_eq!(info.version, expected,
-        "harness_info must report what pi --version says (got {:?})", info.version);
+    assert_eq!(
+        info.version, expected,
+        "harness_info must report what pi --version says (got {:?})",
+        info.version
+    );
     if info.is_available {
-        assert!(info.version.is_some(), "an installed pi must report a version");
+        assert!(
+            info.version.is_some(),
+            "an installed pi must report a version"
+        );
     }
 }
 
@@ -139,14 +172,18 @@ fn test_provider_is_only_passed_with_a_model() {
     // pi 1.0 fails the run when --provider arrives without --model, so a lone
     // provider falls back to pi's own defaultProvider instead of failing.
     let argv = pi_argv("hi", Some("gemini"), None, None);
-    assert!(!argv.contains(&"--provider".to_string()),
-        "a provider without a model must not be passed: {argv:?}");
+    assert!(
+        !argv.contains(&"--provider".to_string()),
+        "a provider without a model must not be passed: {argv:?}"
+    );
     assert_eq!(argv[0], "-p");
     assert!(argv.contains(&"--mode".to_string()) && argv.contains(&"json".to_string()));
 
     let argv = pi_argv("hi", Some("gemini"), Some("gemini-2.5-flash"), None);
     assert!(argv.contains(&"--provider".to_string()) && argv.contains(&"gemini".to_string()));
-    assert!(argv.contains(&"--model".to_string()) && argv.contains(&"gemini-2.5-flash".to_string()));
+    assert!(
+        argv.contains(&"--model".to_string()) && argv.contains(&"gemini-2.5-flash".to_string())
+    );
 
     let argv = pi_argv("hi", None, Some("deepseek-v4.1-flash"), None);
     assert!(argv.contains(&"--model".to_string()));
@@ -175,9 +212,17 @@ fn test_pi_package_entries_are_recognised_in_both_settings_shapes() {
     // an already-installed package on every provisioning pass.
     let dir = std::env::temp_dir();
     let strings = dir.join(format!("astral-pi-pkg-strings-{}.json", std::process::id()));
-    std::fs::write(&strings, r#"{"packages":["npm:pi-web-access","npm:pi-subagents"]}"#).unwrap();
+    std::fs::write(
+        &strings,
+        r#"{"packages":["npm:pi-web-access","npm:pi-subagents"]}"#,
+    )
+    .unwrap();
     let objects = dir.join(format!("astral-pi-pkg-objects-{}.json", std::process::id()));
-    std::fs::write(&objects, r#"{"packages":[{"source":"npm:pi-subagents","enabled":true}]}"#).unwrap();
+    std::fs::write(
+        &objects,
+        r#"{"packages":[{"source":"npm:pi-subagents","enabled":true}]}"#,
+    )
+    .unwrap();
     let other = dir.join(format!("astral-pi-pkg-other-{}.json", std::process::id()));
     std::fs::write(&other, r#"{"packages":[{"source":"npm:pi-web-access"}]}"#).unwrap();
 
@@ -217,7 +262,9 @@ fn test_parses_the_real_pi_1_0_json_stream() {
         if let Some(events) = PiHarness::parse_pi_json_event(line) {
             for event in events {
                 match event {
-                    astral_plasma::domain::assistant::AssistantEvent::TextChunk(chunk) => text.push_str(&chunk),
+                    astral_plasma::domain::assistant::AssistantEvent::TextChunk(chunk) => {
+                        text.push_str(&chunk)
+                    }
                     astral_plasma::domain::assistant::AssistantEvent::Error(_) => errors += 1,
                     _ => {}
                 }
@@ -225,7 +272,10 @@ fn test_parses_the_real_pi_1_0_json_stream() {
         }
     }
 
-    assert!(text.contains("ok"), "the text delta must reach the UI: {text:?}");
+    assert!(
+        text.contains("ok"),
+        "the text delta must reach the UI: {text:?}"
+    );
     assert_eq!(errors, 0, "a clean 1.0 stream must not report an error");
 }
 
@@ -285,8 +335,14 @@ fn test_pi_update_targets_map_to_the_pi_cli() {
     // extensions ("Extensions are skipped. Run pi update --extensions"), so each
     // target names its flag explicitly instead of relying on the bare default.
     assert_eq!(pi_update_argv(PiUpdateTarget::Pi), vec!["update", "self"]);
-    assert_eq!(pi_update_argv(PiUpdateTarget::Extensions), vec!["update", "--extensions"]);
-    assert_eq!(pi_update_argv(PiUpdateTarget::Models), vec!["update", "--models"]);
+    assert_eq!(
+        pi_update_argv(PiUpdateTarget::Extensions),
+        vec!["update", "--extensions"]
+    );
+    assert_eq!(
+        pi_update_argv(PiUpdateTarget::Models),
+        vec!["update", "--models"]
+    );
 }
 
 #[test]
@@ -297,8 +353,15 @@ fn test_updating_pi_reports_the_version_it_moved_between() {
 
     assert_eq!(report.before.as_deref(), Some("1.0.0"));
     assert_eq!(report.after.as_deref(), Some("1.0.2"));
-    assert_eq!(report.changed, Some(true), "a version change must be reported as such");
-    assert!(!report.output.trim().is_empty(), "the update output is kept for the UI");
+    assert_eq!(
+        report.changed,
+        Some(true),
+        "a version change must be reported as such"
+    );
+    assert!(
+        !report.output.trim().is_empty(),
+        "the update output is kept for the UI"
+    );
     assert_eq!(report.target, "pi");
 
     // Nothing to do: the next run finds the same version and says so.
@@ -313,11 +376,14 @@ fn test_updating_pi_reports_the_version_it_moved_between() {
 #[test]
 fn test_updating_extensions_is_not_a_version_claim() {
     let (bin, dir) = fake_updatable_pi("1.0.0", "1.0.0", 0);
-    let report = AssistantService::update_harness_with(Some(bin.as_path()), PiUpdateTarget::Extensions)
-        .expect("extensions update runs");
+    let report =
+        AssistantService::update_harness_with(Some(bin.as_path()), PiUpdateTarget::Extensions)
+            .expect("extensions update runs");
     assert_eq!(report.target, "extensions");
-    assert_eq!(report.changed, None,
-        "extensions update without moving the pi version: the output is the evidence");
+    assert_eq!(
+        report.changed, None,
+        "extensions update without moving the pi version: the output is the evidence"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -325,7 +391,10 @@ fn test_updating_extensions_is_not_a_version_claim() {
 fn test_updating_without_pi_names_the_install_command() {
     let err = AssistantService::update_harness_with(None, PiUpdateTarget::Pi)
         .expect_err("no pi to update");
-    assert!(err.contains("pi-coding-agent"), "the error must name the package: {err}");
+    assert!(
+        err.contains("pi-coding-agent"),
+        "the error must name the package: {err}"
+    );
 }
 
 #[test]
@@ -333,7 +402,13 @@ fn test_a_failed_update_surfaces_its_output() {
     let (bin, dir) = fake_updatable_pi("1.0.0", "1.0.0", 7);
     let err = AssistantService::update_harness_with(Some(bin.as_path()), PiUpdateTarget::Pi)
         .expect_err("a failing update is an error");
-    assert!(err.contains("failed"), "the error must say the update failed: {err}");
-    assert!(err.contains("updating failed"), "the output must be carried: {err}");
+    assert!(
+        err.contains("failed"),
+        "the error must say the update failed: {err}"
+    );
+    assert!(
+        err.contains("updating failed"),
+        "the output must be carried: {err}"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }

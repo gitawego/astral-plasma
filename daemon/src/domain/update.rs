@@ -107,7 +107,9 @@ impl ReleaseManifest {
             .into());
         }
         if !is_version(&self.version) {
-            return Err(format!("release manifest has an invalid version '{}'", self.version).into());
+            return Err(
+                format!("release manifest has an invalid version '{}'", self.version).into(),
+            );
         }
         if self.artifacts.is_empty() {
             return Err("release manifest lists no artifacts".into());
@@ -116,7 +118,9 @@ impl ReleaseManifest {
             if artifact.url.trim().is_empty() {
                 return Err(format!("artifact for {arch} has no url").into());
             }
-            if artifact.sha256.len() != 64 || !artifact.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+            if artifact.sha256.len() != 64
+                || !artifact.sha256.chars().all(|c| c.is_ascii_hexdigit())
+            {
                 return Err(format!(
                     "artifact for {arch} has no valid sha256 digest; an update without one \
                      cannot be verified and is not installable"
@@ -189,8 +193,13 @@ pub enum Selection {
 #[serde(rename_all = "snake_case")]
 pub enum IgnoreReason {
     Channel,
-    Architecture { arch: String },
-    RuntimeFloor { required: String, running: Option<String> },
+    Architecture {
+        arch: String,
+    },
+    RuntimeFloor {
+        required: String,
+        running: Option<String>,
+    },
 }
 
 /// Decide whether `manifest` is an update for a shell at `current_version`.
@@ -255,12 +264,21 @@ pub fn is_version(text: &str) -> bool {
         None => (text, None),
     };
     let parts: Vec<&str> = core.split('.').collect();
-    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit())) {
+    if parts.len() != 3
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit()))
+    {
         return false;
     }
     match pre {
         None => true,
-        Some(pre) => !pre.is_empty() && pre.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'),
+        Some(pre) => {
+            !pre.is_empty()
+                && pre
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        }
     }
 }
 

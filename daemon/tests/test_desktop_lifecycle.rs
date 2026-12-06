@@ -23,7 +23,8 @@ struct Session {
 
 impl Session {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("astral-lifecycle-{name}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("astral-lifecycle-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("config")).expect("temp config dir");
         fs::create_dir_all(root.join("backup")).expect("temp backup dir");
@@ -67,7 +68,11 @@ impl Session {
 
     fn run(&self, args: &[&str]) {
         let status = self.command(args).status().expect("run binary");
-        assert!(status.success(), "`astral-plasma {}` failed", args.join(" "));
+        assert!(
+            status.success(),
+            "`astral-plasma {}` failed",
+            args.join(" ")
+        );
     }
 
     /// Start the long-running daemon and keep the handle for signalling.
@@ -137,7 +142,10 @@ fn shortcut_keys(content: &str) -> Vec<(String, String)> {
 fn claiming_twice_changes_nothing() {
     let session = Session::new("idempotent");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
 
     session.run(&["shortcuts", "bind", "meta-space"]);
     let after_first = session.read(&session.kglobal());
@@ -163,7 +171,10 @@ fn claiming_twice_changes_nothing() {
 fn releasing_gives_the_original_keys_back() {
     let session = Session::new("release");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
     let before = shortcut_keys(&session.read(&session.kglobal()));
 
     session.run(&["shortcuts", "bind", "meta-space"]);
@@ -186,12 +197,16 @@ fn releasing_gives_the_original_keys_back() {
 fn a_termination_signal_is_not_user_intent() {
     let session = Session::new("sigterm");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
 
     let mut session = session;
     session.start_daemon();
     session.wait_for("the session claim", |s| {
-        s.read(&s.kglobal()).contains("AstralLauncher=Meta+Space,none,")
+        s.read(&s.kglobal())
+            .contains("AstralLauncher=Meta+Space,none,")
     });
     let claimed = session.read(&session.kglobal());
 
@@ -212,7 +227,10 @@ fn a_termination_signal_is_not_user_intent() {
 fn a_restart_resumes_the_recorded_mode() {
     let session = Session::new("resume");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
 
     // The user chose bare Meta for the launcher.
     session.run(&["shortcuts", "bind", "meta"]);
@@ -236,7 +254,10 @@ fn a_legacy_journal_learns_its_mode() {
     // claim check would never recognise them and every start would re-bind.
     let session = Session::new("legacy");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
     session.write(
         &session.journal(),
         r#"{"timestamp":1,"affected_entries":[],"previous_kwin_plugin_enabled":true,"displaced_action":null,"displaced_actions":[]}"#,
@@ -264,7 +285,10 @@ fn releasing_deactivates_the_astral_kwin_script() {
     // loses Alt+Tab *without* the theme. Releasing must always deactivate it.
     let session = Session::new("plugin-release");
     session.write(&session.kglobal(), PLASMA_OWNED);
-    session.write(&session.kwinrc(), "[Plugins]\nastral-plasma-shortcutsEnabled=true\n");
+    session.write(
+        &session.kwinrc(),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    );
 
     session.run(&["shortcuts", "bind", "meta-space"]);
     session.run(&["shortcuts", "restore"]);

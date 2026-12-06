@@ -1,10 +1,13 @@
+use crate::application::wine_mpris::{
+    parse_wine_media, WineMprisService, WineMprisSlot, WINE_MPRIS_BUS_NAME,
+};
 use crate::domain::app_identity::{
     is_shell_owned_surface, shared_index, shell_classes_js, should_skip_taskbar,
 };
 use crate::domain::branding;
-use crate::application::wine_mpris::{parse_wine_media, WineMprisService, WineMprisSlot, WINE_MPRIS_BUS_NAME};
 use crate::domain::model::{
-    ActiveWindowPayload, FullStatePayload, TrayItem, TrayPayload, Window, WindowMeta, WindowsListPayload,
+    ActiveWindowPayload, FullStatePayload, TrayItem, TrayPayload, Window, WindowMeta,
+    WindowsListPayload,
 };
 use crate::domain::ports::{DynResult, TrayPort, WindowManagerPort};
 use serde_json::Value;
@@ -182,7 +185,8 @@ impl WatcherService {
         // extracted package (installed); both are addressed the same way.
         let directory = crate::application::shell_lifecycle::shell_config_dir();
 
-        let ok = run_shell_ipc_command("quickshell", &directory, &arguments, SHELL_IPC_TIMEOUT).await;
+        let ok =
+            run_shell_ipc_command("quickshell", &directory, &arguments, SHELL_IPC_TIMEOUT).await;
         if !ok {
             eprintln!(
                 "[shell-ipc] {action} failed (no running shell at {})",
@@ -274,7 +278,10 @@ impl WatcherService {
             });
         }
 
-        let has_max = st.cached_windows.iter().any(|w| w.is_maximized || w.is_fullscreen);
+        let has_max = st
+            .cached_windows
+            .iter()
+            .any(|w| w.is_maximized || w.is_fullscreen);
         let payload = ActiveWindowPayload {
             msg_type: "active".to_string(),
             active_title: meta.app_name,
@@ -330,9 +337,7 @@ impl WatcherService {
             let c = item["cls"].as_str().unwrap_or_default();
             let a = item["app"].as_str().unwrap_or_default();
 
-            if should_skip_taskbar(
-                item["skipTaskbar"].as_bool().unwrap_or(false), c, a, t,
-            ) {
+            if should_skip_taskbar(item["skipTaskbar"].as_bool().unwrap_or(false), c, a, t) {
                 continue;
             }
 
@@ -388,7 +393,8 @@ impl WatcherService {
             st.active_app_id = meta.app_id;
         } else {
             let active_wid = st.active_id.trim_matches(|c| c == '{' || c == '}');
-            let still_exists = !active_wid.is_empty() && enriched.iter().any(|w| w.id == active_wid);
+            let still_exists =
+                !active_wid.is_empty() && enriched.iter().any(|w| w.id == active_wid);
             if still_exists {
                 for w in &mut enriched {
                     if w.id == active_wid {
@@ -456,7 +462,9 @@ impl WatcherService {
                 st.active_app_id = act.app_id;
                 st.active_id = act.id;
             }
-            let has_max = windows.iter().any(|w| w.is_active && (w.is_maximized || w.is_fullscreen));
+            let has_max = windows
+                .iter()
+                .any(|w| w.is_active && (w.is_maximized || w.is_fullscreen));
             let payload = WindowsListPayload {
                 msg_type: "windows".to_string(),
                 windows,
@@ -550,7 +558,8 @@ pub fn tray_registrations_changed(pushed: &[String], live: &[String]) -> bool {
 }
 
 pub fn get_kwin_watcher_script() -> String {
-    render_kwin_script(r#"
+    render_kwin_script(
+        r#"
 // A window that asked not to appear in a taskbar (EWMH skipTaskbar), or one of
 // the shell's own layer surfaces, must never be reported as the active window.
 // Hovering a drawer or opening a popout can make such a surface KWin's "active
@@ -750,7 +759,8 @@ try {
 
 notifyActive(workspace.activeWindow);
 notifyList();
-"#)
+"#,
+    )
 }
 
 /// One-shot KWin script that hands activation back to the user's real window.
@@ -761,7 +771,8 @@ notifyList();
 /// as the active window - freezing the dock's active-app display and starving the
 /// watcher of `windowActivated` events.
 pub fn get_focus_restore_script() -> String {
-    render_kwin_script(r#"
+    render_kwin_script(
+        r#"
 var wins = workspace.stackingOrder || workspace.windowList();
 var target = null;
 var known = @SHELL_WINDOW_CLASSES@;
@@ -792,15 +803,20 @@ if (target) {
 } else {
     console.warn("ASTRAL_PLASMA_FOCUS_RESTORED:none");
 }
-"#)
+"#,
+    )
 }
 
 pub fn cleanup_kwin_script() {
     let _ = Command::new("qdbus6")
-        .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.unloadScript", KWIN_SCRIPT_NAME])
+        .args([
+            "org.kde.KWin",
+            "/Scripting",
+            "org.kde.kwin.Scripting.unloadScript",
+            KWIN_SCRIPT_NAME,
+        ])
         .output();
 }
-
 
 pub async fn run_event_daemon() -> DynResult<()> {
     // A test session has no compositor, no session bus and no desktop to
@@ -811,12 +827,13 @@ pub async fn run_event_daemon() -> DynResult<()> {
         return run_test_session().await;
     }
 
-
     #[cfg(target_os = "linux")]
     unsafe {
         libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
     }
-    if crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::KWin {
+    if crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::KWin
+    {
         blocking(cleanup_kwin_script).await;
     }
 
@@ -827,9 +844,13 @@ pub async fn run_event_daemon() -> DynResult<()> {
     // Query initial state. Both ports run KWin scripting / `busctl`, so they
     // belong on the blocking pool (see `blocking`).
     let initial_wm = Arc::clone(&wm);
-    let (initial_wins, initial_active) = blocking(move || initial_wm.query_windows()).await.unwrap_or_default();
+    let (initial_wins, initial_active) = blocking(move || initial_wm.query_windows())
+        .await
+        .unwrap_or_default();
     let initial_tray_port = Arc::clone(&tray_port);
-    let initial_tray = blocking(move || initial_tray_port.query_tray()).await.unwrap_or_default();
+    let initial_tray = blocking(move || initial_tray_port.query_tray())
+        .await
+        .unwrap_or_default();
 
     {
         let mut st = state.lock().await;
@@ -851,7 +872,10 @@ pub async fn run_event_daemon() -> DynResult<()> {
             st.active_id = first.id.clone();
         }
 
-        let has_max = st.cached_windows.iter().any(|w| w.is_maximized || w.is_fullscreen);
+        let has_max = st
+            .cached_windows
+            .iter()
+            .any(|w| w.is_maximized || w.is_fullscreen);
         let full_payload = FullStatePayload {
             windows: st.cached_windows.clone(),
             tray: st.cached_tray.clone(),
@@ -1038,7 +1062,9 @@ pub async fn run_event_daemon() -> DynResult<()> {
     }
 
     // Compositor-specific window event watcher
-    if crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::KWin {
+    if crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::KWin
+    {
         // Claim the desktop. The mode comes from the session journal, so a
         // restart resumes what the user chose instead of resetting the default.
         let shortcuts = crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new();
@@ -1073,7 +1099,9 @@ pub async fn run_event_daemon() -> DynResult<()> {
         })
         .await;
         if !released.is_empty() {
-            eprintln!("[astral-plasma] released a desktop claim from a previous boot: {released:?}");
+            eprintln!(
+                "[astral-plasma] released a desktop claim from a previous boot: {released:?}"
+            );
         }
         let claim_mode = mode.clone();
         let _ = blocking(move || claim.backup_and_bind(&claim_mode)).await;
@@ -1094,14 +1122,16 @@ pub async fn run_event_daemon() -> DynResult<()> {
             // a KWin restart drops the shortcut script, Plasma can overwrite the
             // keys, the window rule can be deleted. Drift is repaired, not
             // remembered.
-            tokio::spawn(crate::application::desktop_reconciler::run_desktop_reconcile_loop(
-                crate::domain::desktop_integration::DesiredState {
-                    mode: mode.clone(),
-                    panels_disabled: true,
-                    frameless_rule: true,
-                },
-                crate::application::desktop_reconciler::RECONCILE_INTERVAL,
-            ));
+            tokio::spawn(
+                crate::application::desktop_reconciler::run_desktop_reconcile_loop(
+                    crate::domain::desktop_integration::DesiredState {
+                        mode: mode.clone(),
+                        panels_disabled: true,
+                        frameless_rule: true,
+                    },
+                    crate::application::desktop_reconciler::RECONCILE_INTERVAL,
+                ),
+            );
 
             blocking(|| {
                 cleanup_kwin_script();
@@ -1111,7 +1141,13 @@ pub async fn run_event_daemon() -> DynResult<()> {
                 }
 
                 let _ = Command::new("qdbus6")
-                    .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy(), KWIN_SCRIPT_NAME])
+                    .args([
+                        "org.kde.KWin",
+                        "/Scripting",
+                        "org.kde.kwin.Scripting.loadScript",
+                        &script_file.to_string_lossy(),
+                        KWIN_SCRIPT_NAME,
+                    ])
                     .output();
                 let _ = Command::new("qdbus6")
                     .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.start"])
@@ -1126,7 +1162,12 @@ pub async fn run_event_daemon() -> DynResult<()> {
                     interval.tick().await;
                     let is_loaded = blocking(|| {
                         Command::new("qdbus6")
-                            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.isScriptLoaded", KWIN_SCRIPT_NAME])
+                            .args([
+                                "org.kde.KWin",
+                                "/Scripting",
+                                "org.kde.kwin.Scripting.isScriptLoaded",
+                                KWIN_SCRIPT_NAME,
+                            ])
                             .output()
                             .map(|out| String::from_utf8_lossy(&out.stdout).trim() == "true")
                             .unwrap_or(false)
@@ -1138,10 +1179,20 @@ pub async fn run_event_daemon() -> DynResult<()> {
                             let script_file = branding::tmp_file("kwin_watcher.js");
                             let _ = fs::write(&script_file, get_kwin_watcher_script());
                             let _ = Command::new("qdbus6")
-                                .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy(), KWIN_SCRIPT_NAME])
+                                .args([
+                                    "org.kde.KWin",
+                                    "/Scripting",
+                                    "org.kde.kwin.Scripting.loadScript",
+                                    &script_file.to_string_lossy(),
+                                    KWIN_SCRIPT_NAME,
+                                ])
                                 .output();
                             let _ = Command::new("qdbus6")
-                                .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.start"])
+                                .args([
+                                    "org.kde.KWin",
+                                    "/Scripting",
+                                    "org.kde.kwin.Scripting.start",
+                                ])
                                 .output();
                         })
                         .await;
@@ -1185,7 +1236,10 @@ pub async fn run_event_daemon() -> DynResult<()> {
                 if crate::infrastructure::x11_input::is_wine_class(&active_cls) {
                     continue;
                 }
-                blocking(move || crate::infrastructure::x11_input::release_stale_wine_focus(&active_cls)).await;
+                blocking(move || {
+                    crate::infrastructure::x11_input::release_stale_wine_focus(&active_cls)
+                })
+                .await;
             }
         });
     }
@@ -1230,7 +1284,9 @@ pub async fn run_event_daemon() -> DynResult<()> {
                     // stdin closing means the supervisor is gone. Exit without
                     // touching the desktop: releasing it belongs to the watchdog
                     // (which supervises the shell) or to an explicit request.
-                    if crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::KWin {
+                    if crate::infrastructure::desktop_factory::detect_compositor()
+                        == crate::infrastructure::desktop_factory::CompositorKind::KWin
+                    {
                         blocking(cleanup_kwin_script).await;
                     }
                     std::process::exit(0);
@@ -1246,7 +1302,9 @@ pub async fn run_event_daemon() -> DynResult<()> {
     // the desktop back is the watchdog's job (the shell disappeared) or an
     // explicit `plasma restore`. Restoring here is what made every shell restart
     // unbind the user's shortcut keys.
-    if crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::KWin {
+    if crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::KWin
+    {
         cleanup_kwin_script();
     }
 
@@ -1320,7 +1378,10 @@ fn run_hyprland_socket_watcher_sync(
                                 st.active_app_id = String::new();
                                 st.active_id = String::new();
                             }
-                            let has_max = st.cached_windows.iter().any(|w| w.is_maximized || w.is_fullscreen);
+                            let has_max = st
+                                .cached_windows
+                                .iter()
+                                .any(|w| w.is_maximized || w.is_fullscreen);
                             let payload = ActiveWindowPayload {
                                 // Only a genuine focus change may claim to be
                                 // an activation; both payload structs serialise
@@ -1349,7 +1410,9 @@ fn run_hyprland_socket_watcher_sync(
                 }
             }
             Err(e) => {
-                eprintln!("[hyprland-watcher] failed to connect to .socket2.sock: {e}, retrying...");
+                eprintln!(
+                    "[hyprland-watcher] failed to connect to .socket2.sock: {e}, retrying..."
+                );
             }
         }
         std::thread::sleep(Duration::from_millis(1000));
@@ -1386,8 +1449,8 @@ async fn wait_for_termination() {
 /// bus, the compositor and the desktop integration.
 async fn run_test_session() -> DynResult<()> {
     let shortcuts = crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new();
-    let mode =
-        crate::domain::desktop_integration::resume_mode(shortcuts.journal_mode().as_deref()).to_string();
+    let mode = crate::domain::desktop_integration::resume_mode(shortcuts.journal_mode().as_deref())
+        .to_string();
     let claim = crate::application::shortcut_service::ShortcutControlUseCase::new(
         crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new(),
     );

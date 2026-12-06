@@ -1,7 +1,9 @@
 import QtQuick
 import "motion"
-import "../theme"
+import "../tokens"
 import "../services"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -22,12 +24,13 @@ Item {
     readonly property real midRadius: (innerRadius + outerRadius) / 2
     readonly property real ringThickness: Math.max(3, outerRadius - innerRadius)
 
-    readonly property bool isPlaying: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.isPlaying : false
-    readonly property bool isVisualizerActive: (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.active === true)
-    readonly property real audioEnergy: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioVisualizer.displayEnergy : 0.0
-    readonly property real audioBass: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioVisualizer.displayBass : 0.0
-    readonly property real audioTreble: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioVisualizer.displayTreble : 0.0
-    readonly property real audioBeat: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioVisualizer.displayBeat : 0.0
+    readonly property bool isPlaying: (typeof MediaPort !== "undefined"
+        && typeof MediaPort.isPlaying === "boolean") ? MediaPort.isPlaying : false
+    readonly property bool isVisualizerActive: (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.active === true)
+    readonly property real audioEnergy: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioPort.displayEnergy : 0.0
+    readonly property real audioBass: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioPort.displayBass : 0.0
+    readonly property real audioTreble: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioPort.displayTreble : 0.0
+    readonly property real audioBeat: (root.isPlaying && isVisualizerActive && root.isTargetVisible) ? AudioPort.displayBeat : 0.0
 
     // Gentle orbital phase animation (capped at Theme.decorativeMaxFps).
     MotionPacer {
@@ -71,8 +74,8 @@ Item {
                 required property int index
 
                 readonly property real rad: (modelData.angle * Math.PI / 180)
-                readonly property real bandAmp: (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.displayBands && AudioVisualizer.displayBands[modelData.bandIdx] !== undefined)
-                    ? AudioVisualizer.displayBands[modelData.bandIdx]
+                readonly property real bandAmp: (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.displayBands && AudioPort.displayBands[modelData.bandIdx] !== undefined)
+                    ? AudioPort.displayBands[modelData.bandIdx]
                     : 0.0
 
                 // DYNAMIC BEAT JUMP: strictly driven by physical beat transient flux
@@ -120,7 +123,7 @@ Item {
         anchors.fill: parent
 
         Connections {
-            target: (typeof AudioVisualizer !== "undefined") ? AudioVisualizer : null
+            target: (typeof AudioPort !== "undefined") ? AudioVisualizer : null
             function onDisplayBandsChanged() {
                 if (root.isTargetVisible && root.isVisualizerActive) {
                     coronaCanvas.requestPaint();

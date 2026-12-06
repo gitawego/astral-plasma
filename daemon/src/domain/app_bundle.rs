@@ -13,7 +13,9 @@
 //! with a reason instead of half-extracting:
 //!
 //! * every path is relative, normalised, and stays inside the bundle;
-//! * no symlinks, no native libraries (`.so`, `.dylib`, `.dll`);
+//! * no symlinks; QML/JS apps may not ship native libraries (`.so`, `.dylib`, `.dll`);
+//! * a manifest declaring `runtime: native` may ship its executable and libraries,
+//!   but still no symlinks or escaping paths;
 //! * the manifest is present at the root and parses as a legal manifest.
 
 use std::collections::BTreeMap;
@@ -30,8 +32,9 @@ const MAX_NAME: usize = 100;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bundle {
-    /// Path inside the archive -> file contents (UTF-8).
-    pub files: BTreeMap<String, String>,
+    /// Path inside the archive -> exact file bytes. Native apps need this to be
+    /// binary-safe; QML/JS apps simply contain UTF-8 bytes.
+    pub files: BTreeMap<String, Vec<u8>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,7 +47,6 @@ pub enum BundleError {
     Symlink { path: String },
     NativeLibrary { path: String },
     MissingEntry { root: String },
-    NotUtf8 { path: String },
     TooLong { path: String },
     Malformed(String),
 }
@@ -59,13 +61,14 @@ impl std::fmt::Display for BundleError {
             Self::EscapingPath { path } => write!(f, "'{path}' escapes the bundle"),
             Self::Symlink { path } => write!(f, "'{path}' is a symlink; a bundle is files only"),
             Self::NativeLibrary { path } => {
-                write!(f, "'{path}' is a native library; the platform is QML/JS only")
+                write!(
+                    f,
+                    "'{path}' is a native library; the platform is QML/JS only"
+                )
             }
-            Self::MissingEntry { root } => write!(
-                f,
-                "the manifest's entry.root '{root}' is not in the bundle"
-            ),
-            Self::NotUtf8 { path } => write!(f, "'{path}' is not UTF-8"),
+            Self::MissingEntry { root } => {
+                write!(f, "the manifest's entry.root '{root}' is not in the bundle")
+            }
             Self::TooLong { path } => write!(
                 f,
                 "'{path}' is longer than {MAX_NAME} bytes, which ustar cannot store here"
@@ -94,17 +97,21 @@ impl Bundle {
         }
         for path in self.files.keys() {
             validate_path(path)?;
-            let lower = path.to_ascii_lowercase();
-            if lower.ends_with(".so") || lower.ends_with(".dylib") || lower.ends_with(".dll") {
-                return Err(BundleError::NativeLibrary { path: path.clone() });
-            }
         }
         let raw = self
             .files
             .get("manifest.json")
             .ok_or(BundleError::NoManifest)?;
         let manifest =
-            Manifest::parse(raw.as_bytes()).map_err(|err| BundleError::Manifest(err.to_string()))?;
+            Manifest::parse(raw).map_err(|err| BundleError::Manifest(err.to_string()))?;
+        if manifest.runtime != "native" {
+            for path in self.files.keys() {
+                let lower = path.to_ascii_lowercase();
+                if lower.ends_with(".so") || lower.ends_with(".dylib") || lower.ends_with(".dll") {
+                    return Err(BundleError::NativeLibrary { path: path.clone() });
+                }
+            }
+        }
         // A bundle that does not contain what it says it starts is not installable,
         // and finding that out at launch instead of at install is worse.
         if !self.files.contains_key(&manifest.entry.root) {
@@ -117,11 +124,12 @@ impl Bundle {
 
     /// Serialise to a POSIX ustar archive.
     pub fn to_ustar(&self) -> DynResult<Vec<u8>> {
-        self.validate()?;
+        let manifest = self.validate()?;
         let mut out = Vec::new();
         for (path, contents) in &self.files {
-            out.extend_from_slice(&header(path, contents.len())?);
-            out.extend_from_slice(contents.as_bytes());
+            let executable = manifest.runtime == "native" && path == &manifest.entry.root;
+            out.extend_from_slice(&header(path, contents.len(), executable)?);
+            out.extend_from_slice(contents);
             let padding = (RECORD - (contents.len() % RECORD)) % RECORD;
             out.extend(std::iter::repeat_n(0u8, padding));
         }
@@ -170,9 +178,7 @@ impl Bundle {
                 return Err(BundleError::Malformed(format!("{path} is truncated")));
             }
             let raw = &bytes[offset..offset + size];
-            let text = String::from_utf8(raw.to_vec())
-                .map_err(|_| BundleError::NotUtf8 { path: path.clone() })?;
-            files.insert(path, text);
+            files.insert(path, raw.to_vec());
             offset += size + ((RECORD - (size % RECORD)) % RECORD);
         }
         let bundle = Self { files };
@@ -230,7 +236,10 @@ fn validate_path(path: &str) -> Result<(), BundleError> {
             path: path.to_string(),
         });
     }
-    if path.split('/').any(|segment| segment == ".." || segment == ".") {
+    if path
+        .split('/')
+        .any(|segment| segment == ".." || segment == ".")
+    {
         return Err(BundleError::EscapingPath {
             path: path.to_string(),
         });
@@ -243,7 +252,7 @@ fn validate_path(path: &str) -> Result<(), BundleError> {
     Ok(())
 }
 
-fn collect(root: &Path, dir: &Path, files: &mut BTreeMap<String, String>) -> DynResult<()> {
+fn collect(root: &Path, dir: &Path, files: &mut BTreeMap<String, Vec<u8>>) -> DynResult<()> {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)?
         .flatten()
         .map(|entry| entry.path())
@@ -256,7 +265,11 @@ fn collect(root: &Path, dir: &Path, files: &mut BTreeMap<String, String>) -> Dyn
         }
         let metadata = std::fs::symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() {
-            let relative = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+            let relative = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .display()
+                .to_string();
             return Err(Box::new(BundleError::Symlink { path: relative }));
         }
         if metadata.is_dir() {
@@ -271,18 +284,17 @@ fn collect(root: &Path, dir: &Path, files: &mut BTreeMap<String, String>) -> Dyn
             .map_err(|_| format!("{} is not under {}", path.display(), root.display()))?
             .to_string_lossy()
             .replace('\\', "/");
-        let contents = std::fs::read_to_string(&path)
-            .map_err(|_| BundleError::NotUtf8 { path: relative.clone() })?;
+        let contents = std::fs::read(&path)?;
         files.insert(relative, contents);
     }
     Ok(())
 }
 
-fn header(path: &str, size: usize) -> DynResult<[u8; RECORD]> {
+fn header(path: &str, size: usize, executable: bool) -> DynResult<[u8; RECORD]> {
     let mut block = [0u8; RECORD];
     let name_bytes = path.as_bytes();
     block[..name_bytes.len()].copy_from_slice(name_bytes);
-    write_octal(&mut block, 100, 8, 0o644); // mode
+    write_octal(&mut block, 100, 8, if executable { 0o755 } else { 0o644 }); // mode
     write_octal(&mut block, 108, 8, 0); // uid
     write_octal(&mut block, 116, 8, 0); // gid
     write_octal(&mut block, 124, 12, size as u64);
@@ -305,7 +317,10 @@ fn write_octal(block: &mut [u8; RECORD], offset: usize, length: usize, value: u6
 
 fn field(block: &[u8], offset: usize, length: usize) -> String {
     let slice = &block[offset..offset + length];
-    let end = slice.iter().position(|byte| *byte == 0).unwrap_or(slice.len());
+    let end = slice
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(slice.len());
     String::from_utf8_lossy(&slice[..end]).trim().to_string()
 }
 
@@ -337,10 +352,10 @@ mod tests {
 
     fn bundle() -> Bundle {
         let mut files = BTreeMap::new();
-        files.insert("manifest.json".to_string(), manifest_json());
+        files.insert("manifest.json".to_string(), manifest_json().into_bytes());
         files.insert(
             "shell.qml".to_string(),
-            "import QtQuick\nItem {}\n".to_string(),
+            b"import QtQuick\nItem {}\n".to_vec(),
         );
         Bundle { files }
     }
@@ -362,10 +377,15 @@ mod tests {
         assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
 
         let mut changed = bundle();
-        changed
-            .files
-            .insert("shell.qml".to_string(), "import QtQuick\nItem { }\n".to_string());
-        assert_ne!(changed.digest().unwrap(), first, "content changes the digest");
+        changed.files.insert(
+            "shell.qml".to_string(),
+            b"import QtQuick\nItem { }\n".to_vec(),
+        );
+        assert_ne!(
+            changed.digest().unwrap(),
+            first,
+            "content changes the digest"
+        );
     }
 
     #[test]
@@ -373,15 +393,15 @@ mod tests {
         // The header writes mtime=0 so two packs of the same source agree.
         let mut first = bundle();
         let mut second = bundle();
-        first.files.insert("a.qml".to_string(), "x".to_string());
-        second.files.insert("a.qml".to_string(), "x".to_string());
+        first.files.insert("a.qml".to_string(), b"x".to_vec());
+        second.files.insert("a.qml".to_string(), b"x".to_vec());
         assert_eq!(first.digest().unwrap(), second.digest().unwrap());
     }
 
     #[test]
     fn a_missing_manifest_is_refused() {
         let mut files = BTreeMap::new();
-        files.insert("shell.qml".to_string(), "Item {}".to_string());
+        files.insert("shell.qml".to_string(), b"Item {}".to_vec());
         assert_eq!(
             Bundle { files }.validate().unwrap_err(),
             BundleError::NoManifest
@@ -393,7 +413,7 @@ mod tests {
         let mut broken = bundle();
         broken.files.insert(
             "manifest.json".to_string(),
-            manifest_json().replace("\"0.1.0\"", "\"0.1\""),
+            manifest_json().replace("\"0.1.0\"", "\"0.1\"").into_bytes(),
         );
         let error = broken.validate().unwrap_err();
         assert!(error.to_string().contains("version"), "got: {error}");
@@ -403,7 +423,7 @@ mod tests {
     fn paths_may_not_escape_the_bundle() {
         for path in ["../evil.qml", "/etc/passwd", "a/../../b.qml"] {
             let mut files = bundle().files.clone();
-            files.insert(path.to_string(), String::new());
+            files.insert(path.to_string(), Vec::new());
             assert!(
                 matches!(
                     Bundle { files }.validate().unwrap_err(),
@@ -414,10 +434,61 @@ mod tests {
         }
     }
 
+    fn native_manifest_json() -> String {
+        r#"{
+  "schema": 1,
+  "id": "io.github.alice.native",
+  "name": "Native",
+  "version": "0.1.0",
+  "kernelApi": 1,
+  "trust": "community",
+  "runtime": "native",
+  "publisher": { "name": "Alice" },
+  "entry": { "root": "bin/app" },
+  "permissions": []
+}"#
+        .to_string()
+    }
+
+    #[test]
+    fn a_native_bundle_carries_bytes_and_an_executable_entry() {
+        let mut files = BTreeMap::new();
+        files.insert(
+            "manifest.json".to_string(),
+            native_manifest_json().into_bytes(),
+        );
+        files.insert("bin/app".to_string(), b"\x7fELFnative".to_vec());
+        files.insert("lib/libhelper.so".to_string(), b"\x7fELFshared".to_vec());
+        let bundle = Bundle { files };
+        let manifest = bundle.validate().unwrap();
+        assert_eq!(manifest.runtime, "native");
+
+        let bytes = bundle.to_ustar().unwrap();
+        let parsed = Bundle::from_ustar(&bytes).unwrap();
+        assert_eq!(
+            parsed.files.get("bin/app").unwrap(),
+            b"\x7fELFnative",
+            "binary bytes survive the archive"
+        );
+        let entry_header = &bytes[..RECORD];
+        assert_eq!(field(entry_header, 0, MAX_NAME), "bin/app");
+        assert_eq!(octal(entry_header, 100, 8).unwrap(), 0o755);
+    }
+
+    #[test]
+    fn a_qml_bundle_still_refuses_native_libraries() {
+        let mut files = bundle().files.clone();
+        files.insert("payload/libhelper.so".to_string(), b"ELF".to_vec());
+        assert!(matches!(
+            Bundle { files }.validate().unwrap_err(),
+            BundleError::NativeLibrary { .. }
+        ));
+    }
+
     #[test]
     fn native_libraries_are_refused() {
         let mut files = bundle().files.clone();
-        files.insert("payload/libhelper.so".to_string(), "ELF".to_string());
+        files.insert("payload/libhelper.so".to_string(), b"ELF".to_vec());
         assert!(matches!(
             Bundle { files }.validate().unwrap_err(),
             BundleError::NativeLibrary { .. }

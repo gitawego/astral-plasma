@@ -80,7 +80,9 @@ providers:
     assert_eq!(ark.unwrap().credential, "acs_ark_direct_key_888");
 
     // Unresolved env vars must NOT produce credentials
-    let unresolved = creds.iter().find(|c| c.provider_id == "unresolved-provider");
+    let unresolved = creds
+        .iter()
+        .find(|c| c.provider_id == "unresolved-provider");
     assert!(
         unresolved.is_none(),
         "Unresolved environment variable must be excluded"
@@ -245,17 +247,27 @@ fn test_zcode_scanner_deterministic_extraction() {
     let scanner = ZCodeScanner::with_base_dir(dir.path().to_path_buf());
     let creds = scanner.scan();
 
-    assert_eq!(creds.len(), 3, "Expected 3 valid credentials from ZCodeScanner");
+    assert_eq!(
+        creds.len(),
+        3,
+        "Expected 3 valid credentials from ZCodeScanner"
+    );
 
     let minimax = creds.iter().find(|c| c.provider_id == "minimax-cn");
     assert!(minimax.is_some());
     assert_eq!(minimax.unwrap().credential, "test-minimax-zcode-key-12345");
     assert_eq!(minimax.unwrap().tool_source, "zcode");
-    assert_eq!(minimax.unwrap().base_url.as_deref(), Some("https://api.minimaxi.com/anthropic"));
+    assert_eq!(
+        minimax.unwrap().base_url.as_deref(),
+        Some("https://api.minimaxi.com/anthropic")
+    );
 
     let deepseek = creds.iter().find(|c| c.provider_id == "deepseek");
     assert!(deepseek.is_some());
-    assert_eq!(deepseek.unwrap().credential, "test-deepseek-zcode-key-67890");
+    assert_eq!(
+        deepseek.unwrap().credential,
+        "test-deepseek-zcode-key-67890"
+    );
     assert_eq!(deepseek.unwrap().tool_source, "zcode");
 
     let glm = creds.iter().find(|c| c.provider_id == "glm");

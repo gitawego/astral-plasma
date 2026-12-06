@@ -36,6 +36,10 @@
     {
       "dir": "Workspaces",
       "id": "org.astralplasma.workspaces"
+    },
+    {
+      "dir": "Overview",
+      "id": "org.astralplasma.overview"
     }
   ]
 }

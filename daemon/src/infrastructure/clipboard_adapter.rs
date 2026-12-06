@@ -1,11 +1,11 @@
 //! High-performance, data-driven Wayland & KDE clipboard adapter.
 //! Handles rich clipboard content (text and images), image caching, and copy operations.
 
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]
@@ -106,9 +106,10 @@ pub fn read_clipboard() -> ClipboardItem {
             use std::sync::{Mutex, OnceLock};
             static LAST_IMG_DIMS: OnceLock<Mutex<Option<(u64, u32, u32)>>> = OnceLock::new();
             let dims_cache = LAST_IMG_DIMS.get_or_init(|| Mutex::new(None));
-            let cached_dims = dims_cache.lock().ok().and_then(|g| {
-                g.filter(|(h, _, _)| *h == hash).map(|(_, w, h)| (w, h))
-            });
+            let cached_dims = dims_cache
+                .lock()
+                .ok()
+                .and_then(|g| g.filter(|(h, _, _)| *h == hash).map(|(_, w, h)| (w, h)));
             let (width, height) = match cached_dims {
                 Some(dims) => dims,
                 None => {
@@ -168,7 +169,12 @@ pub fn read_clipboard() -> ClipboardItem {
 /// Set clipboard content (either text or image file).
 pub fn set_clipboard(content: &str, is_image: bool) -> bool {
     let path = Path::new(content);
-    let treat_as_image = is_image || (path.is_file() && (content.ends_with(".png") || content.ends_with(".jpg") || content.ends_with(".jpeg") || content.ends_with(".webp")));
+    let treat_as_image = is_image
+        || (path.is_file()
+            && (content.ends_with(".png")
+                || content.ends_with(".jpg")
+                || content.ends_with(".jpeg")
+                || content.ends_with(".webp")));
 
     if treat_as_image && path.is_file() {
         if let Ok(file) = File::open(path) {
@@ -192,11 +198,14 @@ pub fn set_clipboard(content: &str, is_image: bool) -> bool {
     }
 
     // Otherwise copy as text
-    let status = Command::new("setsid")
-        .args(["wl-copy", content])
-        .status();
+    let status = Command::new("setsid").args(["wl-copy", content]).status();
     let _ = Command::new("qdbus6")
-        .args(["org.kde.klipper", "/klipper", "org.kde.klipper.klipper.setClipboardContents", content])
+        .args([
+            "org.kde.klipper",
+            "/klipper",
+            "org.kde.klipper.klipper.setClipboardContents",
+            content,
+        ])
         .output();
     status.map(|s| s.success()).unwrap_or(false)
 }
@@ -205,7 +214,11 @@ pub fn set_clipboard(content: &str, is_image: bool) -> bool {
 pub fn clear_clipboard() -> bool {
     let _ = Command::new("wl-copy").arg("-c").status();
     let _ = Command::new("qdbus6")
-        .args(["org.kde.klipper", "/klipper", "org.kde.klipper.klipper.clearClipboardHistory"])
+        .args([
+            "org.kde.klipper",
+            "/klipper",
+            "org.kde.klipper.klipper.clearClipboardHistory",
+        ])
         .output();
     true
 }

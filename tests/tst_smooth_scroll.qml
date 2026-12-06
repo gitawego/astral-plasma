@@ -252,7 +252,7 @@ Item {
             "settings_gui/NexusHub.qml",
             "settings_gui/pages/TimePage.qml",
             "settings_gui/pages/VoicePage.qml",
-            "shell/ActiveAppsOverview.qml",
+            "modules/Astral/Apps/Overview/OverviewApp.qml",
             "shell/TrayContextMenu.qml"
         ];
         for (let i = 0; i < files.length; ++i) {

@@ -20,8 +20,15 @@ impl AiQuotaUseCase {
         Self { port }
     }
 
-    pub fn get_status(&self, warning_thr: f64, critical_thr: f64, force_refresh: bool) -> DynResult<AiQuotaSnapshot> {
-        Ok(self.port.get_snapshot(warning_thr, critical_thr, force_refresh))
+    pub fn get_status(
+        &self,
+        warning_thr: f64,
+        critical_thr: f64,
+        force_refresh: bool,
+    ) -> DynResult<AiQuotaSnapshot> {
+        Ok(self
+            .port
+            .get_snapshot(warning_thr, critical_thr, force_refresh))
     }
 
     pub fn switch_gemini_account(&self, target_id_or_email: &str) -> DynResult<String> {
@@ -30,15 +37,13 @@ impl AiQuotaUseCase {
             .map_err(|e| e.into())
     }
 
-    pub fn switch_provider_account(&self, provider_id: &str, target_id_or_email: &str) -> DynResult<String> {
+    pub fn switch_provider_account(
+        &self,
+        provider_id: &str,
+        target_id_or_email: &str,
+    ) -> DynResult<String> {
         self.port
             .switch_provider_account(provider_id, target_id_or_email)
-            .map_err(|e| e.into())
-    }
-
-    pub fn login_gemini_oauth(&self, email_hint: Option<&str>) -> DynResult<String> {
-        self.port
-            .login_gemini_oauth(email_hint)
             .map_err(|e| e.into())
     }
 
@@ -61,9 +66,6 @@ impl AiQuotaUseCase {
     }
 
     pub fn list_accounts(&self, provider_id: Option<&str>) -> DynResult<serde_json::Value> {
-        self.port
-            .list_accounts(provider_id)
-            .map_err(|e| e.into())
+        self.port.list_accounts(provider_id).map_err(|e| e.into())
     }
 }
-

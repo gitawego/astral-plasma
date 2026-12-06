@@ -22,7 +22,8 @@ fn spawn_mock_hyprland_socket(socket_dir: PathBuf) -> thread::JoinHandle<()> {
                 continue;
             }
             let response = match cmd.as_str() {
-                "j/monitors" => r#"[{
+                "j/monitors" => {
+                    r#"[{
                     "id": 0,
                     "name": "WAYLAND-1",
                     "description": "",
@@ -34,8 +35,10 @@ fn spawn_mock_hyprland_socket(socket_dir: PathBuf) -> thread::JoinHandle<()> {
                     "activeWorkspace": { "id": 1, "name": "1" },
                     "scale": 1.0,
                     "focused": true
-                }]"#,
-                "j/workspaces" => r#"[{
+                }]"#
+                }
+                "j/workspaces" => {
+                    r#"[{
                     "id": 1,
                     "name": "1",
                     "monitor": "WAYLAND-1",
@@ -45,8 +48,10 @@ fn spawn_mock_hyprland_socket(socket_dir: PathBuf) -> thread::JoinHandle<()> {
                     "name": "2",
                     "monitor": "WAYLAND-1",
                     "windows": 0
-                }]"#,
-                "j/clients" => r#"[{
+                }]"#
+                }
+                "j/clients" => {
+                    r#"[{
                     "address": "0x55a4336b65d0",
                     "class": "Alacritty",
                     "title": "Terminal",
@@ -70,12 +75,15 @@ fn spawn_mock_hyprland_socket(socket_dir: PathBuf) -> thread::JoinHandle<()> {
                     "workspace": { "id": 1, "name": "1" },
                     "floating": true,
                     "fullscreen": 0
-                }]"#,
-                "j/activewindow" => r#"{
+                }]"#
+                }
+                "j/activewindow" => {
+                    r#"{
                     "address": "0x55a4336b65d0",
                     "class": "Alacritty",
                     "title": "Terminal"
-                }"#,
+                }"#
+                }
                 c if c.starts_with("dispatch ") => "ok\n",
                 _ => "unknown command\n",
             };
@@ -110,8 +118,12 @@ fn test_hyprland_adapter_window_manager_port() {
     assert_eq!(active.unwrap().id, "0x55a4336b65d0");
 
     // Test activate and close dispatch
-    adapter.activate_window("0x55a4336b9999").expect("activate window");
-    adapter.close_window("0x55a4336b9999").expect("close window");
+    adapter
+        .activate_window("0x55a4336b9999")
+        .expect("activate window");
+    adapter
+        .close_window("0x55a4336b9999")
+        .expect("close window");
 }
 
 #[test]
@@ -174,7 +186,11 @@ fn test_hyprland_adapter_desktop_session_port_and_intents() {
     assert_eq!(snap.windows.len(), 2);
     assert!(snap.capabilities.get("workspaceSwitch").unwrap().available);
     assert_eq!(
-        snap.capabilities.get("backgroundBlur").unwrap().mode.as_deref(),
+        snap.capabilities
+            .get("backgroundBlur")
+            .unwrap()
+            .mode
+            .as_deref(),
         Some("layerrule")
     );
 

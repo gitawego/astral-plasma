@@ -133,7 +133,9 @@ fn read_pmu_device(root: &Path, name: &str) -> Option<PmuDevice> {
     let mut events: Vec<PmuEngineEvent> = Vec::new();
     for entry in std::fs::read_dir(dir.join("events")).ok()?.flatten() {
         let file = entry.file_name().to_string_lossy().to_string();
-        let Some(engine) = file.strip_suffix("-busy") else { continue };
+        let Some(engine) = file.strip_suffix("-busy") else {
+            continue;
+        };
         // Only nanosecond counters are engine busy time. A residency counter or
         // an interrupt count shares the `-busy` naming nowhere, but the unit
         // check is what actually keeps the numbers honest.
@@ -143,14 +145,23 @@ fn read_pmu_device(root: &Path, name: &str) -> Option<PmuDevice> {
             continue;
         }
         let content = std::fs::read_to_string(entry.path()).unwrap_or_default();
-        let Some(config) = parse_pmu_event_config(&content) else { continue };
-        events.push(PmuEngineEvent { engine: engine.to_string(), config });
+        let Some(config) = parse_pmu_event_config(&content) else {
+            continue;
+        };
+        events.push(PmuEngineEvent {
+            engine: engine.to_string(),
+            config,
+        });
     }
     if events.is_empty() {
         return None;
     }
     events.sort_by(|a, b| a.engine.cmp(&b.engine));
-    Some(PmuDevice { pmu: name.to_string(), counter_type, events })
+    Some(PmuDevice {
+        pmu: name.to_string(),
+        counter_type,
+        events,
+    })
 }
 
 /// PCI slots of the cards driven by i915, in sysfs order.
@@ -170,8 +181,8 @@ pub fn i915_card_slots_from(drm_root: &Path) -> Vec<String> {
         if !name.starts_with("card") || name.contains('-') {
             continue;
         }
-        let uevent = std::fs::read_to_string(entry.path().join("device").join("uevent"))
-            .unwrap_or_default();
+        let uevent =
+            std::fs::read_to_string(entry.path().join("device").join("uevent")).unwrap_or_default();
         let (mut driver, mut slot) = (String::new(), String::new());
         for line in uevent.lines() {
             if let Some((key, value)) = line.split_once('=') {
@@ -197,7 +208,11 @@ pub fn i915_card_slots_from(drm_root: &Path) -> Vec<String> {
 /// card is implied; several of them are not guessed between.
 pub fn resolve_pmu_card(pmu_path: &str, i915_slots: &[String]) -> Option<String> {
     if let Some(slot) = pci_slot_from_device_path(pmu_path) {
-        return if i915_slots.iter().any(|s| s == &slot) { Some(slot) } else { None };
+        return if i915_slots.iter().any(|s| s == &slot) {
+            Some(slot)
+        } else {
+            None
+        };
     }
     bind_single_card(i915_slots)
 }
@@ -289,7 +304,9 @@ fn in_process_sample() -> Option<(u64, HashMap<PdevKey, u64>)> {
             .unwrap_or(pmu_dir)
             .to_string_lossy()
             .to_string();
-        let Some(slot) = resolve_pmu_card(&pmu_path, &slots) else { continue };
+        let Some(slot) = resolve_pmu_card(&pmu_path, &slots) else {
+            continue;
+        };
 
         for event in &device.events {
             let Ok(fd) = perf_event_open(device.counter_type, event.config) else {
@@ -365,15 +382,15 @@ pub fn choose_counter_source(in_process_available: bool, helper: Option<PathBuf>
 pub fn active_counter_source() -> CounterSource {
     let devices = read_pmu_devices(Path::new(PMU_ROOT));
     let can_open = devices.iter().any(|device| {
-        device.events.iter().any(|event| {
-            match perf_event_open(device.counter_type, event.config) {
+        device.events.iter().any(
+            |event| match perf_event_open(device.counter_type, event.config) {
                 Ok(fd) => {
                     unsafe { libc::close(fd) };
                     true
                 }
                 Err(_) => false,
-            }
-        })
+            },
+        )
     });
     choose_counter_source(can_open, helper_binary())
 }
@@ -416,7 +433,9 @@ pub fn measure_pmu_usage(state_path: &Path) -> HashMap<PdevKey, f64> {
         let _ = std::fs::rename(&temp, state_path);
     }
 
-    let Some((prev_epoch_ms, prev)) = previous else { return HashMap::new() };
+    let Some((prev_epoch_ms, prev)) = previous else {
+        return HashMap::new();
+    };
     if !state_is_fresh(prev_epoch_ms, now_epoch_ms, MAX_SAMPLE_AGE_MS) {
         return HashMap::new();
     }

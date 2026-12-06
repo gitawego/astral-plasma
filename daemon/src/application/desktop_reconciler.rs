@@ -37,7 +37,11 @@ impl DesktopReconciler {
     /// the planner turns into a repair attempt rather than a silent pass.
     pub fn observe(&self, desired: &DesiredState) -> ObservedState {
         ObservedState {
-            panels_present: self.plasma.query_panels().map(|panels| panels.len()).unwrap_or(0),
+            panels_present: self
+                .plasma
+                .query_panels()
+                .map(|panels| panels.len())
+                .unwrap_or(0),
             shortcuts_claimed: self.shortcuts.shortcut_claim_is_current(&desired.mode),
             shortcut_script_loaded: self.shortcuts.shortcut_script_loaded(),
             frameless_rule_present: self.window_rules.frameless_rule_present(),
@@ -85,7 +89,11 @@ pub async fn run_desktop_reconcile_loop(desired: DesiredState, interval: Duratio
         // every D-Bus reply in the process (see `watch_events::blocking`).
         let observed_desired = desired.clone();
         let reconciler = Arc::clone(&reconciler);
-        let repairs = match tokio::task::spawn_blocking(move || reconciler.reconcile(&observed_desired)).await {
+        let repairs = match tokio::task::spawn_blocking(move || {
+            reconciler.reconcile(&observed_desired)
+        })
+        .await
+        {
             Ok(repairs) => repairs,
             Err(error) => {
                 eprintln!("[reconciler] reconcile task failed: {error}");
@@ -93,7 +101,10 @@ pub async fn run_desktop_reconcile_loop(desired: DesiredState, interval: Duratio
             }
         };
         if !repairs.is_empty() {
-            eprintln!("[reconciler] repaired {:?} (mode {})", repairs, desired.mode);
+            eprintln!(
+                "[reconciler] repaired {:?} (mode {})",
+                repairs, desired.mode
+            );
         }
     }
 }

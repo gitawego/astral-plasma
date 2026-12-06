@@ -58,11 +58,17 @@ pub fn ambient_token(host: &str) -> Option<Credential> {
         }
     }
     if host == "github.com" {
-        if let Ok(output) = Command::new("gh").args(["auth", "token", "--hostname", host]).output() {
+        if let Ok(output) = Command::new("gh")
+            .args(["auth", "token", "--hostname", host])
+            .output()
+        {
             if output.status.success() {
                 let token = String::from_utf8_lossy(&output.stdout).trim().to_string();
                 if !token.is_empty() {
-                    return Some(Credential { token, source: TokenSource::GhCli });
+                    return Some(Credential {
+                        token,
+                        source: TokenSource::GhCli,
+                    });
                 }
             }
         }
@@ -83,7 +89,10 @@ pub fn stored_token(host: &str) -> Option<Credential> {
     if token.is_empty() {
         None
     } else {
-        Some(Credential { token, source: TokenSource::Keyring })
+        Some(Credential {
+            token,
+            source: TokenSource::Keyring,
+        })
     }
 }
 

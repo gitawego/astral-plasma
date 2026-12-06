@@ -13,7 +13,7 @@
 //! about what shell code is running.
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -113,7 +113,11 @@ impl AppImagePaths {
                 .join("data")
                 .join("wayland-sessions")
                 .join(SESSION_FILE),
-            session_script: root.join("home").join(".local").join("bin").join(SESSION_SCRIPT),
+            session_script: root
+                .join("home")
+                .join(".local")
+                .join("bin")
+                .join(SESSION_SCRIPT),
             applications_dir: root.join("data").join("applications"),
             systemd_unit: root
                 .join("config")
@@ -379,8 +383,9 @@ pub fn apply_update(paths: &AppImagePaths, tool: &Path) -> DynResult<AppImageApp
     symlink(&target, &next)?;
     fs::rename(&next, &paths.current)?;
 
-    let mut record = InstallRecord::read(&paths.record_path)?
-        .ok_or("the AppImage install record is missing; run `astral-plasma appimage install` first")?;
+    let mut record = InstallRecord::read(&paths.record_path)?.ok_or(
+        "the AppImage install record is missing; run `astral-plasma appimage install` first",
+    )?;
     if record.method != InstallMethod::AppImage {
         let _ = fs::remove_dir_all(&stage);
         return Err("this install is not owned by an AppImage".into());
@@ -421,7 +426,10 @@ fn updater_command(tool: &Path) -> Command {
 fn updater_error(operation: &str, output: &std::process::Output) -> String {
     let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if detail.is_empty() {
-        format!("appimageupdatetool {operation} failed with {}", output.status)
+        format!(
+            "appimageupdatetool {operation} failed with {}",
+            output.status
+        )
     } else {
         format!("appimageupdatetool {operation} failed: {detail}")
     }
@@ -458,10 +466,7 @@ fn version_from_zsync_url(url: &str) -> Option<String> {
 
 /// Remove the AppImage wrapper, login session, unit, payloads and record.
 /// Settings, cache and user data are deliberately kept.
-pub fn uninstall(
-    paths: &AppImagePaths,
-    force: bool,
-) -> DynResult<AppImageUninstallReport> {
+pub fn uninstall(paths: &AppImagePaths, force: bool) -> DynResult<AppImageUninstallReport> {
     let record = InstallRecord::read(&paths.record_path)?;
     if let Some(record) = &record {
         if record.method != InstallMethod::AppImage && !force {
@@ -481,7 +486,10 @@ pub fn uninstall(
     remove_file(&paths.wrapper, &mut report)?;
     remove_file(&paths.record_path, &mut report)?;
     remove_dir(&paths.package_dir, &mut report)?;
-    remove_dir(&paths.data_dir.join(branding::STAGED_PACKAGE_SUBDIR), &mut report)?;
+    remove_dir(
+        &paths.data_dir.join(branding::STAGED_PACKAGE_SUBDIR),
+        &mut report,
+    )?;
     remove_dir(
         &paths.data_dir.join(format!(
             "{}{}",
@@ -499,7 +507,12 @@ pub fn uninstall(
     }
 
     for path in [&paths.data_dir, &paths.applications_dir] {
-        if path.exists() && path.read_dir().map(|mut d| d.next().is_none()).unwrap_or(false) {
+        if path.exists()
+            && path
+                .read_dir()
+                .map(|mut d| d.next().is_none())
+                .unwrap_or(false)
+        {
             let _ = fs::remove_dir(path);
         }
     }

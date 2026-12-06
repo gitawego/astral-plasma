@@ -47,7 +47,11 @@ pub fn rnnoise_available() -> bool {
     dirs.push("/usr/lib/ladspa".to_string());
     dirs.push("/usr/lib64/ladspa".to_string());
     dirs.push("/usr/lib/x86_64-linux-gnu/ladspa".to_string());
-    dirs.iter().any(|d| std::path::Path::new(d).join("librnnoise_ladspa.so").is_file())
+    dirs.iter().any(|d| {
+        std::path::Path::new(d)
+            .join("librnnoise_ladspa.so")
+            .is_file()
+    })
 }
 
 /// Whether a suppression source is present right now, without mutating audio.
@@ -64,7 +68,11 @@ pub fn source_available() -> bool {
 /// Never loads modules, never writes config: provisioning is the operator's.
 pub fn resolve_node(enabled: bool) -> Option<String> {
     if let Ok(explicit) = std::env::var(NOISE_SUPPRESS_SOURCE_ENV) {
-        return if explicit.trim().is_empty() { None } else { Some(explicit) };
+        return if explicit.trim().is_empty() {
+            None
+        } else {
+            Some(explicit)
+        };
     }
     if !enabled {
         return None;
@@ -94,11 +102,14 @@ mod tests {
 
     #[test]
     fn listing_detects_the_documented_node() {
-        let listing = "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
+        let listing =
+            "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
                        60\tastral_noise_suppress\tPipeWire\ts16le 1ch 32000Hz\n";
         assert!(source_present(listing));
         assert!(!source_present(""));
-        assert!(!source_present("60\tfoo_astral_noise_suppress\tPipeWire\ts16le 1ch\n"));
+        assert!(!source_present(
+            "60\tfoo_astral_noise_suppress\tPipeWire\ts16le 1ch\n"
+        ));
     }
 
     #[test]

@@ -165,8 +165,9 @@ Item {
             "the engine settings must ship with defaults");
 
         const config = readLocalFile("../modules/Astral/Kernel/config/Config.qml");
-        assert(config.indexOf("DashboardTabs.reconcileTabs(") >= 0,
-            "Config must reconcile the stored tab list with the shipped one");
+        const adapter = readLocalFile("../modules/Astral/Kernel/config/ConfigPersistence.qml");
+        assert(adapter.indexOf("DashboardTabs.reconcileTabs(") >= 0,
+            "the settings adapter must reconcile the stored tab list with the shipped one");
         assert(config.indexOf("readonly property var dashboardTabs") >= 0,
             "Config must expose the enabled tab list");
         assert(config.indexOf("function setDownloadsMaxConcurrent(") >= 0
@@ -190,6 +191,10 @@ Item {
                 view + " must not hardcode the tab list");
             assert(src.indexOf("fallbackActiveTab(") >= 0,
                 view + " must fall back when the selected tab is not rendered");
+            assert(/function mountAllTabs\(\)/.test(src)
+                    && /mountTab\("downloads", dlAppHostSurface\)/.test(src)
+                    && /mountTab\("media", mediaAppSurface\)/.test(src),
+                view + " must mount hosted panes when the dashboard opens");
         }
 
         const page = readLocalFile("../settings_gui/pages/DashboardPage.qml");

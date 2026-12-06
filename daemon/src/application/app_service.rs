@@ -182,7 +182,11 @@ pub fn write_registry(data_dir: &Path, registry: &Registry) -> DynResult<()> {
 ///
 /// Returns true when an existing entry was replaced.
 pub fn upsert_entry(registry: &mut Registry, entry: RegistryEntry) -> bool {
-    match registry.apps.iter_mut().find(|existing| existing.id == entry.id) {
+    match registry
+        .apps
+        .iter_mut()
+        .find(|existing| existing.id == entry.id)
+    {
         Some(existing) => {
             *existing = entry;
             true
@@ -339,7 +343,7 @@ mod tests {
             requires: Default::default(),
             permissions: vec!["session.read".to_string()],
             settings: None,
-        test_suites: Vec::new(),
+            test_suites: Vec::new(),
             integrations: Vec::new(),
             distribution: distribution.map(str::to_string),
         }
@@ -366,7 +370,7 @@ mod tests {
             apps: vec![
                 RegistryEntry {
                     name: "Fixture".to_string(),
-            id: "org.astralplasma.downloads".to_string(),
+                    id: "org.astralplasma.downloads".to_string(),
                     version: "0.2.0".to_string(),
                     kernel_api: 1,
                     enabled: true,
@@ -384,7 +388,7 @@ mod tests {
                 },
                 RegistryEntry {
                     name: "Fixture".to_string(),
-            id: "io.github.alice.clock".to_string(),
+                    id: "io.github.alice.clock".to_string(),
                     version: "1.0.0".to_string(),
                     kernel_api: 1,
                     enabled: false,
@@ -445,7 +449,11 @@ mod tests {
     #[test]
     fn a_preinstalled_manifest_lands_in_the_registry_as_preinstalled() {
         let entry = entry_for(
-            &manifest("org.astralplasma.downloads", Some("preinstalled"), "official"),
+            &manifest(
+                "org.astralplasma.downloads",
+                Some("preinstalled"),
+                "official",
+            ),
             "sha256:x",
         );
         assert!(entry.preinstalled);
@@ -456,7 +464,10 @@ mod tests {
 
     #[test]
     fn a_community_app_does_not_auto_update_by_default() {
-        let entry = entry_for(&manifest("io.github.alice.clock", None, "community"), "sha256:y");
+        let entry = entry_for(
+            &manifest("io.github.alice.clock", None, "community"),
+            "sha256:y",
+        );
         assert!(!entry.preinstalled);
         assert!(!entry.auto_update);
     }
@@ -464,7 +475,11 @@ mod tests {
     #[test]
     fn the_registry_bridges_into_the_reconcile_policy() {
         let entry = entry_for(
-            &manifest("org.astralplasma.downloads", Some("preinstalled"), "official"),
+            &manifest(
+                "org.astralplasma.downloads",
+                Some("preinstalled"),
+                "official",
+            ),
             "sha256:x",
         );
         let installed = installed_app(&entry, true);
@@ -499,11 +514,11 @@ mod tests {
             preinstalled: false,
             pinned: false,
             auto_update: false,
-                    trust: "community".to_string(),
+            trust: "community".to_string(),
             data_schema: None,
             digest: format!("sha256:{version}"),
             payload_digest: String::new(),
-                    dbus_names: Vec::new(),
+            dbus_names: Vec::new(),
             blocked: Vec::new(),
             installed_at: None,
             granted: Vec::new(),
@@ -570,7 +585,11 @@ mod tests {
         record_install(dir.path(), &updated, "sha256:3").unwrap();
 
         let registry = read_registry(dir.path()).unwrap();
-        assert_eq!(registry.apps.len(), 2, "an update must not duplicate the app");
+        assert_eq!(
+            registry.apps.len(),
+            2,
+            "an update must not duplicate the app"
+        );
         assert_eq!(registry.apps[0].id, "io.github.alice.clock");
         assert_eq!(registry.apps[0].version, "1.2.4");
         assert_eq!(registry.apps[1].id, "io.github.bob.notes");
@@ -611,7 +630,12 @@ mod tests {
             "blocking twice must not duplicate the version"
         );
         for minor in 0..40 {
-            block_version(&mut registry, "org.astralplasma.dock", &format!("2.0.{minor}")).unwrap();
+            block_version(
+                &mut registry,
+                "org.astralplasma.dock",
+                &format!("2.0.{minor}"),
+            )
+            .unwrap();
         }
         assert_eq!(registry.apps[0].blocked.len(), 32, "the list is bounded");
     }

@@ -3,18 +3,20 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../config"
-// The palette fallback is a diagnostic: it goes through the leveled logger
-// instead of a bare console.log, so a quiet shell stays quiet.
-import "../services"
+import "../Host"
 
 Singleton {
     id: root
 
+    /// The AI activity source, filled by the shell. `Colors` must not import
+    /// `services`: two services import this file, and that cycle let a
+    /// partially-constructed palette reach a surface (undefined glass colours).
+    property var aiActivity: null
+
     // Reactive mode binding directly from Config
-    readonly property bool isDarkMode: (typeof Config !== "undefined") ? Config.isDarkMode : true
-    readonly property bool dynamicColorsEnabled: (typeof Config !== "undefined") ? Config.dynamicColors : false
-    readonly property string currentPreset: (typeof Config !== "undefined" && Config.themePreset) ? Config.themePreset : "iris"
+    readonly property bool isDarkMode: (typeof KernelSettings !== "undefined") ? KernelSettings.isDarkMode : true
+    readonly property bool dynamicColorsEnabled: (typeof KernelSettings !== "undefined") ? KernelSettings.dynamicColors : false
+    readonly property string currentPreset: (typeof KernelSettings !== "undefined" && KernelSettings.themePreset) ? KernelSettings.themePreset : "iris"
 
     // Dynamic parsed palette cache from matugen (XDG cache dir, see the loader below)
     property var dynamicPalette: null
@@ -708,11 +710,13 @@ Singleton {
     readonly property color accentOnSuccessContainer: getColor("on_success_container", "#002107", "#B0F2B2")
 
     // AI-Centric Reactive Aura & Activity Color Tokens
-    readonly property bool aiActive: (typeof AiActivityService !== "undefined" && AiActivityService.isActive)
-    readonly property color aiActivityColor: (aiActive && typeof AiActivityService !== "undefined" && AiActivityService.brandColor)
-        ? AiActivityService.brandColor
+    readonly property bool aiActive: (aiActivity !== null
+        && typeof aiActivity.isActive === "boolean" && aiActivity.isActive)
+    readonly property color aiActivityColor: (aiActive && aiActivity && aiActivity.brandColor)
+        ? aiActivity.brandColor
         : root.accentPrimary
-    readonly property real aiActivityIntensity: (typeof AiActivityService !== "undefined") ? AiActivityService.intensity : 0.0
+    readonly property real aiActivityIntensity: (aiActivity !== null
+        && typeof aiActivity.intensity === "number") ? aiActivity.intensity : 0.0
     readonly property color aiGlowColor: Qt.alpha(aiActivityColor, aiActive ? (0.35 + 0.25 * aiActivityIntensity) : 0.15)
 
     // Modern typography tokens (high contrast, crisp in both light and dark)
@@ -932,7 +936,7 @@ Singleton {
         return root.isDarkMode ? (p.dark || root.glassParams.dark) : (p.light || root.glassParams.light);
     }
 
-    readonly property real blurStrength: (typeof Config !== "undefined" && Config.themeBlurStrength !== undefined) ? Config.themeBlurStrength : 0.85
+    readonly property real blurStrength: (typeof KernelSettings !== "undefined" && KernelSettings.themeBlurStrength !== undefined) ? KernelSettings.themeBlurStrength : 0.85
     readonly property real blurStrengthScale: Math.max(0.1, root.blurStrength / 0.85)
 
     function glassTinted(baseVec, alpha, tintAmount) {

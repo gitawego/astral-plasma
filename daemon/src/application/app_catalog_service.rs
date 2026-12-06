@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::application::app_install::{install_file, Installed};
-use crate::domain::app_catalog::{CatalogBinding, load_local, Catalog, CatalogEntry};
+use crate::domain::app_catalog::{load_local, Catalog, CatalogBinding, CatalogEntry};
 use crate::domain::app_compat::HostApi;
 use crate::domain::ports::DynResult;
 
@@ -119,7 +119,10 @@ pub fn load_binding(source: &CatalogSource) -> DynResult<CatalogBinding> {
             let signature = fetch(&format!("{url}.minisig"), 64 * 1024).ok();
             crate::domain::app_catalog::load_remote(
                 &bytes,
-                signature.as_deref().map(|bytes| String::from_utf8_lossy(bytes).into_owned()).as_deref(),
+                signature
+                    .as_deref()
+                    .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+                    .as_deref(),
             )
         }
     }
@@ -136,9 +139,10 @@ pub fn install_from_catalog(
     accept_permissions: bool,
     allow_downgrade: bool,
 ) -> DynResult<Installed> {
-    let entry = catalog
-        .resolve(id)
-        .ok_or_else(|| Box::new(CatalogRefusal::UnknownApp { id: id.to_string() }) as Box<dyn std::error::Error + Send + Sync>)?;
+    let entry = catalog.resolve(id).ok_or_else(|| {
+        Box::new(CatalogRefusal::UnknownApp { id: id.to_string() })
+            as Box<dyn std::error::Error + Send + Sync>
+    })?;
     if entry.revoked {
         return Err(Box::new(CatalogRefusal::Revoked { id: id.to_string() }));
     }
@@ -147,7 +151,10 @@ pub fn install_from_catalog(
     let actual = crate::domain::app_bundle::sha256_hex(&bytes);
     let expected = entry.digest_hex();
     if actual != expected {
-        return Err(Box::new(CatalogRefusal::DigestMismatch { expected, actual }));
+        return Err(Box::new(CatalogRefusal::DigestMismatch {
+            expected,
+            actual,
+        }));
     }
 
     // `install_file` reads a path, so a fetched artifact is staged inside the app root
@@ -178,7 +185,10 @@ fn artifact_bytes(entry: &CatalogEntry, source: &CatalogSource) -> DynResult<Vec
         let actual = crate::domain::app_bundle::sha256_hex(&bytes);
         let expected = entry.digest_hex();
         if actual != expected {
-            return Err(Box::new(CatalogRefusal::DigestMismatch { expected, actual }));
+            return Err(Box::new(CatalogRefusal::DigestMismatch {
+                expected,
+                actual,
+            }));
         }
         return Ok(bytes);
     }
@@ -239,10 +249,19 @@ mod tests {
             let mut manifest: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
             manifest["version"] = serde_json::json!(version);
-            std::fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+            std::fs::write(
+                &manifest_path,
+                serde_json::to_vec_pretty(&manifest).unwrap(),
+            )
+            .unwrap();
 
             let packed = pack_dir(&app, Some(self.dir.path())).unwrap();
-            let name = packed.path.file_name().unwrap().to_string_lossy().to_string();
+            let name = packed
+                .path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string();
             CatalogEntry {
                 id: id.to_string(),
                 version: version.to_string(),
@@ -266,7 +285,11 @@ mod tests {
                 publisher_key: None,
                 apps: entries,
             };
-            std::fs::write(self.catalog_path(), serde_json::to_vec_pretty(&catalog).unwrap()).unwrap();
+            std::fs::write(
+                self.catalog_path(),
+                serde_json::to_vec_pretty(&catalog).unwrap(),
+            )
+            .unwrap();
             CatalogSource::File(self.catalog_path())
         }
     }
@@ -362,7 +385,10 @@ mod tests {
             false,
         )
         .unwrap_err();
-        assert!(error.to_string().contains("does not match the catalog"), "got: {error}");
+        assert!(
+            error.to_string().contains("does not match the catalog"),
+            "got: {error}"
+        );
         assert!(
             !fixture.apps().join("io.github.alice.clock").exists(),
             "nothing is written for a refused artifact"
@@ -387,7 +413,10 @@ mod tests {
             false,
         )
         .unwrap_err();
-        assert!(error.to_string().contains("not-there.astralapp"), "got: {error}");
+        assert!(
+            error.to_string().contains("not-there.astralapp"),
+            "got: {error}"
+        );
     }
 
     #[test]
@@ -401,14 +430,16 @@ mod tests {
     fn a_remote_catalog_without_a_signature_is_refused() {
         // A key alone proves nothing: without the detached signature anyone could serve
         // their own catalog, digests included.
-        let catalog = br#"{"schema":1,"publisherKey":"RWQplaceholderKeyForTheExampleOnly","apps":[]}"#;
+        let catalog =
+            br#"{"schema":1,"publisherKey":"RWQplaceholderKeyForTheExampleOnly","apps":[]}"#;
         let error = crate::domain::app_catalog::load_remote(catalog, None).unwrap_err();
         assert!(error.to_string().contains("minisig"), "got: {error}");
     }
 
     #[test]
     fn a_bad_remote_signature_is_refused_rather_than_trusted() {
-        let catalog = br#"{"schema":1,"publisherKey":"RWQplaceholderKeyForTheExampleOnly","apps":[]}"#;
+        let catalog =
+            br#"{"schema":1,"publisherKey":"RWQplaceholderKeyForTheExampleOnly","apps":[]}"#;
         let error =
             crate::domain::app_catalog::load_remote(catalog, Some("untrusted comment: nope\n"))
                 .unwrap_err();
@@ -420,7 +451,10 @@ mod tests {
         // `.invalid` never resolves, so this exercises the transport without depending on
         // the network: whatever the failure mode (DNS, TLS, missing curl), it names the URL
         // and not "use a local catalog".
-        let error = load(&CatalogSource::parse("https://example.invalid/catalog.json")).unwrap_err();
+        let error = load(&CatalogSource::parse(
+            "https://example.invalid/catalog.json",
+        ))
+        .unwrap_err();
         let text = error.to_string();
         assert!(text.contains("example.invalid"), "got: {text}");
         assert!(!text.contains("local catalog"), "got: {text}");

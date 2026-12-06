@@ -1,6 +1,6 @@
 use astral_plasma::domain::downloads::{
-    aggregate_total, clamp_split, derive_filename, eta_seconds, parse_task,
-    parse_urls, DownloadStatus, NewDownloadOptions, ARIA2_RPC_PORT, DEFAULT_SPLIT, MAX_SPLIT,
+    aggregate_total, clamp_split, derive_filename, eta_seconds, parse_task, parse_urls,
+    DownloadStatus, NewDownloadOptions, ARIA2_RPC_PORT, DEFAULT_SPLIT, MAX_SPLIT,
 };
 #[test]
 fn test_status_counts_in_total() {
@@ -16,11 +16,20 @@ fn test_status_counts_in_total() {
 #[test]
 fn test_status_from_aria2_strings() {
     assert_eq!(DownloadStatus::from_aria2("active"), DownloadStatus::Active);
-    assert_eq!(DownloadStatus::from_aria2("waiting"), DownloadStatus::Waiting);
+    assert_eq!(
+        DownloadStatus::from_aria2("waiting"),
+        DownloadStatus::Waiting
+    );
     assert_eq!(DownloadStatus::from_aria2("paused"), DownloadStatus::Paused);
-    assert_eq!(DownloadStatus::from_aria2("complete"), DownloadStatus::Complete);
+    assert_eq!(
+        DownloadStatus::from_aria2("complete"),
+        DownloadStatus::Complete
+    );
     assert_eq!(DownloadStatus::from_aria2("error"), DownloadStatus::Error);
-    assert_eq!(DownloadStatus::from_aria2("removed"), DownloadStatus::Removed);
+    assert_eq!(
+        DownloadStatus::from_aria2("removed"),
+        DownloadStatus::Removed
+    );
     assert_eq!(DownloadStatus::from_aria2("weird"), DownloadStatus::Unknown);
 }
 
@@ -34,7 +43,11 @@ fn test_total_progress_sums_bytes_not_fractions() {
     let total = aggregate_total(&tasks);
     assert_eq!(total.completed_length, 180);
     assert_eq!(total.total_length, 1000);
-    assert!((total.progress - 0.18).abs() < 1e-9, "must be byte-weighted, got {}", total.progress);
+    assert!(
+        (total.progress - 0.18).abs() < 1e-9,
+        "must be byte-weighted, got {}",
+        total.progress
+    );
     assert_eq!(total.download_speed, 20);
     assert_eq!(total.active_count, 2);
     assert!(!total.indeterminate);
@@ -162,18 +175,35 @@ fn test_parse_task_reads_the_configured_split() {
     // drawer's per-task parts control reads it back from here.
     let from_string = parse_task(&serde_json::json!({
         "gid": "g-split", "status": "active", "split": "8"
-    })).expect("must parse");
+    }))
+    .expect("must parse");
     assert_eq!(from_string.split, Some(8));
 
     let from_number = parse_task(&serde_json::json!({
         "gid": "g-num", "status": "paused", "split": 12
-    })).expect("must parse");
+    }))
+    .expect("must parse");
     assert_eq!(from_number.split, Some(12));
 
     // Missing / zero / garbage is "unknown", never a fabricated default.
-    assert_eq!(parse_task(&serde_json::json!({"gid": "g0", "status": "active"})).unwrap().split, None);
-    assert_eq!(parse_task(&serde_json::json!({"gid": "g1", "status": "active", "split": "0"})).unwrap().split, None);
-    assert_eq!(parse_task(&serde_json::json!({"gid": "g2", "status": "active", "split": "nope"})).unwrap().split, None);
+    assert_eq!(
+        parse_task(&serde_json::json!({"gid": "g0", "status": "active"}))
+            .unwrap()
+            .split,
+        None
+    );
+    assert_eq!(
+        parse_task(&serde_json::json!({"gid": "g1", "status": "active", "split": "0"}))
+            .unwrap()
+            .split,
+        None
+    );
+    assert_eq!(
+        parse_task(&serde_json::json!({"gid": "g2", "status": "active", "split": "nope"}))
+            .unwrap()
+            .split,
+        None
+    );
 }
 
 #[test]
@@ -193,14 +223,20 @@ fn test_new_options_rpc_map_split_sets_both_keys() {
     assert_eq!(m.get("dir").and_then(|v| v.as_str()), Some("/tmp/dl"));
     assert_eq!(m.get("split").and_then(|v| v.as_str()), Some("8"));
     // Per-server cap follows split so parts are not throttled (D6).
-    assert_eq!(m.get("max-connection-per-server").and_then(|v| v.as_str()), Some("8"));
+    assert_eq!(
+        m.get("max-connection-per-server").and_then(|v| v.as_str()),
+        Some("8")
+    );
     // Resume-by-default (D3 reboot survival).
     assert_eq!(m.get("continue").and_then(|v| v.as_str()), Some("true"));
 }
 
 #[test]
 fn test_new_options_empty_dir_omitted() {
-    let opts = NewDownloadOptions { dir: Some("  ".into()), ..Default::default() };
+    let opts = NewDownloadOptions {
+        dir: Some("  ".into()),
+        ..Default::default()
+    };
     assert!(opts.to_rpc_map().get("dir").is_none());
 }
 
@@ -209,7 +245,13 @@ fn test_aria2_rpc_port_constant() {
     assert_eq!(ARIA2_RPC_PORT, 6800);
 }
 
-fn task(gid: &str, status: DownloadStatus, total: u64, done: u64, speed: u64) -> astral_plasma::domain::downloads::DownloadTask {
+fn task(
+    gid: &str,
+    status: DownloadStatus,
+    total: u64,
+    done: u64,
+    speed: u64,
+) -> astral_plasma::domain::downloads::DownloadTask {
     astral_plasma::domain::downloads::DownloadTask {
         gid: gid.into(),
         name: gid.into(),
@@ -259,14 +301,19 @@ fn test_download_history_add_dismiss_clear() {
     assert!(hist.dismissed.contains(&"g2".to_string()));
 }
 
-
 #[test]
 fn test_engine_missing_message_names_the_install_command() {
     use astral_plasma::domain::downloads::engine_missing_message;
 
     let with_command = engine_missing_message(Some("sudo apt install aria2"));
-    assert!(with_command.contains("aria2c is not installed"), "{with_command}");
-    assert!(with_command.contains("sudo apt install aria2"), "{with_command}");
+    assert!(
+        with_command.contains("aria2c is not installed"),
+        "{with_command}"
+    );
+    assert!(
+        with_command.contains("sudo apt install aria2"),
+        "{with_command}"
+    );
 
     // A blank command is not a command: fall back to the project's own source.
     for empty in [None, Some(""), Some("   ")] {
@@ -291,33 +338,74 @@ fn test_engine_settings_clamp_and_render() {
     // Out-of-range values are clamped, not rejected: a settings file edited by
     // hand must not be able to give aria2 a nonsensical value.
     let clamped = EngineSettings::clamped(0, 999_999_999, "  /tmp/dl  ");
-    assert_eq!(clamped.max_concurrent_downloads, 1, "at least one download at a time");
-    assert_eq!(clamped.speed_limit_kbps, 10_000_000, "an absurd limit is capped, not passed on");
+    assert_eq!(
+        clamped.max_concurrent_downloads, 1,
+        "at least one download at a time"
+    );
+    assert_eq!(
+        clamped.speed_limit_kbps, 10_000_000,
+        "an absurd limit is capped, not passed on"
+    );
     assert_eq!(clamped.dir, "/tmp/dl", "the destination is trimmed");
 
-    assert_eq!(EngineSettings::clamped(999, 0, "").max_concurrent_downloads, 16);
-    assert_eq!(EngineSettings::clamped(5, 0, "").speed_limit_kbps, 0, "0 means unlimited");
+    assert_eq!(
+        EngineSettings::clamped(999, 0, "").max_concurrent_downloads,
+        16
+    );
+    assert_eq!(
+        EngineSettings::clamped(5, 0, "").speed_limit_kbps,
+        0,
+        "0 means unlimited"
+    );
 
     // Spawn args: the limit is aria2's alphabetical suffix form, and an
     // unlimited engine simply has no limit flag.
     let limited = EngineSettings::clamped(3, 1500, "/dl");
     let args = limited.spawn_args();
-    assert!(args.contains(&"--max-concurrent-downloads=3".to_string()), "{args:?}");
-    assert!(args.contains(&"--max-overall-download-limit=1500K".to_string()), "{args:?}");
+    assert!(
+        args.contains(&"--max-concurrent-downloads=3".to_string()),
+        "{args:?}"
+    );
+    assert!(
+        args.contains(&"--max-overall-download-limit=1500K".to_string()),
+        "{args:?}"
+    );
     assert!(args.contains(&"--dir=/dl".to_string()), "{args:?}");
 
     let unlimited = EngineSettings::clamped(5, 0, "");
     let args = unlimited.spawn_args();
-    assert!(!args.iter().any(|a| a.starts_with("--max-overall-download-limit")), "{args:?}");
-    assert!(!args.iter().any(|a| a.starts_with("--dir=")), "no dir = aria2's own default: {args:?}");
+    assert!(
+        !args
+            .iter()
+            .any(|a| a.starts_with("--max-overall-download-limit")),
+        "{args:?}"
+    );
+    assert!(
+        !args.iter().any(|a| a.starts_with("--dir=")),
+        "no dir = aria2's own default: {args:?}"
+    );
 
     // Live reconfiguration: only what is set, always in aria2's string form.
     let live = limited.to_rpc_map();
-    assert_eq!(live.get("max-concurrent-downloads").and_then(|v| v.as_str()), Some("3"));
-    assert_eq!(live.get("max-overall-download-limit").and_then(|v| v.as_str()), Some("1500K"));
+    assert_eq!(
+        live.get("max-concurrent-downloads")
+            .and_then(|v| v.as_str()),
+        Some("3")
+    );
+    assert_eq!(
+        live.get("max-overall-download-limit")
+            .and_then(|v| v.as_str()),
+        Some("1500K")
+    );
     assert_eq!(live.get("dir").and_then(|v| v.as_str()), Some("/dl"));
-    assert_eq!(unlimited.to_rpc_map().get("max-overall-download-limit").and_then(|v| v.as_str()), Some("0"),
-        "clearing a limit has to reach the running engine");
+    assert_eq!(
+        unlimited
+            .to_rpc_map()
+            .get("max-overall-download-limit")
+            .and_then(|v| v.as_str()),
+        Some("0"),
+        "clearing a limit has to reach the running engine"
+    );
 }
 
 #[test]
@@ -328,7 +416,10 @@ fn test_aria2_version_is_read_from_the_probe_output() {
         parse_aria2_version("aria2 version 1.37.0\nCopyright (C) 2006, 2019 Tatsuhiro Tsujikawa\n"),
         Some("1.37.0".to_string())
     );
-    assert_eq!(parse_aria2_version("aria2 version 1.36.0-1\n"), Some("1.36.0-1".to_string()));
+    assert_eq!(
+        parse_aria2_version("aria2 version 1.36.0-1\n"),
+        Some("1.36.0-1".to_string())
+    );
     assert_eq!(parse_aria2_version("command not found"), None);
     assert_eq!(parse_aria2_version(""), None);
 }
@@ -342,15 +433,27 @@ fn test_install_argv_names_the_package_manager() {
     // the two must agree (no `sudo` in the argv - pkexec is the privilege step).
     let pacman = aria2_install_argv(PackageManager::Pacman).expect("pacman");
     assert_eq!(pacman, vec!["pacman", "-S", "--noconfirm", "aria2"]);
-    assert_eq!(aria2_install_command(PackageManager::Pacman), Some("sudo pacman -S aria2"));
+    assert_eq!(
+        aria2_install_command(PackageManager::Pacman),
+        Some("sudo pacman -S aria2")
+    );
 
-    assert_eq!(aria2_install_argv(PackageManager::Apt).unwrap(), vec!["apt-get", "install", "-y", "aria2"]);
-    assert_eq!(aria2_install_argv(PackageManager::Dnf).unwrap(), vec!["dnf", "install", "-y", "aria2"]);
+    assert_eq!(
+        aria2_install_argv(PackageManager::Apt).unwrap(),
+        vec!["apt-get", "install", "-y", "aria2"]
+    );
+    assert_eq!(
+        aria2_install_argv(PackageManager::Dnf).unwrap(),
+        vec!["dnf", "install", "-y", "aria2"]
+    );
     assert_eq!(
         aria2_install_argv(PackageManager::Zypper).unwrap(),
         vec!["zypper", "--non-interactive", "install", "aria2"]
     );
-    assert_eq!(aria2_install_argv(PackageManager::Nix).unwrap(), vec!["nix-env", "-iA", "nixpkgs.aria2"]);
+    assert_eq!(
+        aria2_install_argv(PackageManager::Nix).unwrap(),
+        vec!["nix-env", "-iA", "nixpkgs.aria2"]
+    );
 
     // An unknown distribution gets no invented command - the caller points at
     // the upstream build instead.
@@ -363,7 +466,10 @@ fn test_polkit_exit_codes_become_actionable_outcomes() {
     use astral_plasma::domain::downloads::{install_outcome, InstallOutcome};
 
     assert_eq!(install_outcome(0), InstallOutcome::Installed);
-    assert_eq!(install_outcome(126), InstallOutcome::AuthenticationDismissed);
+    assert_eq!(
+        install_outcome(126),
+        InstallOutcome::AuthenticationDismissed
+    );
     assert_eq!(install_outcome(127), InstallOutcome::NoAuthenticationAgent);
     assert_eq!(install_outcome(1), InstallOutcome::Failed(1));
 
@@ -373,10 +479,18 @@ fn test_polkit_exit_codes_become_actionable_outcomes() {
     // than leaving them with a silent failure.
     for code in [126, 127, 1] {
         let message = install_outcome(code).message(command);
-        assert!(message.contains(command), "outcome {code} must show the manual command: {message}");
+        assert!(
+            message.contains(command),
+            "outcome {code} must show the manual command: {message}"
+        );
     }
-    assert!(install_outcome(127).message(command).to_lowercase().contains("terminal"),
-        "without an authentication agent the manual path is the only one left");
+    assert!(
+        install_outcome(127)
+            .message(command)
+            .to_lowercase()
+            .contains("terminal"),
+        "without an authentication agent the manual path is the only one left"
+    );
     assert!(InstallOutcome::Installed.succeeded());
     assert!(!install_outcome(1).succeeded());
 }

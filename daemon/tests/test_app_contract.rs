@@ -5,9 +5,9 @@
 //! stay inside the running platform's compatibility window.
 
 use astral_plasma::application::app_service::{entry_for, installed_app, read_registry, Registry};
-use astral_plasma::domain::app_compat::{check, HostApi, APP_API_LEVEL, APP_API_FLOOR};
+use astral_plasma::domain::app_compat::{check, HostApi, APP_API_FLOOR, APP_API_LEVEL};
 use astral_plasma::domain::app_manifest::Manifest;
-use astral_plasma::domain::app_reconcile::{decide_install, Admission, Action};
+use astral_plasma::domain::app_reconcile::{decide_install, Action, Admission};
 use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {
@@ -33,7 +33,10 @@ fn example_manifests() -> Vec<(PathBuf, Manifest)> {
             .unwrap_or_else(|err| panic!("{}: {err}", manifest_path.display()));
         found.push((manifest_path, manifest));
     }
-    assert!(!found.is_empty(), "sdk/examples must contain at least one app");
+    assert!(
+        !found.is_empty(),
+        "sdk/examples must contain at least one app"
+    );
     found
 }
 

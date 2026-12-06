@@ -232,6 +232,9 @@ pub fn match_storage_device_for_notification<'a>(
         };
         dev.model.as_deref().is_some_and(named)
             || named(&dev.device)
-            || dev.partitions.iter().any(|p| p.label.as_deref().is_some_and(named))
+            || dev
+                .partitions
+                .iter()
+                .any(|p| p.label.as_deref().is_some_and(named))
     })
 }

@@ -130,7 +130,10 @@ impl DesktopIntegrationPort for DesktopEntriesAdapter {
         let _ = crate::infrastructure::dsh_web_desktop::ensure("127.0.0.1", 1440, 900);
 
         // 5. Install KWin authorization entry
-        let _ = crate::infrastructure::preview_capture::install_desktop_entry_with_notification(Some(&app_dir), None);
+        let _ = crate::infrastructure::preview_capture::install_desktop_entry_with_notification(
+            Some(&app_dir),
+            None,
+        );
 
         // 5. Update databases if not in test mode
         if !branding::test_mode() {

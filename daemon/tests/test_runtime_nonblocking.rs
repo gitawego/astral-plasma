@@ -25,7 +25,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("astral-nonblocking-{name}-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("astral-nonblocking-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("temp dir");
     dir
@@ -61,7 +62,10 @@ async fn blocking_work_leaves_the_runtime_able_to_run_timers() {
     let elapsed = started.elapsed();
 
     assert_eq!(value, 7, "blocking work must return its value");
-    assert!(elapsed >= Duration::from_millis(140), "work must actually run");
+    assert!(
+        elapsed >= Duration::from_millis(140),
+        "work must actually run"
+    );
     let observed = ticks.load(Ordering::SeqCst);
     assert!(
         observed >= 10,
@@ -84,7 +88,10 @@ async fn handover_wait_yields_instead_of_parking_the_thread() {
     wait_for_restore_to_finish_async(&dir, Duration::from_millis(200)).await;
     let elapsed = started.elapsed();
 
-    assert!(elapsed >= Duration::from_millis(190), "wait must run its timeout");
+    assert!(
+        elapsed >= Duration::from_millis(190),
+        "wait must run its timeout"
+    );
     let observed = ticks.load(Ordering::SeqCst);
     assert!(
         observed >= 10,

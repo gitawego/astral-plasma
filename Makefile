@@ -3,7 +3,7 @@ BIN_DIR = bin
 TARGET = $(BIN_DIR)/astral-plasma
 DAEMON_DIR = daemon
 
-.PHONY: all build release debug test test-rust test-qml doctor run stop restore clean install changelog release-tag gpu-pmu-perms appimage help
+.PHONY: all build release debug test verify test-rust test-qml test-app test-apps test-boundaries doctor run stop restore clean install changelog release-tag gpu-pmu-perms appimage app-run platform-e2e help
 
 all: build
 
@@ -13,8 +13,13 @@ help:
 	@echo "  make debug       - Build debug single binary"
 	@echo "  make doctor      - Check dependencies and system compatibility"
 	@echo "  make test        - Run all tests (Rust unit tests + QML integration tests)"
+	@echo "  make verify      - Full release gate: test + every app suite + platform E2E"
 	@echo "  make test-rust   - Run only Rust unit tests"
 	@echo "  make test-qml    - Run only QML test suites"
+	@echo "  make test-app APP=media   - Run one app's declared QML suites"
+	@echo "  make test-apps   - Run every app's declared QML suites"
+	@echo "  make app-run APP=media    - Run one embedded app in a minimal host window"
+	@echo "  make platform-e2e - pack/install/list/launch/remove a fixture app"
 	@echo "  make changelog   - Generate changelog preview from git history"
 	@echo "  make release-tag - Trigger automated release (e.g. make release-tag VERSION=0.2.0)"
 	@echo "  make run         - Run theme (auto-restores original top panel on exit)"
@@ -46,7 +51,11 @@ debug:
 	install -m 755 $(DAEMON_DIR)/target/debug/astral-plasma $(TARGET)
 	@echo "Built debug: $(TARGET)"
 
+# The fast loop: library/unit/QML/boundaries. `verify` adds the per-app suites and
+# the pack/install/launch lifecycle, so an app regression cannot hide behind them.
 test: test-rust test-qml test-boundaries
+
+verify: test test-apps platform-e2e
 
 # The Rust suite must not reach the live desktop. Port tests write real INI files
 # (kwinrc, kglobalshortcutsrc) and the X11 helpers open $DISPLAY; inheriting the
@@ -72,6 +81,23 @@ test-qml:
 
 test-boundaries:
 	@python3 scripts/check_app_boundaries.py --verbose
+
+test-app:
+	@test -n "$(APP)" || { echo "usage: make test-app APP=<name>" >&2; exit 2; }
+	bash scripts/app_tests.sh "$(APP)"
+
+test-apps:
+	@set -e; \
+	for app in $$(python3 -c 'import json; print(" ".join(entry["dir"].lower() for entry in json.load(open("modules/Astral/Apps/index.json"))["apps"]))'); do \
+	    bash scripts/app_tests.sh "$$app"; \
+	done
+
+app-run:
+	@test -n "$(APP)" || { echo "usage: make app-run APP=<name>" >&2; exit 2; }
+	bash scripts/app_run.sh "$(APP)"
+
+platform-e2e: debug
+	ASTRAL_PLASMA_BIN="$(TARGET)" bash tests/platform_e2e.sh
 
 changelog:
 	@bash scripts/generate_changelog.sh

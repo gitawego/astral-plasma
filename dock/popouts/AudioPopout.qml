@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Card {
     id: root
@@ -21,7 +22,7 @@ Card {
             Layout.fillWidth: true
 
             MaterialIcon {
-                text: PipewireAudio.getVolumeIcon()
+                text: AudioPort.getVolumeIcon()
                 size: 20
                 color: Colors.primary
             }
@@ -36,7 +37,7 @@ Card {
             }
 
             Text {
-                text: Math.round(PipewireAudio.volume * 100) + "%"
+                text: Math.round(AudioPort.volume * 100) + "%"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyMedium
                 font.weight: Font.DemiBold
@@ -56,9 +57,9 @@ Card {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: parent.width * Math.min(1.0, Math.max(0.0, PipewireAudio.volume))
+                width: parent.width * Math.min(1.0, Math.max(0.0, AudioPort.volume))
                 radius: Theme.radiusFull
-                color: PipewireAudio.muted ? Colors.outline : Colors.primary
+                color: AudioPort.muted ? Colors.outline : Colors.primary
             }
 
             MouseArea {
@@ -68,7 +69,7 @@ Card {
 
                 function update(mouseX) {
                     const norm = Math.max(0.0, Math.min(1.0, mouseX / sliderTrack.width));
-                    PipewireAudio.setVolume(norm);
+                    AudioPort.setVolume(norm);
                 }
 
                 onPressed: mouse => update(mouse.x)
@@ -81,7 +82,7 @@ Card {
             Layout.fillWidth: true
 
             Text {
-                text: PipewireAudio.sinkName
+                text: AudioPort.sinkName
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontLabelSmall
                 color: Colors.m3onSurfaceVariant
@@ -90,9 +91,9 @@ Card {
             }
 
             PillButton {
-                label: PipewireAudio.muted ? "Unmute" : "Mute"
-                active: PipewireAudio.muted
-                onClicked: PipewireAudio.toggleMute()
+                label: AudioPort.muted ? "Unmute" : "Mute"
+                active: AudioPort.muted
+                onClicked: AudioPort.toggleMute()
             }
         }
     }

@@ -38,19 +38,26 @@ async fn test_api_404_endpoint() {
 
 #[tokio::test]
 async fn the_api_server_names_an_occupied_port_instead_of_stealing_it() {
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = listener.local_addr().unwrap().port();
     let error = astral_plasma::interfaces::api_server::run_api_server(port)
         .await
         .unwrap_err()
         .to_string();
     assert!(error.contains("already in use"), "got: {error}");
-    assert!(error.contains("ASTRAL_API_PORT"), "the sentence names the override: {error}");
+    assert!(
+        error.contains("ASTRAL_API_PORT"),
+        "the sentence names the override: {error}"
+    );
 }
 
 #[tokio::test]
 async fn the_api_server_start_is_idempotent_when_our_endpoint_is_already_up() {
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = listener.local_addr().unwrap().port();
     let mock = tokio::spawn(async move {
         // First connection is the liveness probe; second carries /api/status.
@@ -75,7 +82,9 @@ async fn the_api_server_start_is_idempotent_when_our_endpoint_is_already_up() {
 
 #[tokio::test]
 async fn the_api_server_start_names_a_foreign_listener() {
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = listener.local_addr().unwrap().port();
     let mock = tokio::spawn(async move {
         for _ in 0..2 {

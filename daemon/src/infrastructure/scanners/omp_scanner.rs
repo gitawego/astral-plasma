@@ -29,7 +29,9 @@ impl OmpScanner {
         if let Some(ref d) = self.base_dir {
             return Some(d.clone());
         }
-        std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".omp/agent"))
+        std::env::var("HOME")
+            .ok()
+            .map(|h| PathBuf::from(h).join(".omp/agent"))
     }
 }
 
@@ -86,9 +88,12 @@ pub fn parse_omp_models_yaml(content: &str, results: &mut Vec<DiscoveredCredenti
                 };
 
                 // Only record if we resolved to a non-empty credential that isn't an unresolved env var name
-                let looks_like_env_var = resolved_cred.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                let looks_like_env_var = resolved_cred
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
                     && resolved_cred.chars().any(|c| c.is_ascii_uppercase());
-                let is_unresolved_env = looks_like_env_var && std::env::var(&resolved_cred).is_err();
+                let is_unresolved_env =
+                    looks_like_env_var && std::env::var(&resolved_cred).is_err();
                 if !is_unresolved_env && !resolved_cred.is_empty() {
                     let provider_id = normalize_omp_provider_id(raw_id);
                     out.push(DiscoveredCredential {
@@ -117,7 +122,12 @@ pub fn parse_omp_models_yaml(content: &str, results: &mut Vec<DiscoveredCredenti
                 continue;
             } else if in_providers {
                 // Leaving providers block
-                flush_current(&current_provider_id, &current_api_key_spec, &current_base_url, results);
+                flush_current(
+                    &current_provider_id,
+                    &current_api_key_spec,
+                    &current_base_url,
+                    results,
+                );
                 in_providers = false;
                 current_provider_id = None;
                 current_api_key_spec = None;
@@ -132,7 +142,12 @@ pub fn parse_omp_models_yaml(content: &str, results: &mut Vec<DiscoveredCredenti
         // Provider entry under providers: (typically 2 spaces indentation)
         let indent = line.chars().take_while(|c| *c == ' ').count();
         if indent == 2 && trimmed.ends_with(':') {
-            flush_current(&current_provider_id, &current_api_key_spec, &current_base_url, results);
+            flush_current(
+                &current_provider_id,
+                &current_api_key_spec,
+                &current_base_url,
+                results,
+            );
             let prov_name = trimmed.trim_end_matches(':').trim();
             current_provider_id = Some(prov_name.to_string());
             current_api_key_spec = None;
@@ -151,7 +166,12 @@ pub fn parse_omp_models_yaml(content: &str, results: &mut Vec<DiscoveredCredenti
     }
 
     if in_providers {
-        flush_current(&current_provider_id, &current_api_key_spec, &current_base_url, results);
+        flush_current(
+            &current_provider_id,
+            &current_api_key_spec,
+            &current_base_url,
+            results,
+        );
     }
 }
 

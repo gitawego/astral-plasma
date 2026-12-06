@@ -56,23 +56,43 @@ pub fn parse_meminfo_detailed(content: &str) -> MemoryMetrics {
 
     for line in content.lines() {
         if let Some(rest) = line.strip_prefix("MemTotal:") {
-            if let Some(val) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+            if let Some(val) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
                 total_kb = val;
             }
         } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
-            if let Some(val) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+            if let Some(val) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
                 avail_kb = val;
             }
         } else if let Some(rest) = line.strip_prefix("Cached:") {
-            if let Some(val) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+            if let Some(val) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
                 cached_kb = val;
             }
         } else if let Some(rest) = line.strip_prefix("SwapTotal:") {
-            if let Some(val) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+            if let Some(val) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
                 swap_total_kb = val;
             }
         } else if let Some(rest) = line.strip_prefix("SwapFree:") {
-            if let Some(val) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+            if let Some(val) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
                 swap_free_kb = val;
             }
         }
@@ -122,7 +142,10 @@ pub fn parse_cpu_stat(content: &str) -> Option<(u64, u64)> {
                     }
                 }
                 let idle_val = parts[4].parse::<u64>().unwrap_or(0);
-                let iowait_val = parts.get(5).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+                let iowait_val = parts
+                    .get(5)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
                 let idle = idle_val + iowait_val;
                 return Some((total, idle));
             }
@@ -182,14 +205,20 @@ pub fn calculate_cpu_usage_with_state(stat_content: &str, state_path: &std::path
                         .duration_since(std::time::UNIX_EPOCH)
                         .map(|d| d.as_millis() as u64)
                         .unwrap_or(now_ms);
-                    let _ = std::fs::write(state_path, format!("{} {} {}\n", second_cpu.0, second_cpu.1, new_now));
+                    let _ = std::fs::write(
+                        state_path,
+                        format!("{} {} {}\n", second_cpu.0, second_cpu.1, new_now),
+                    );
                     return usage;
                 }
             }
         }
     }
 
-    let _ = std::fs::write(state_path, format!("{} {} {}\n", curr_cpu.0, curr_cpu.1, now_ms));
+    let _ = std::fs::write(
+        state_path,
+        format!("{} {} {}\n", curr_cpu.0, curr_cpu.1, now_ms),
+    );
     usage
 }
 
@@ -240,11 +269,7 @@ pub fn parse_cpu_freq_ghz(scaling_cur_freq: Option<&str>, cpuinfo_content: Optio
 
 pub fn parse_cpu_temp(content: &str) -> f64 {
     if let Ok(val) = content.trim().parse::<f64>() {
-        let temp = if val > 1000.0 {
-            val / 1000.0
-        } else {
-            val
-        };
+        let temp = if val > 1000.0 { val / 1000.0 } else { val };
         return (temp * 10.0).round() / 10.0;
     }
     0.0
@@ -252,7 +277,10 @@ pub fn parse_cpu_temp(content: &str) -> f64 {
 
 pub fn parse_loadavg(content: &str) -> (f64, u32, u32) {
     let parts: Vec<&str> = content.split_whitespace().collect();
-    let load_1m = parts.first().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    let load_1m = parts
+        .first()
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(0.0);
     let mut active = 0;
     let mut total = 0;
     if let Some(proc_str) = parts.get(3) {
@@ -310,8 +338,13 @@ pub fn parse_battery_uevent(content: &str, profile: &str) -> BatteryMetrics {
         }
     }
 
-    let is_charging = status.eq_ignore_ascii_case("charging") || status.eq_ignore_ascii_case("full");
-    let voltage_volts = if voltage_now > 0.0 { voltage_now / 1_000_000.0 } else { 0.0 };
+    let is_charging =
+        status.eq_ignore_ascii_case("charging") || status.eq_ignore_ascii_case("full");
+    let voltage_volts = if voltage_now > 0.0 {
+        voltage_now / 1_000_000.0
+    } else {
+        0.0
+    };
 
     let power_watts = if power_now > 0.0 {
         power_now / 1_000_000.0
@@ -322,9 +355,13 @@ pub fn parse_battery_uevent(content: &str, profile: &str) -> BatteryMetrics {
     };
 
     let health_percent = if charge_full_design > 0.0 && charge_full > 0.0 {
-        ((charge_full / charge_full_design) * 100.0).round().clamp(0.0, 100.0) as u32
+        ((charge_full / charge_full_design) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u32
     } else if energy_full_design > 0.0 && energy_full > 0.0 {
-        ((energy_full / energy_full_design) * 100.0).round().clamp(0.0, 100.0) as u32
+        ((energy_full / energy_full_design) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u32
     } else {
         100
     };
@@ -363,10 +400,14 @@ pub fn parse_lspci_vmm(content: &str) -> std::collections::HashMap<String, PciGp
                  device: &mut String| {
         if !slot.is_empty() {
             let class_lower = class.to_lowercase();
-            if class_lower.contains("vga") || class_lower.contains("3d") || class_lower.contains("display") {
+            if class_lower.contains("vga")
+                || class_lower.contains("3d")
+                || class_lower.contains("display")
+            {
                 let is_integrated = slot.contains("00:02.0")
                     || device.to_lowercase().contains("onboard")
-                    || (vendor.to_lowercase().contains("intel") && !device.to_lowercase().contains("arc"));
+                    || (vendor.to_lowercase().contains("intel")
+                        && !device.to_lowercase().contains("arc"));
                 map.insert(
                     slot.clone(),
                     PciGpuDevice {
@@ -388,7 +429,13 @@ pub fn parse_lspci_vmm(content: &str) -> std::collections::HashMap<String, PciGp
     for line in content.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            flush(&mut map, &mut current_slot, &mut current_class, &mut current_vendor, &mut current_device);
+            flush(
+                &mut map,
+                &mut current_slot,
+                &mut current_class,
+                &mut current_vendor,
+                &mut current_device,
+            );
             continue;
         }
         if let Some((k, v)) = trimmed.split_once(':') {
@@ -396,7 +443,13 @@ pub fn parse_lspci_vmm(content: &str) -> std::collections::HashMap<String, PciGp
             let val = v.trim();
             match key {
                 "Slot" => {
-                    flush(&mut map, &mut current_slot, &mut current_class, &mut current_vendor, &mut current_device);
+                    flush(
+                        &mut map,
+                        &mut current_slot,
+                        &mut current_class,
+                        &mut current_vendor,
+                        &mut current_device,
+                    );
                     current_slot = val.to_string();
                 }
                 "Class" => current_class = val.to_string(),
@@ -406,7 +459,13 @@ pub fn parse_lspci_vmm(content: &str) -> std::collections::HashMap<String, PciGp
             }
         }
     }
-    flush(&mut map, &mut current_slot, &mut current_class, &mut current_vendor, &mut current_device);
+    flush(
+        &mut map,
+        &mut current_slot,
+        &mut current_class,
+        &mut current_vendor,
+        &mut current_device,
+    );
     map
 }
 
@@ -438,12 +497,27 @@ pub fn parse_all_nvidia_gpus(content: &str) -> Vec<GpuMetrics> {
                     pci_slot = raw_slot.to_string();
                 }
                 model = parts.get(1).unwrap_or(&"NVIDIA GPU").to_string();
-                let usage_pct = parts.get(2).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+                let usage_pct = parts
+                    .get(2)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0);
                 usage = (usage_pct / 100.0).clamp(0.0, 1.0);
-                temperature = parts.get(3).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-                mem_used_mb = parts.get(4).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-                mem_total_mb = parts.get(5).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-                let clock_mhz = parts.get(6).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+                temperature = parts
+                    .get(3)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0);
+                mem_used_mb = parts
+                    .get(4)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                mem_total_mb = parts
+                    .get(5)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                let clock_mhz = parts
+                    .get(6)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0);
                 clock_ghz = (clock_mhz / 1000.0 * 100.0).round() / 100.0;
             } else {
                 // Legacy query format: utilization, temp, mem_used, mem_total, model, clock
@@ -453,7 +527,10 @@ pub fn parse_all_nvidia_gpus(content: &str) -> Vec<GpuMetrics> {
                 mem_used_mb = parts[2].parse::<u64>().unwrap_or(0);
                 mem_total_mb = parts[3].parse::<u64>().unwrap_or(0);
                 model = parts[4].to_string();
-                let clock_mhz = parts.get(5).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+                let clock_mhz = parts
+                    .get(5)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0);
                 clock_ghz = (clock_mhz / 1000.0 * 100.0).round() / 100.0;
             }
 
@@ -500,7 +577,13 @@ pub fn parse_amdgpu_metrics(
 
     let temperature = temp_milli_str
         .and_then(|s| s.trim().parse::<f64>().ok())
-        .map(|milli| if milli > 1000.0 { milli / 1000.0 } else { milli })
+        .map(|milli| {
+            if milli > 1000.0 {
+                milli / 1000.0
+            } else {
+                milli
+            }
+        })
         .unwrap_or(0.0);
 
     let clock_ghz = freq_hz_str

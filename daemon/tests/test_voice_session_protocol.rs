@@ -219,7 +219,8 @@ printf '[00:00:00.000 --> 00:00:02.000]   stub transcript from engine\n'
     /// the real provisioning path can be exercised with a stub `pactl`.
     fn session_command(&self) -> Command {
         let mut cmd = Command::new(daemon_bin());
-        cmd.arg("voice").arg("session")
+        cmd.arg("voice")
+            .arg("session")
             .env("ASTRAL_VOICE_ENGINE_BIN", &self.engine)
             .env("ASTRAL_VOICE_CAPTURE_BIN", &self.capture)
             .env("ASTRAL_VOICE_MODEL_DIR", &self.models)
@@ -273,18 +274,16 @@ exit 1
     /// script is written, which is what a caller that never sends `start` wants.
     /// Runs a session with extra environment for the stub engine, so one
     /// fixture can stand in for a confident engine and a doubtful one.
-    fn run_with_env(
-        &self,
-        stdin_script: &str,
-        env: &[(&str, &str)],
-    ) -> (Vec<Value>, String, bool) {
+    fn run_with_env(&self, stdin_script: &str, env: &[(&str, &str)]) -> (Vec<Value>, String, bool) {
         let mut cmd = self.session_command();
         for (k, v) in env {
             cmd.env(k, v);
         }
         let mut child = cmd.spawn().expect("spawn voice session");
         let mut stdin = child.stdin.take().expect("stdin");
-        stdin.write_all(stdin_script.as_bytes()).expect("write stdin");
+        stdin
+            .write_all(stdin_script.as_bytes())
+            .expect("write stdin");
         stdin.flush().expect("flush stdin");
         let out = child.wait_with_output().expect("wait");
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -296,13 +295,19 @@ exit 1
                     .unwrap_or_else(|e| panic!("event line is not valid JSON: {l:?} ({e})"))
             })
             .collect();
-        (events, String::from_utf8_lossy(&out.stderr).into_owned(), out.status.success())
+        (
+            events,
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+            out.status.success(),
+        )
     }
 
     fn run_inner(&self, stdin_script: &str, hold_stdin: bool) -> (Vec<Value>, String, bool) {
         let mut child = self.session();
         let mut stdin = child.stdin.take().expect("stdin");
-        stdin.write_all(stdin_script.as_bytes()).expect("write stdin");
+        stdin
+            .write_all(stdin_script.as_bytes())
+            .expect("write stdin");
         stdin.flush().expect("flush stdin");
         if !hold_stdin {
             drop(stdin);
@@ -318,7 +323,11 @@ exit 1
                     .unwrap_or_else(|e| panic!("event line is not valid JSON: {l:?} ({e})"))
             })
             .collect();
-        (events, String::from_utf8_lossy(&out.stderr).into_owned(), out.status.success())
+        (
+            events,
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+            out.status.success(),
+        )
     }
 
     /// Runs a full session, holding the control channel open like a real client.
@@ -361,9 +370,20 @@ fn session_emits_a_well_formed_event_stream() {
     assert!(!events.is_empty(), "a started session must emit events");
 
     let k = kinds(&events);
-    assert_eq!(k.first().map(String::as_str), Some("StateChanged"), "got {k:?}");
-    assert!(k.contains(&"Level".to_string()), "real audio level must be reported: {k:?}");
-    assert_eq!(k.last().map(String::as_str), Some("Final"), "a Final must close the stream: {k:?}");
+    assert_eq!(
+        k.first().map(String::as_str),
+        Some("StateChanged"),
+        "got {k:?}"
+    );
+    assert!(
+        k.contains(&"Level".to_string()),
+        "real audio level must be reported: {k:?}"
+    );
+    assert_eq!(
+        k.last().map(String::as_str),
+        Some("Final"),
+        "a Final must close the stream: {k:?}"
+    );
 }
 
 #[test]
@@ -374,11 +394,18 @@ fn session_reports_state_transitions_in_order() {
     let states: Vec<String> = events
         .iter()
         .filter(|e| e.get("type").and_then(|t| t.as_str()) == Some("StateChanged"))
-        .filter_map(|e| e.pointer("/payload/state").and_then(|s| s.as_str()).map(String::from))
+        .filter_map(|e| {
+            e.pointer("/payload/state")
+                .and_then(|s| s.as_str())
+                .map(String::from)
+        })
         .collect();
 
     assert_eq!(states.first().map(String::as_str), Some("recording"));
-    assert!(states.iter().any(|s| s == "finalizing"), "must report transcription: {states:?}");
+    assert!(
+        states.iter().any(|s| s == "finalizing"),
+        "must report transcription: {states:?}"
+    );
 }
 
 #[test]
@@ -400,12 +427,16 @@ fn session_carries_the_real_transcript_from_the_engine() {
     assert_eq!(text, "stub transcript from engine");
 
     assert_eq!(
-        final_event.pointer("/payload/language").and_then(|l| l.as_str()),
+        final_event
+            .pointer("/payload/language")
+            .and_then(|l| l.as_str()),
         Some("en"),
         "an explicit language must be reported back, not replaced with a guess"
     );
     assert_eq!(
-        final_event.pointer("/payload/model").and_then(|m| m.as_str()),
+        final_event
+            .pointer("/payload/model")
+            .and_then(|m| m.as_str()),
         Some("ggml-tiny"),
         "the transcript must record which model produced it"
     );
@@ -423,10 +454,14 @@ fn session_never_requests_engine_vad() {
     let (events, _err, ok) = fx.run("start\n");
 
     assert!(ok);
-    assert!(kinds(&events).contains(&"Final".to_string()),
-        "the session must transcribe without engine VAD: {events:?}");
-    assert!(!kinds(&events).contains(&"Error".to_string()),
-        "no engine error may surface: {events:?}");
+    assert!(
+        kinds(&events).contains(&"Final".to_string()),
+        "the session must transcribe without engine VAD: {events:?}"
+    );
+    assert!(
+        !kinds(&events).contains(&"Error".to_string()),
+        "no engine error may surface: {events:?}"
+    );
 }
 
 #[test]
@@ -448,8 +483,10 @@ fn session_captures_through_the_echo_cancelled_source() {
         .rev()
         .find(|l| l.starts_with("args="))
         .expect("a logged capture invocation");
-    assert!(args.contains("--target stub-aec"),
-        "capture must target the echo-cancelled source, got: {args}");
+    assert!(
+        args.contains("--target stub-aec"),
+        "capture must target the echo-cancelled source, got: {args}"
+    );
 }
 
 #[test]
@@ -473,8 +510,10 @@ fn session_falls_back_to_the_default_source_without_echo_cancellation() {
         .rev()
         .find(|l| l.starts_with("args="))
         .expect("a logged capture invocation");
-    assert!(args.contains("--target @DEFAULT_AUDIO_SOURCE@"),
-        "without echo cancellation the default source must be captured, got: {args}");
+    assert!(
+        args.contains("--target @DEFAULT_AUDIO_SOURCE@"),
+        "without echo cancellation the default source must be captured, got: {args}"
+    );
 }
 
 #[test]
@@ -489,24 +528,43 @@ fn session_provisions_no_echo_cancellation_by_default() {
     let _ = std::fs::remove_file(&fx.capture_args_log);
 
     let mut cmd = fx.session_command();
-    cmd.env("PATH", format!("{}:{}", stub_dir.display(), std::env::var("PATH").unwrap_or_default()));
+    cmd.env(
+        "PATH",
+        format!(
+            "{}:{}",
+            stub_dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        ),
+    );
     let mut child = cmd.spawn().expect("spawn");
     let mut stdin = child.stdin.take().expect("stdin");
     stdin.write_all(b"start\n").expect("write");
     stdin.flush().expect("flush");
     let out = child.wait_with_output().expect("wait");
     drop(stdin);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let loaded = std::fs::read_to_string(&marker).unwrap_or_default();
-    assert!(!loaded.contains("module-echo-cancel"),
-        "the daemon must not provision echo cancellation by default, got: {loaded:?}");
+    assert!(
+        !loaded.contains("module-echo-cancel"),
+        "the daemon must not provision echo cancellation by default, got: {loaded:?}"
+    );
 
     let logged = std::fs::read_to_string(&fx.capture_args_log)
         .expect("the capture stub must log its arguments");
-    let args = logged.lines().rev().find(|l| l.starts_with("args=")).expect("capture args");
-    assert!(args.contains("--target @DEFAULT_AUDIO_SOURCE@"),
-        "capture must target the default source without opt-in, got: {args}");
+    let args = logged
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("args="))
+        .expect("capture args");
+    assert!(
+        args.contains("--target @DEFAULT_AUDIO_SOURCE@"),
+        "capture must target the default source without opt-in, got: {args}"
+    );
 }
 
 #[test]
@@ -517,8 +575,11 @@ fn a_confident_detection_is_reported_and_used() {
     let fx = Fixture::new();
     let settings = fx.config_home.join("astral-plasma").join("settings.json");
     let raw = std::fs::read_to_string(&settings).expect("fixture settings");
-    std::fs::write(&settings, raw.replace("\"language\":\"en\"", "\"language\":\"auto\""))
-        .expect("rewrite fixture settings");
+    std::fs::write(
+        &settings,
+        raw.replace("\"language\":\"en\"", "\"language\":\"auto\""),
+    )
+    .expect("rewrite fixture settings");
 
     let (events, _err, ok) = fx.run_with_env("start\n", &[("LANG", "en_US.UTF-8")]);
     assert!(ok);
@@ -529,18 +590,28 @@ fn a_confident_detection_is_reported_and_used() {
         .collect();
     let detected_at = kinds.iter().position(|k| *k == "Detected");
     let final_at = kinds.iter().position(|k| *k == "Final");
-    assert!(detected_at.is_some(), "the reading must be announced, got: {kinds:?}");
+    assert!(
+        detected_at.is_some(),
+        "the reading must be announced, got: {kinds:?}"
+    );
     assert!(
         detected_at < final_at,
         "the reading must arrive before the transcript, or there is nothing to correct: {kinds:?}"
     );
 
     let detected = &events[detected_at.unwrap()];
-    assert_eq!(detected.pointer("/payload/language").and_then(|l| l.as_str()), Some("fr"));
+    assert_eq!(
+        detected
+            .pointer("/payload/language")
+            .and_then(|l| l.as_str()),
+        Some("fr")
+    );
 
     let final_event = events[final_at.unwrap()].clone();
     assert_eq!(
-        final_event.pointer("/payload/language").and_then(|l| l.as_str()),
+        final_event
+            .pointer("/payload/language")
+            .and_then(|l| l.as_str()),
         Some("fr"),
         "the single-pass reading is reported, got: {final_event:?}"
     );
@@ -551,7 +622,11 @@ fn a_confident_detection_is_reported_and_used() {
         !logged.contains("detect_args="),
         "single-pass must not spawn a -dl detection pass: {logged}"
     );
-    let args = logged.lines().rev().find(|l| l.starts_with("args=")).expect("args");
+    let args = logged
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("args="))
+        .expect("args");
     assert!(
         args.contains("-l en"),
         "the decode uses the locale prior in one pass, got: {args}"
@@ -569,12 +644,22 @@ fn an_unconfident_detection_is_reported_but_not_transcribed_with() {
     let fx = Fixture::new();
     let settings = fx.config_home.join("astral-plasma").join("settings.json");
     let raw = std::fs::read_to_string(&settings).expect("fixture settings");
-    std::fs::write(&settings, raw.replace("\"language\":\"en\"", "\"language\":\"auto\""))
-        .expect("rewrite fixture settings");
+    std::fs::write(
+        &settings,
+        raw.replace("\"language\":\"en\"", "\"language\":\"auto\""),
+    )
+    .expect("rewrite fixture settings");
 
     // The legacy `-dl` tie variables are ignored: no detection spawn exists to
     // read them. The sidecar reports `fr`; the decode uses the locale prior.
-    let (events, _err, ok) = fx.run_with_env("start\n", &[("LANG", "en_US.UTF-8"), ("ASTRAL_TEST_DETECTED_LANG", "ja"), ("ASTRAL_TEST_DETECTED_P", "0.084")]);
+    let (events, _err, ok) = fx.run_with_env(
+        "start\n",
+        &[
+            ("LANG", "en_US.UTF-8"),
+            ("ASTRAL_TEST_DETECTED_LANG", "ja"),
+            ("ASTRAL_TEST_DETECTED_P", "0.084"),
+        ],
+    );
     assert!(ok);
 
     let final_event = events
@@ -583,7 +668,9 @@ fn an_unconfident_detection_is_reported_but_not_transcribed_with() {
         .expect("a Final event");
 
     assert_eq!(
-        final_event.pointer("/payload/language").and_then(|l| l.as_str()),
+        final_event
+            .pointer("/payload/language")
+            .and_then(|l| l.as_str()),
         Some("fr"),
         "the single-pass sidecar reading is reported: {final_event:?}"
     );
@@ -593,7 +680,11 @@ fn an_unconfident_detection_is_reported_but_not_transcribed_with() {
         !logged.contains("detect_args="),
         "no -dl detection spawn may exist: {logged}"
     );
-    let args = logged.lines().rev().find(|l| l.starts_with("args=")).expect("args");
+    let args = logged
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("args="))
+        .expect("args");
     assert!(
         !args.contains("-l ja"),
         "a tie must never become the decode language: {args}"
@@ -632,7 +723,11 @@ PY
     stdin.flush().expect("flush");
     let out = child.wait_with_output().expect("wait");
     drop(stdin);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let events: Vec<Value> = String::from_utf8_lossy(&out.stdout)
         .lines()
@@ -644,12 +739,16 @@ PY
         .find(|e| e.get("type").and_then(|t| t.as_str()) == Some("Final"))
         .expect("a Final event");
     assert_eq!(
-        final_event.pointer("/payload/text").and_then(|t| t.as_str()),
+        final_event
+            .pointer("/payload/text")
+            .and_then(|t| t.as_str()),
         Some(""),
         "nothing was said, so the transcript must be empty"
     );
-    assert!(!fx.engine_audio_log.exists(),
-        "the engine must not be invoked for a capture with no speech");
+    assert!(
+        !fx.engine_audio_log.exists(),
+        "the engine must not be invoked for a capture with no speech"
+    );
 }
 
 #[test]
@@ -664,8 +763,8 @@ fn session_trims_silence_before_inference() {
     assert!(ok);
     assert!(kinds(&events).contains(&"Final".to_string()));
 
-    let logged = std::fs::read_to_string(&fx.engine_audio_log)
-        .expect("stub engine must log the WAV size");
+    let logged =
+        std::fs::read_to_string(&fx.engine_audio_log).expect("stub engine must log the WAV size");
     let bytes: u64 = logged
         .lines()
         .rev()
@@ -676,8 +775,14 @@ fn session_trims_silence_before_inference() {
         .parse()
         .expect("numeric size");
     let pcm_ms = bytes.saturating_sub(44) / 32; // 16 kHz s16 mono
-    assert!(pcm_ms >= 1_000, "the speech region must survive the trim: {pcm_ms}ms");
-    assert!(pcm_ms < 2_500, "trailing silence must be trimmed: kept {pcm_ms}ms of 3700ms");
+    assert!(
+        pcm_ms >= 1_000,
+        "the speech region must survive the trim: {pcm_ms}ms"
+    );
+    assert!(
+        pcm_ms < 2_500,
+        "trailing silence must be trimmed: kept {pcm_ms}ms of 3700ms"
+    );
 
     // The encoder context must be sized to what the engine is actually given.
     // whisper encodes `n_audio_ctx * 20ms` per window, so a fixed 30s context
@@ -687,14 +792,20 @@ fn session_trims_silence_before_inference() {
         .rev()
         .find(|l| l.starts_with("args="))
         .expect("the stub engine must log its arguments");
-    assert!(args.contains("-ac 256"),
-        "a ~1.5s utterance must get the 5.12s floor context, got: {args}");
-    assert!(args.contains("-bs 1") && args.contains("-bo 1") && args.contains("-nf"),
-        "the decode must be bounded so hard audio cannot loop, got: {args}");
+    assert!(
+        args.contains("-ac 256"),
+        "a ~1.5s utterance must get the 5.12s floor context, got: {args}"
+    );
+    assert!(
+        args.contains("-bs 1") && args.contains("-bo 1") && args.contains("-nf"),
+        "the decode must be bounded so hard audio cannot loop, got: {args}"
+    );
     assert!(!args.contains("--vad"),
         "engine VAD rewrites the audio before language detection and must never be requested, got: {args}");
-    assert!(!args.contains("--vad-model"),
-        "no VAD model may be named: the flags are not used, got: {args}");
+    assert!(
+        !args.contains("--vad-model"),
+        "no VAD model may be named: the flags are not used, got: {args}"
+    );
 }
 
 #[test]
@@ -709,12 +820,21 @@ fn session_levels_reflect_real_captured_audio() {
         .collect();
 
     assert!(!levels.is_empty(), "levels must come from the PCM stream");
-    assert!(levels.iter().all(|v| (0.0..=1.0).contains(v)), "levels must be normalized: {levels:?}");
+    assert!(
+        levels.iter().all(|v| (0.0..=1.0).contains(v)),
+        "levels must be normalized: {levels:?}"
+    );
     // The stub emits a loud tone then silence, so both must be observable. This
     // is the property that proves the meter is reading real audio rather than
     // animating a placeholder.
-    assert!(levels.iter().any(|v| *v > 0.05), "no speech-level energy observed: {levels:?}");
-    assert!(levels.iter().any(|v| *v < 0.01), "no silence observed: {levels:?}");
+    assert!(
+        levels.iter().any(|v| *v > 0.05),
+        "no speech-level energy observed: {levels:?}"
+    );
+    assert!(
+        levels.iter().any(|v| *v < 0.01),
+        "no silence observed: {levels:?}"
+    );
 }
 
 #[test]
@@ -755,11 +875,26 @@ PY
         .map(|l| serde_json::from_str(l).expect("valid JSON event"))
         .collect();
     let k = kinds(&events);
-    assert!(k.contains(&"Warning".to_string()), "clipped input must warn: {k:?}");
-    assert!(k.contains(&"Final".to_string()), "a clipped session still transcribes: {k:?}");
-    let warn = events.iter().find(|e| e.get("type").and_then(|t| t.as_str()) == Some("Warning")).unwrap();
-    let msg = warn.pointer("/payload/message").and_then(|m| m.as_str()).unwrap_or("");
-    assert!(msg.contains("clipping"), "warning must name the cause: {msg}");
+    assert!(
+        k.contains(&"Warning".to_string()),
+        "clipped input must warn: {k:?}"
+    );
+    assert!(
+        k.contains(&"Final".to_string()),
+        "a clipped session still transcribes: {k:?}"
+    );
+    let warn = events
+        .iter()
+        .find(|e| e.get("type").and_then(|t| t.as_str()) == Some("Warning"))
+        .unwrap();
+    let msg = warn
+        .pointer("/payload/message")
+        .and_then(|m| m.as_str())
+        .unwrap_or("");
+    assert!(
+        msg.contains("clipping"),
+        "warning must name the cause: {msg}"
+    );
 }
 
 /// Writes a stub neural-VAD binary printing `stdout_body`, logging its argv and
@@ -787,8 +922,11 @@ printf '%s' '{body}'
             body = stdout_body,
         ),
     );
-    std::fs::write(fx.models.join("ggml-silero-v5.1.2.bin"), b"stub-vad-weights")
-        .expect("stub vad model");
+    std::fs::write(
+        fx.models.join("ggml-silero-v5.1.2.bin"),
+        b"stub-vad-weights",
+    )
+    .expect("stub vad model");
     vad
 }
 
@@ -814,7 +952,11 @@ fn session_trims_to_neural_bounds_when_vad_is_provisioned() {
     stdin.flush().expect("flush");
     let out = child.wait_with_output().expect("wait");
     drop(stdin);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let logged = std::fs::read_to_string(&fx.engine_audio_log).expect("vad+engine log");
     let bytes: u64 = logged
@@ -827,8 +969,10 @@ fn session_trims_to_neural_bounds_when_vad_is_provisioned() {
         .parse()
         .expect("numeric");
     let pcm_ms = bytes.saturating_sub(44) / 32;
-    assert!(pcm_ms >= 600 && pcm_ms < 1_200,
-        "engine must receive the neural span (~0.9 s with padding), got {pcm_ms}ms");
+    assert!(
+        pcm_ms >= 600 && pcm_ms < 1_200,
+        "engine must receive the neural span (~0.9 s with padding), got {pcm_ms}ms"
+    );
 
     // The VAD judged the whole endpointed capture, not an energy-trimmed
     // fragment: its input must strictly exceed what the engine received.
@@ -841,8 +985,10 @@ fn session_trims_to_neural_bounds_when_vad_is_provisioned() {
         .parse()
         .expect("numeric");
     let vad_ms = vad_bytes.saturating_sub(44) / 32;
-    assert!(vad_ms > pcm_ms,
-        "VAD must judge the full capture ({vad_ms}ms), not the neural span ({pcm_ms}ms)");
+    assert!(
+        vad_ms > pcm_ms,
+        "VAD must judge the full capture ({vad_ms}ms), not the neural span ({pcm_ms}ms)"
+    );
 }
 
 #[test]
@@ -862,7 +1008,11 @@ fn session_neural_silence_skips_the_engine_despite_loud_capture() {
     stdin.flush().expect("flush");
     let out = child.wait_with_output().expect("wait");
     drop(stdin);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let events: Vec<Value> = String::from_utf8_lossy(&out.stdout)
         .lines()
@@ -874,7 +1024,9 @@ fn session_neural_silence_skips_the_engine_despite_loud_capture() {
         .find(|e| e.get("type").and_then(|t| t.as_str()) == Some("Final"))
         .expect("a Final event");
     assert_eq!(
-        final_event.pointer("/payload/text").and_then(|t| t.as_str()),
+        final_event
+            .pointer("/payload/text")
+            .and_then(|t| t.as_str()),
         Some(""),
         "neural silence must produce an empty transcript"
     );
@@ -906,7 +1058,11 @@ fn session_captures_through_the_noise_suppressed_source_when_configured() {
     stdin.flush().expect("flush");
     let out = child.wait_with_output().expect("wait");
     drop(stdin);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let logged = std::fs::read_to_string(&fx.capture_args_log)
         .expect("the capture stub must log its arguments");
@@ -915,8 +1071,10 @@ fn session_captures_through_the_noise_suppressed_source_when_configured() {
         .rev()
         .find(|l| l.starts_with("args="))
         .expect("a logged capture invocation");
-    assert!(args.contains("--target stub-nr-node"),
-        "capture must target the suppression source, got: {args}");
+    assert!(
+        args.contains("--target stub-nr-node"),
+        "capture must target the suppression source, got: {args}"
+    );
 }
 
 #[test]
@@ -925,7 +1083,10 @@ fn session_does_not_open_the_microphone_without_a_start_command() {
     // No `start` on stdin: the process must exit having recorded nothing.
     let (events, _err, ok) = fx.run_without_session("");
     assert!(ok);
-    assert!(events.is_empty(), "no events may be emitted without an explicit start: {events:?}");
+    assert!(
+        events.is_empty(),
+        "no events may be emitted without an explicit start: {events:?}"
+    );
 }
 
 #[test]
@@ -959,7 +1120,10 @@ fn session_auto_finalizes_on_trailing_silence() {
     let (events, _err, _ok) = fx.run("start\n");
     let elapsed = start.elapsed();
 
-    assert!(kinds(&events).contains(&"Final".to_string()), "must finalize on silence");
+    assert!(
+        kinds(&events).contains(&"Final".to_string()),
+        "must finalize on silence"
+    );
     assert!(
         elapsed < std::time::Duration::from_secs(15),
         "endpointing did not fire early; took {elapsed:?}"
@@ -989,17 +1153,23 @@ fn session_reports_a_setup_gap_when_the_model_is_missing() {
 fn session_reports_a_fatal_error_when_the_engine_fails() {
     let fx = Fixture::new();
     let engine = fx._dir.path().join("failing-engine.sh");
-    write_script(&engine, "#!/usr/bin/env bash\necho 'model load failed' >&2\nexit 1\n");
+    write_script(
+        &engine,
+        "#!/usr/bin/env bash\necho 'model load failed' >&2\nexit 1\n",
+    );
 
     let mut child = Command::new(daemon_bin());
     child
-        .arg("voice").arg("session")
+        .arg("voice")
+        .arg("session")
         .env("ASTRAL_VOICE_ENGINE_BIN", &engine)
         .env("ASTRAL_VOICE_CAPTURE_BIN", &fx.capture)
         .env("ASTRAL_VOICE_MODEL_DIR", &fx.models)
         .env("XDG_CONFIG_HOME", &fx.config_home)
         .env("ASTRAL_VOICE_AEC_SOURCE", "stub-aec")
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = child.spawn().expect("spawn");
     let mut stdin = child.stdin.take().expect("stdin");
     stdin.write_all(b"start\n").expect("write");
@@ -1031,11 +1201,15 @@ fn session_status_subcommand_reports_readiness_without_an_engine() {
     // state regardless of what happens to be on the developer's machine.
     let empty = tempfile::tempdir().expect("tempdir");
     let out = Command::new(daemon_bin())
-        .arg("voice").arg("status")
+        .arg("voice")
+        .arg("status")
         // A bogus override plus an empty data dir neutralises all three of
         // locate_engine's discovery paths, so the result does not depend on
         // whether the host happens to have whisper.cpp installed.
-        .env("ASTRAL_VOICE_ENGINE_BIN", empty.path().join("no-such-engine"))
+        .env(
+            "ASTRAL_VOICE_ENGINE_BIN",
+            empty.path().join("no-such-engine"),
+        )
         .env("ASTRAL_VOICE_MODEL_DIR", empty.path())
         .env("XDG_DATA_HOME", empty.path())
         .env("PATH", "/nonexistent")
@@ -1044,7 +1218,10 @@ fn session_status_subcommand_reports_readiness_without_an_engine() {
     assert!(out.status.success());
 
     let v: Value = serde_json::from_slice(&out.stdout).expect("status must be valid JSON");
-    assert_eq!(v.get("engine").and_then(|e| e.as_str()), Some("whisper-cpp"));
+    assert_eq!(
+        v.get("engine").and_then(|e| e.as_str()),
+        Some("whisper-cpp")
+    );
     assert_eq!(
         v.get("engine_available"),
         Some(&Value::Bool(false)),
@@ -1057,12 +1234,27 @@ fn session_status_subcommand_reports_readiness_without_an_engine() {
         "must name the actual gap"
     );
 
-    let models = v.get("models_available").and_then(|m| m.as_array()).expect("model catalog");
-    assert!(!models.is_empty(), "the catalog must be advertised even with nothing installed");
-    let languages = v.get("languages").and_then(|l| l.as_array()).expect("language list");
-    let codes: Vec<&str> = languages.iter().filter_map(|l| l.get("code").and_then(|c| c.as_str())).collect();
+    let models = v
+        .get("models_available")
+        .and_then(|m| m.as_array())
+        .expect("model catalog");
+    assert!(
+        !models.is_empty(),
+        "the catalog must be advertised even with nothing installed"
+    );
+    let languages = v
+        .get("languages")
+        .and_then(|l| l.as_array())
+        .expect("language list");
+    let codes: Vec<&str> = languages
+        .iter()
+        .filter_map(|l| l.get("code").and_then(|c| c.as_str()))
+        .collect();
     for required in ["zh", "en", "fr", "de", "it", "es"] {
-        assert!(codes.contains(&required), "language list must include {required}");
+        assert!(
+            codes.contains(&required),
+            "language list must include {required}"
+        );
     }
 }
 
@@ -1072,7 +1264,8 @@ fn session_status_reports_ready_when_engine_and_model_are_present() {
     // the readiness contract are pinned without depending on host state.
     let fx = Fixture::new();
     let out = Command::new(daemon_bin())
-        .arg("voice").arg("status")
+        .arg("voice")
+        .arg("status")
         .env("ASTRAL_VOICE_ENGINE_BIN", &fx.engine)
         .env("ASTRAL_VOICE_CAPTURE_BIN", &fx.capture)
         .env("ASTRAL_VOICE_MODEL_DIR", &fx.models)
@@ -1083,8 +1276,11 @@ fn session_status_reports_ready_when_engine_and_model_are_present() {
     let v: Value = serde_json::from_slice(&out.stdout).expect("status must be valid JSON");
     assert_eq!(v.get("engine_available"), Some(&Value::Bool(true)));
     assert_eq!(v.get("model_present"), Some(&Value::Bool(true)));
-    assert_eq!(v.get("echo_cancel"), Some(&Value::Bool(false)),
-        "echo cancellation defaults off (audit §3.3): legacy AEC ships zero reference samples");
+    assert_eq!(
+        v.get("echo_cancel"),
+        Some(&Value::Bool(false)),
+        "echo cancellation defaults off (audit §3.3): legacy AEC ships zero reference samples"
+    );
     assert_eq!(v.get("setup_complete"), Some(&Value::Bool(true)));
     assert_eq!(v.get("gap").and_then(|g| g.as_str()), Some("ready"));
 }
@@ -1092,20 +1288,27 @@ fn session_status_reports_ready_when_engine_and_model_are_present() {
 #[test]
 fn session_engines_subcommand_lists_the_catalog() {
     let out = Command::new(daemon_bin())
-        .arg("voice").arg("engines")
+        .arg("voice")
+        .arg("engines")
         .output()
         .expect("run voice engines");
     assert!(out.status.success());
     let v: Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
     let models = v.get("models").and_then(|m| m.as_array()).expect("models");
-    assert!(models.iter().any(|m| m.get("id").and_then(|i| i.as_str()) == Some("ggml-large-v3-turbo")));
-    assert!(models.iter().all(|m| m.get("size_label").and_then(|s| s.as_str()).is_some()));
+    assert!(models
+        .iter()
+        .any(|m| m.get("id").and_then(|i| i.as_str()) == Some("ggml-large-v3-turbo")));
+    assert!(models
+        .iter()
+        .all(|m| m.get("size_label").and_then(|s| s.as_str()).is_some()));
 }
 
 #[test]
 fn session_install_model_rejects_an_unknown_id_without_network_access() {
     let out = Command::new(daemon_bin())
-        .arg("voice").arg("install-model").arg("definitely-not-a-model")
+        .arg("voice")
+        .arg("install-model")
+        .arg("definitely-not-a-model")
         .output()
         .expect("run install-model");
     let v: Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
@@ -1120,7 +1323,8 @@ fn session_install_model_rejects_an_unknown_id_without_network_access() {
 #[test]
 fn unknown_voice_subcommand_prints_usage_without_panicking() {
     let out = Command::new(daemon_bin())
-        .arg("voice").arg("not-a-subcommand")
+        .arg("voice")
+        .arg("not-a-subcommand")
         .output()
         .expect("run voice");
     let err = String::from_utf8_lossy(&out.stderr);
@@ -1153,13 +1357,16 @@ PY
     );
 
     let mut cmd = Command::new(daemon_bin());
-    cmd.arg("voice").arg("session")
+    cmd.arg("voice")
+        .arg("session")
         .env("ASTRAL_VOICE_ENGINE_BIN", &fx.engine)
         .env("ASTRAL_VOICE_CAPTURE_BIN", &capture)
         .env("ASTRAL_VOICE_MODEL_DIR", &fx.models)
         .env("XDG_CONFIG_HOME", &fx.config_home)
         .env("ASTRAL_VOICE_AEC_SOURCE", "stub-aec")
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = cmd.spawn().expect("spawn");
     // The handle must outlive wait_with_output(): closing the control channel
     // means "the client went away" and correctly ends the session at once,
@@ -1170,7 +1377,10 @@ PY
     let _out = child.wait_with_output().expect("wait");
     drop(stdin);
 
-    let runs = std::fs::read_to_string(&marker).unwrap_or_default().lines().count();
+    let runs = std::fs::read_to_string(&marker)
+        .unwrap_or_default()
+        .lines()
+        .count();
     assert_eq!(runs, 1, "capture must be started exactly once per session");
 
     // The staged WAV and its JSON sidecar must not survive the session.
@@ -1184,7 +1394,10 @@ PY
                 .unwrap_or(false)
         })
         .collect();
-    assert!(leftovers.is_empty(), "staged audio and its sidecar must be cleaned up: {leftovers:?}");
+    assert!(
+        leftovers.is_empty(),
+        "staged audio and its sidecar must be cleaned up: {leftovers:?}"
+    );
 }
 
 #[test]
@@ -1233,12 +1446,15 @@ fn a_stalled_capture_still_hits_the_hard_cap() {
     .expect("settings");
 
     let mut cmd = Command::new(daemon_bin());
-    cmd.arg("voice").arg("session")
+    cmd.arg("voice")
+        .arg("session")
         .env("ASTRAL_VOICE_ENGINE_BIN", &fx.engine)
         .env("ASTRAL_VOICE_CAPTURE_BIN", &stalled)
         .env("ASTRAL_VOICE_MODEL_DIR", &fx.models)
         .env("XDG_CONFIG_HOME", &fx.config_home)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = cmd.spawn().expect("spawn");
     child.stdin.take().unwrap().write_all(b"start\n").unwrap();
 
@@ -1252,7 +1468,10 @@ fn a_stalled_capture_still_hits_the_hard_cap() {
     }
     let out = child.wait_with_output().expect("wait");
 
-    assert!(done, "a stalled capture must not hold the microphone past the hard cap");
+    assert!(
+        done,
+        "a stalled capture must not hold the microphone past the hard cap"
+    );
 
     // The capture process must be gone too, not merely detached.
     let text = String::from_utf8_lossy(&out.stdout);

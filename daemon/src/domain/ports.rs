@@ -56,7 +56,11 @@ pub trait TrayPort: Send + Sync {
     /// the watcher when a full [`TrayPort::query_tray`] is worth its cost, so an
     /// icon that appears after the shell started is rendered without a restart.
     fn registered_item_keys(&self) -> DynResult<Vec<String>>;
-    fn fetch_menu(&self, service: &str, menu_path: &str) -> DynResult<Vec<crate::domain::model::TrayMenuItem>>;
+    fn fetch_menu(
+        &self,
+        service: &str,
+        menu_path: &str,
+    ) -> DynResult<Vec<crate::domain::model::TrayMenuItem>>;
     fn click_item(&self, service: &str, menu_path: &str, item_id: i32) -> DynResult<()>;
 }
 
@@ -67,7 +71,11 @@ impl<T: ?Sized + TrayPort> TrayPort for std::sync::Arc<T> {
     fn registered_item_keys(&self) -> DynResult<Vec<String>> {
         (**self).registered_item_keys()
     }
-    fn fetch_menu(&self, service: &str, menu_path: &str) -> DynResult<Vec<crate::domain::model::TrayMenuItem>> {
+    fn fetch_menu(
+        &self,
+        service: &str,
+        menu_path: &str,
+    ) -> DynResult<Vec<crate::domain::model::TrayMenuItem>> {
         (**self).fetch_menu(service, menu_path)
     }
     fn click_item(&self, service: &str, menu_path: &str, item_id: i32) -> DynResult<()> {
@@ -129,7 +137,6 @@ impl<T: ?Sized + WorkspacePort> WorkspacePort for std::sync::Arc<T> {
     }
 }
 
-
 pub trait MetricsPort: Send + Sync {
     fn get_metrics(&self) -> DynResult<SystemMetrics>;
 }
@@ -163,10 +170,13 @@ pub trait SystemdControlPort: Send + Sync {
 
 pub trait DesktopIntegrationPort: Send + Sync {
     fn query_status(&self) -> DynResult<crate::domain::desktop_entries::DesktopIntegrationStatus>;
-    fn install_desktop_entries(&self) -> DynResult<crate::domain::desktop_entries::DesktopIntegrationStatus>;
-    fn remove_desktop_entries(&self) -> DynResult<crate::domain::desktop_entries::DesktopIntegrationStatus>;
+    fn install_desktop_entries(
+        &self,
+    ) -> DynResult<crate::domain::desktop_entries::DesktopIntegrationStatus>;
+    fn remove_desktop_entries(
+        &self,
+    ) -> DynResult<crate::domain::desktop_entries::DesktopIntegrationStatus>;
 }
-
 
 pub trait ShortcutControlPort: Send + Sync {
     fn snapshot_relevant_shortcuts(
@@ -263,10 +273,20 @@ pub trait AgentSessionAdapter: Send + Sync {
     fn can_handle_file(&self, path: &Path) -> bool;
 
     /// Parses an active session file given its path, optional tail string, and optional head string.
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult>;
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult>;
 
     /// Scans candidate active session files within the retention window.
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>);
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    );
 
     /// Discovers candidate session files for finding the latest activity.
     fn find_candidate_session_files(&self, home: &Path, sink: &mut Vec<PathBuf>);
@@ -290,7 +310,13 @@ pub trait AgentSessionAdapter: Send + Sync {
 /// Domain Port for real-time AI activity tracking and state queries.
 pub trait AiActivityPort: Send + Sync {
     fn get_state_sync(&self) -> crate::domain::ai_activity::AiActivityState;
-    fn record_activity_sync(&self, raw_model: &str, tool_source: &str, tokens: Option<u64>, is_completed: bool);
+    fn record_activity_sync(
+        &self,
+        raw_model: &str,
+        tool_source: &str,
+        tokens: Option<u64>,
+        is_completed: bool,
+    );
     fn tick_decay_sync(&self) -> bool;
     fn query_active_state_sync(&self) -> crate::domain::ai_activity::AiActivityState;
     fn start_background_watcher(&self);
@@ -300,7 +326,13 @@ impl<T: ?Sized + AiActivityPort> AiActivityPort for std::sync::Arc<T> {
     fn get_state_sync(&self) -> crate::domain::ai_activity::AiActivityState {
         (**self).get_state_sync()
     }
-    fn record_activity_sync(&self, raw_model: &str, tool_source: &str, tokens: Option<u64>, is_completed: bool) {
+    fn record_activity_sync(
+        &self,
+        raw_model: &str,
+        tool_source: &str,
+        tokens: Option<u64>,
+        is_completed: bool,
+    ) {
         (**self).record_activity_sync(raw_model, tool_source, tokens, is_completed)
     }
     fn tick_decay_sync(&self) -> bool {
@@ -333,16 +365,29 @@ pub trait SystemMonitorPort: Send + Sync {
 
 /// Domain Port for AI Quotas tracking, OAuth, and account management.
 pub trait AiQuotaPort: Send + Sync {
-    fn get_snapshot(&self, warning_thr: f64, critical_thr: f64, force_refresh: bool) -> crate::domain::ai_quota::AiQuotaSnapshot;
+    fn get_snapshot(
+        &self,
+        warning_thr: f64,
+        critical_thr: f64,
+        force_refresh: bool,
+    ) -> crate::domain::ai_quota::AiQuotaSnapshot;
     fn switch_gemini_account(&self, target_id_or_email: &str) -> Result<String, String>;
-    fn switch_provider_account(&self, provider_id: &str, target_id_or_email: &str) -> Result<String, String>;
-    fn login_gemini_oauth(&self, email_hint: Option<&str>) -> Result<String, String>;
-    fn remove_account(&self, provider_id: &str, target_id_or_email: &str) -> Result<String, String>;
-    fn add_account(&self, provider_id: &str, credential: &str, label: Option<&str>, is_session: bool) -> Result<String, String>;
+    fn switch_provider_account(
+        &self,
+        provider_id: &str,
+        target_id_or_email: &str,
+    ) -> Result<String, String>;
+    fn remove_account(&self, provider_id: &str, target_id_or_email: &str)
+        -> Result<String, String>;
+    fn add_account(
+        &self,
+        provider_id: &str,
+        credential: &str,
+        label: Option<&str>,
+        is_session: bool,
+    ) -> Result<String, String>;
     fn list_accounts(&self, provider_id: Option<&str>) -> Result<serde_json::Value, String>;
 }
-
-
 
 /// Domain Port for speech-to-text.
 ///

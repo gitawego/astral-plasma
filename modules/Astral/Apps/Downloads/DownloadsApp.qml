@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 // Downloads manager tab (D1): hero header (aggregate state + add action),
 // Material 3 segmented control (active / queued / finished), a designed empty
@@ -20,6 +19,12 @@ import "../../Kernel/components"
 // the shell's live download service; settings and navigation go through shellState/intents.
 Item {
     id: root
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     property var downloads: null
     property var shellState: null
@@ -82,38 +87,38 @@ Item {
     // (Theme/Colors resolve to empty objects there), so every token used in
     // arithmetic or assignment is resolved once with the production value as
     // the fallback. In the shell these bind to Theme/Colors unchanged.
-    readonly property int padSmall: (typeof Theme !== "undefined" && Theme.padSmall !== undefined) ? Theme.padSmall : 8
-    readonly property int padMedium: (typeof Theme !== "undefined" && Theme.padMedium !== undefined) ? Theme.padMedium : 12
-    readonly property int padLarge: (typeof Theme !== "undefined" && Theme.padLarge !== undefined) ? Theme.padLarge : 16
-    readonly property int spaceSmall: (typeof Theme !== "undefined" && Theme.spaceSmall !== undefined) ? Theme.spaceSmall : 8
-    readonly property int spaceMedium: (typeof Theme !== "undefined" && Theme.spaceMedium !== undefined) ? Theme.spaceMedium : 12
-    readonly property int spaceLarge: (typeof Theme !== "undefined" && Theme.spaceLarge !== undefined) ? Theme.spaceLarge : 16
-    readonly property int spaceExtraLarge: (typeof Theme !== "undefined" && Theme.spaceExtraLarge !== undefined) ? Theme.spaceExtraLarge : 24
-    readonly property int spaceExtraSmall: (typeof Theme !== "undefined" && Theme.spaceExtraSmall !== undefined) ? Theme.spaceExtraSmall : 4
-    readonly property int radiusFull: (typeof Theme !== "undefined" && Theme.radiusFull !== undefined) ? Theme.radiusFull : 9999
-    readonly property int radiusCard: (typeof Theme !== "undefined" && Theme.radiusGlassCard !== undefined) ? Theme.radiusGlassCard : 18
-    readonly property int radiusItem: (typeof Theme !== "undefined" && Theme.radiusGlassItem !== undefined) ? Theme.radiusGlassItem : 12
+    readonly property int padSmall: (theme.padSmall !== undefined) ? theme.padSmall : 8
+    readonly property int padMedium: (theme.padMedium !== undefined) ? theme.padMedium : 12
+    readonly property int padLarge: (theme.padLarge !== undefined) ? theme.padLarge : 16
+    readonly property int spaceSmall: (theme.spaceSmall !== undefined) ? theme.spaceSmall : 8
+    readonly property int spaceMedium: (theme.spaceMedium !== undefined) ? theme.spaceMedium : 12
+    readonly property int spaceLarge: (theme.spaceLarge !== undefined) ? theme.spaceLarge : 16
+    readonly property int spaceExtraLarge: (theme.spaceExtraLarge !== undefined) ? theme.spaceExtraLarge : 24
+    readonly property int spaceExtraSmall: (theme.spaceExtraSmall !== undefined) ? theme.spaceExtraSmall : 4
+    readonly property int radiusFull: (theme.radiusFull !== undefined) ? theme.radiusFull : 9999
+    readonly property int radiusCard: (theme.radiusGlassCard !== undefined) ? theme.radiusGlassCard : 18
+    readonly property int radiusItem: (theme.radiusGlassItem !== undefined) ? theme.radiusGlassItem : 12
 
-    readonly property string fontFamily: (typeof Theme !== "undefined" && Theme.fontFamily !== undefined) ? Theme.fontFamily : "sans-serif"
-    readonly property string fontMonospace: (typeof Theme !== "undefined" && Theme.fontMonospace !== undefined) ? Theme.fontMonospace : "monospace"
-    readonly property int fontTitleSmall: (typeof Theme !== "undefined" && Theme.fontTitleSmall !== undefined) ? Theme.fontTitleSmall : 16
-    readonly property int fontBodyMedium: (typeof Theme !== "undefined" && Theme.fontBodyMedium !== undefined) ? Theme.fontBodyMedium : 15
-    readonly property int fontBodySmall: (typeof Theme !== "undefined" && Theme.fontBodySmall !== undefined) ? Theme.fontBodySmall : 13
-    readonly property int fontLabelSmall: (typeof Theme !== "undefined" && Theme.fontLabelSmall !== undefined) ? Theme.fontLabelSmall : 12
+    readonly property string fontFamily: (theme.fontFamily !== undefined) ? theme.fontFamily : "sans-serif"
+    readonly property string fontMonospace: (theme.fontMonospace !== undefined) ? theme.fontMonospace : "monospace"
+    readonly property int fontTitleSmall: (theme.fontTitleSmall !== undefined) ? theme.fontTitleSmall : 16
+    readonly property int fontBodyMedium: (theme.fontBodyMedium !== undefined) ? theme.fontBodyMedium : 15
+    readonly property int fontBodySmall: (theme.fontBodySmall !== undefined) ? theme.fontBodySmall : 13
+    readonly property int fontLabelSmall: (theme.fontLabelSmall !== undefined) ? theme.fontLabelSmall : 12
 
-    readonly property int animSpatial: (typeof Theme !== "undefined" && Theme.animExpressiveDefaultSpatial !== undefined) ? Theme.animExpressiveDefaultSpatial : 500
-    readonly property int animEffects: (typeof Theme !== "undefined" && Theme.animExpressiveDefaultEffects !== undefined) ? Theme.animExpressiveDefaultEffects : 200
-    readonly property var curveSpatial: (typeof Theme !== "undefined" && Theme.curveExpressiveDefaultSpatial !== undefined) ? Theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
-    readonly property var curveEffects: (typeof Theme !== "undefined" && Theme.curveExpressiveDefaultEffects !== undefined) ? Theme.curveExpressiveDefaultEffects : [0.34, 0.80, 0.34, 1.0, 1.0, 1.0]
+    readonly property int animSpatial: (theme.animExpressiveDefaultSpatial !== undefined) ? theme.animExpressiveDefaultSpatial : 500
+    readonly property int animEffects: (theme.animExpressiveDefaultEffects !== undefined) ? theme.animExpressiveDefaultEffects : 200
+    readonly property var curveSpatial: (theme.curveExpressiveDefaultSpatial !== undefined) ? theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
+    readonly property var curveEffects: (theme.curveExpressiveDefaultEffects !== undefined) ? theme.curveExpressiveDefaultEffects : [0.34, 0.80, 0.34, 1.0, 1.0, 1.0]
 
-    readonly property color accent: (typeof Colors !== "undefined" && Colors.primary !== undefined) ? Colors.primary : "#9bcbfb"
-    readonly property color textMain: (typeof Colors !== "undefined" && Colors.m3onSurface !== undefined) ? Colors.m3onSurface : "#e6e1e6"
-    readonly property color textMuted: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant !== undefined) ? Colors.m3onSurfaceVariant : "#cac4d0"
-    readonly property color trackColor: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh !== undefined) ? Colors.surfaceContainerHigh : "#333333"
-    readonly property color haloColor: (typeof Colors !== "undefined" && Colors.glassTextHalo !== undefined) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
-    readonly property color specularColor: (typeof Colors !== "undefined" && Colors.glassBorderSpecular !== undefined) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.20)
-    readonly property color borderSubtle: (typeof Theme !== "undefined" && Theme.borderSubtle !== undefined) ? Theme.borderSubtle : Qt.rgba(1, 1, 1, 0.12)
-    readonly property bool darkMode: (typeof Colors !== "undefined" && Colors.isDarkMode !== undefined) ? Boolean(Colors.isDarkMode) : true
+    readonly property color accent: (colors.primary !== undefined) ? colors.primary : "#9bcbfb"
+    readonly property color textMain: (colors.m3onSurface !== undefined) ? colors.m3onSurface : "#e6e1e6"
+    readonly property color textMuted: (colors.m3onSurfaceVariant !== undefined) ? colors.m3onSurfaceVariant : "#cac4d0"
+    readonly property color trackColor: (colors.surfaceContainerHigh !== undefined) ? colors.surfaceContainerHigh : "#333333"
+    readonly property color haloColor: (colors.glassTextHalo !== undefined) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+    readonly property color specularColor: (colors.glassBorderSpecular !== undefined) ? colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.20)
+    readonly property color borderSubtle: (theme.borderSubtle !== undefined) ? theme.borderSubtle : Qt.rgba(1, 1, 1, 0.12)
+    readonly property bool darkMode: (colors.isDarkMode !== undefined) ? Boolean(colors.isDarkMode) : true
 
     // ---- Test hooks / structural aliases ----
     readonly property alias headerItem: headerRow
@@ -229,10 +234,10 @@ Item {
     function statusColor(status) {
         const st = (status || "").toLowerCase();
         if (st === "complete") {
-            return (typeof Colors !== "undefined" && Colors.success) ? Colors.success : "#34d399";
+            return (colors.success) ? colors.success : "#34d399";
         }
         if (st === "error") {
-            return (typeof Colors !== "undefined" && Colors.error) ? Colors.error : "#f87171";
+            return (colors.error) ? colors.error : "#f87171";
         }
         if (st === "paused") return root.textMuted;
         return root.accent;
@@ -1182,9 +1187,9 @@ Item {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: Theme.animExpressiveDefaultEffects
+                    duration: theme.animExpressiveDefaultEffects
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.curveExpressiveDefaultEffects
+                    easing.bezierCurve: theme.curveExpressiveDefaultEffects
                 }
             }
 
@@ -1202,6 +1207,7 @@ Item {
                 downloads: root.downloads
                 shellState: root.shellState
                 intents: root.intents
+                design: root.design
                 id: settingsPanel
                 anchors.centerIn: parent
                 width: Math.min(680, parent.width - 48)
@@ -1210,9 +1216,9 @@ Item {
 
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Theme.animExpressiveFastSpatial
+                        duration: theme.animExpressiveFastSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                        easing.bezierCurve: theme.curveExpressiveFastSpatial
                     }
                 }
 
@@ -1616,7 +1622,7 @@ Item {
                 color: (root.segment === "active" && root.activeCount > 0)
                     ? root.accent
                     : (root.segment === "finished" && root.finishedCount > 0
-                        ? ((typeof Colors !== "undefined" && Colors.success) ? Colors.success : "#34d399")
+                        ? ((colors.success) ? colors.success : "#34d399")
                         : root.textMuted)
             }
 

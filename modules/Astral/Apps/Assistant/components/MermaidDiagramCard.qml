@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     property string mermaidSource: ""
     property string initialKind: "diagram"
@@ -22,16 +29,16 @@ Rectangle {
     implicitWidth: 380
     implicitHeight: colLayout.implicitHeight + 16
     radius: 12
-    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : Colors.glassCard
+    color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : colors.glassCard
     border.width: 1
-    border.color: Colors.glassBorderSpecular
+    border.color: colors.glassBorderSpecular
 
     function renderDiagram() {
         if (!mermaidSource || mermaidSource.trim().length === 0) return;
         isRendering = true;
         errorMessage = "";
 
-        if (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.renderMermaid === "function") {
+        if (AssistantContext.assistant != null && typeof AssistantContext.assistant.renderMermaid === "function") {
             AssistantContext.assistant.renderMermaid(mermaidSource.trim(), function(res) {
                 if (res && res.success) {
                     root.diagramHtml = res.html || "";
@@ -78,15 +85,15 @@ Rectangle {
             MaterialIcon {
                 iconName: "schema"
                 size: 16
-                color: Colors.primary
+                color: colors.primary
             }
 
             Text {
                 text: "Mermaid Diagram"
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
-                color: Colors.m3onSurface
+                color: colors.m3onSurface
             }
 
             // Kind Pill (Liquid Glass)
@@ -94,18 +101,18 @@ Rectangle {
                 implicitHeight: 18
                 implicitWidth: kindTxt.implicitWidth + 10
                 radius: 9
-                color: Qt.alpha(Colors.primary, 0.18)
+                color: Qt.alpha(colors.primary, 0.18)
                 border.width: 1
-                border.color: Qt.alpha(Colors.primary, 0.35)
+                border.color: Qt.alpha(colors.primary, 0.35)
 
                 Text {
                     id: kindTxt
                     anchors.centerIn: parent
                     text: root.diagramKind.toUpperCase()
-                    font.family: Theme.fontMonospace
+                    font.family: theme.fontMonospace
                     font.pixelSize: 9
                     font.weight: Font.Bold
-                    color: Colors.primary
+                    color: colors.primary
                 }
             }
 
@@ -118,9 +125,9 @@ Rectangle {
                 radius: 12
                 scale: toggleMouse.pressed ? 0.92 : (toggleMouse.containsMouse ? 1.04 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: toggleMouse.containsMouse ? Colors.glassCardHover : Qt.rgba(1, 1, 1, 0.06)
+                color: toggleMouse.containsMouse ? colors.glassCardHover : Qt.rgba(1, 1, 1, 0.06)
                 border.width: 1
-                border.color: toggleMouse.containsMouse ? Colors.primary : Colors.glassBorderSpecular
+                border.color: toggleMouse.containsMouse ? colors.primary : colors.glassBorderSpecular
 
                 RowLayout {
                     id: toggleRow
@@ -130,15 +137,15 @@ Rectangle {
                     MaterialIcon {
                         iconName: root.showSource ? "visibility" : "code"
                         size: 13
-                        color: toggleMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant
+                        color: toggleMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant
                     }
 
                     Text {
                         text: root.showSource ? "Diagram" : "Source"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.Medium
-                        color: toggleMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant
+                        color: toggleMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant
                     }
                 }
 
@@ -158,9 +165,9 @@ Rectangle {
                 radius: 12
                 scale: copyMouse.pressed ? 0.92 : (copyMouse.containsMouse ? 1.04 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: copyMouse.containsMouse ? Colors.glassCardHover : Qt.rgba(1, 1, 1, 0.06)
+                color: copyMouse.containsMouse ? colors.glassCardHover : Qt.rgba(1, 1, 1, 0.06)
                 border.width: 1
-                border.color: copyMouse.containsMouse ? Colors.primary : Colors.glassBorderSpecular
+                border.color: copyMouse.containsMouse ? colors.primary : colors.glassBorderSpecular
 
                 RowLayout {
                     id: copyRow
@@ -170,15 +177,15 @@ Rectangle {
                     MaterialIcon {
                         iconName: root.copyFeedback ? "check" : "content_copy"
                         size: 13
-                        color: root.copyFeedback ? Colors.primary : (copyMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant)
+                        color: root.copyFeedback ? colors.primary : (copyMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant)
                     }
 
                     Text {
                         text: root.copyFeedback ? "Copied!" : "Copy"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.Medium
-                        color: root.copyFeedback ? Colors.primary : (copyMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant)
+                        color: root.copyFeedback ? colors.primary : (copyMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant)
                     }
                 }
 
@@ -188,7 +195,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.copyToClipboard === "function") {
+                        if (AssistantContext.assistant != null && typeof AssistantContext.assistant.copyToClipboard === "function") {
                             AssistantContext.assistant.copyToClipboard(root.mermaidSource);
                         }
                         root.copyFeedback = true;
@@ -203,9 +210,9 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.max(60, Math.min(380, bodyContent.implicitHeight + 16))
             radius: 8
-            color: Colors.isDarkMode ? Qt.rgba(0.05, 0.06, 0.09, 0.65) : Qt.rgba(0.95, 0.96, 0.99, 0.65)
+            color: colors.isDarkMode ? Qt.rgba(0.05, 0.06, 0.09, 0.65) : Qt.rgba(0.95, 0.96, 0.99, 0.65)
             border.width: 1
-            border.color: Colors.glassBorderSpecular
+            border.color: colors.glassBorderSpecular
             clip: true
 
             SmoothFlickable {
@@ -230,10 +237,10 @@ Rectangle {
                         visible: !root.showSource && !root.isRendering && !root.errorMessage
                         textFormat: Text.RichText
                         text: root.diagramHtml
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 11
                         lineHeight: 1.25
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                     }
 
                     // 2. Raw Mermaid Source View
@@ -241,10 +248,10 @@ Rectangle {
                         id: sourceText
                         visible: root.showSource
                         text: root.mermaidSource
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 11
                         lineHeight: 1.3
-                        color: Colors.secondary
+                        color: colors.secondary
                         wrapMode: Text.NoWrap
                     }
 
@@ -255,13 +262,13 @@ Rectangle {
                         MaterialIcon {
                             iconName: "hourglass_top"
                             size: 14
-                            color: Colors.primary
+                            color: colors.primary
                         }
                         Text {
                             text: "Rendering diagram..."
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                         }
                     }
 
@@ -271,15 +278,15 @@ Rectangle {
                         spacing: 4
                         Text {
                             text: "Unable to render diagram: " + root.errorMessage
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.m3error
+                            color: colors.m3error
                         }
                         Text {
                             text: root.mermaidSource
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 11
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                         }
                     }
                 }

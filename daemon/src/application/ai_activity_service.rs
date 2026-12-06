@@ -32,8 +32,15 @@ impl AiActivityUseCase {
     }
 
     /// Records a new request event for the specified model and tool source.
-    pub fn record_activity(&self, raw_model: &str, tool_source: &str, tokens: Option<u64>, is_completed: bool) {
-        self.monitor.record_activity_sync(raw_model, tool_source, tokens, is_completed);
+    pub fn record_activity(
+        &self,
+        raw_model: &str,
+        tool_source: &str,
+        tokens: Option<u64>,
+        is_completed: bool,
+    ) {
+        self.monitor
+            .record_activity_sync(raw_model, tool_source, tokens, is_completed);
     }
 
     /// Ticks decay and prunes inactive agents.

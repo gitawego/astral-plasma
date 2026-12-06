@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::domain::ports::DynResult;
+use serde::{Deserialize, Serialize};
 
 // --- Network Domain ---
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

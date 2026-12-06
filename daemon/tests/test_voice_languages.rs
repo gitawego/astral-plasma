@@ -5,15 +5,30 @@ use astral_plasma::domain::voice::{
 #[test]
 fn test_filter_allowed_languages() {
     let allowed = vec!["zh".to_string(), "en".to_string(), "fr".to_string()];
-    
+
     // Exact match in allowed set
-    assert_eq!(filter_allowed_languages("zh", &allowed), Some("zh".to_string()));
-    assert_eq!(filter_allowed_languages("en", &allowed), Some("en".to_string()));
-    assert_eq!(filter_allowed_languages("fr", &allowed), Some("fr".to_string()));
+    assert_eq!(
+        filter_allowed_languages("zh", &allowed),
+        Some("zh".to_string())
+    );
+    assert_eq!(
+        filter_allowed_languages("en", &allowed),
+        Some("en".to_string())
+    );
+    assert_eq!(
+        filter_allowed_languages("fr", &allowed),
+        Some("fr".to_string())
+    );
 
     // Region code mapping (zh-CN -> zh, fr-FR -> fr)
-    assert_eq!(filter_allowed_languages("zh-CN", &allowed), Some("zh".to_string()));
-    assert_eq!(filter_allowed_languages("fr-FR", &allowed), Some("fr".to_string()));
+    assert_eq!(
+        filter_allowed_languages("zh-CN", &allowed),
+        Some("zh".to_string())
+    );
+    assert_eq!(
+        filter_allowed_languages("fr-FR", &allowed),
+        Some("fr".to_string())
+    );
 
     // Language outside allowed set is rejected
     assert_eq!(filter_allowed_languages("ja", &allowed), None);
@@ -23,7 +38,7 @@ fn test_filter_allowed_languages() {
 #[test]
 fn test_resolve_effective_language_with_allowed_set() {
     let allowed = vec!["zh".to_string(), "en".to_string()];
-    
+
     // When detected language is in allowed set, it stands
     assert_eq!(resolve_effective_language(Some("zh"), &allowed, "en"), "zh");
     assert_eq!(resolve_effective_language(Some("en"), &allowed, "en"), "en");
@@ -41,7 +56,10 @@ fn test_voice_settings_languages_field() {
 
     settings.languages = vec!["zh".to_string(), "en".to_string(), "fr".to_string()];
     let sanitized = settings.sanitized();
-    assert_eq!(sanitized.languages, vec!["zh".to_string(), "en".to_string(), "fr".to_string()]);
+    assert_eq!(
+        sanitized.languages,
+        vec!["zh".to_string(), "en".to_string(), "fr".to_string()]
+    );
 }
 
 #[test]
@@ -65,11 +83,12 @@ fn test_build_args_emits_prompt_when_supported() {
     };
 
     let args = build_args(&inv, Path::new("/tmp/test.wav"), 1000);
-    assert!(args.windows(2).any(|w| w[0] == "--prompt" && w[1] == "Astral Plasma context"));
+    assert!(args
+        .windows(2)
+        .any(|w| w[0] == "--prompt" && w[1] == "Astral Plasma context"));
 
     // If prompt capability is false, flag is omitted
     inv.capabilities.prompt = false;
     let args2 = build_args(&inv, Path::new("/tmp/test.wav"), 1000);
     assert!(!args2.iter().any(|a| a == "--prompt"));
 }
-

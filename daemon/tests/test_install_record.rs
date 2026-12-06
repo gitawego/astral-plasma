@@ -23,7 +23,10 @@ fn a_record_round_trips_through_disk() {
 fn a_missing_record_is_none_not_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let read = InstallRecord::read(&dir.path().join("install.json")).unwrap();
-    assert!(read.is_none(), "a checkout or legacy install has no record yet");
+    assert!(
+        read.is_none(),
+        "a checkout or legacy install has no record yet"
+    );
 }
 
 #[test]
@@ -86,10 +89,22 @@ fn managed_and_appimage_installs_update_themselves() {
         "an AppImage updates through AppImageUpdate, not through the managed binary swap"
     );
 
-    assert_eq!(InstallMethod::parse("managed").unwrap(), InstallMethod::Managed);
-    assert_eq!(InstallMethod::parse(" package ").unwrap(), InstallMethod::Package);
-    assert_eq!(InstallMethod::parse("checkout").unwrap(), InstallMethod::Checkout);
-    assert_eq!(InstallMethod::parse("appimage").unwrap(), InstallMethod::AppImage);
+    assert_eq!(
+        InstallMethod::parse("managed").unwrap(),
+        InstallMethod::Managed
+    );
+    assert_eq!(
+        InstallMethod::parse(" package ").unwrap(),
+        InstallMethod::Package
+    );
+    assert_eq!(
+        InstallMethod::parse("checkout").unwrap(),
+        InstallMethod::Checkout
+    );
+    assert_eq!(
+        InstallMethod::parse("appimage").unwrap(),
+        InstallMethod::AppImage
+    );
     assert!(InstallMethod::parse("").is_err());
 }
 
@@ -100,7 +115,9 @@ fn a_future_schema_is_refused() {
     let mut record = InstallRecord::new(InstallMethod::Managed, "0.2.0", "stable", 1);
     record.schema = 99;
 
-    let err = record.write(&path).expect_err("a newer schema must not be written");
+    let err = record
+        .write(&path)
+        .expect_err("a newer schema must not be written");
     assert!(err.to_string().contains("schema"), "{err}");
 }
 

@@ -1,7 +1,8 @@
 import QtQuick
-import "../theme"
+import "../tokens"
 import "../services"
-import "../config"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -14,8 +15,8 @@ Item {
     property bool showAreaFill: true
     property string mode: "oscilloscope" // "oscilloscope" | "spectrum"
 
-    readonly property bool isPlaying: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.isPlaying : false
-    readonly property bool isVisualizerActive: (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.active === true)
+    readonly property bool isPlaying: (typeof MediaPort !== "undefined" && MprisMedia) ? MediaPort.isPlaying : false
+    readonly property bool isVisualizerActive: (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.active === true)
 
     // Substrate background: OLED black with subtle high-contrast border
     Rectangle {
@@ -32,7 +33,7 @@ Item {
         anchors.margins: 1
 
         Connections {
-            target: (typeof AudioVisualizer !== "undefined") ? AudioVisualizer : null
+            target: (typeof AudioPort !== "undefined") ? AudioVisualizer : null
             function onDisplayBandsChanged() {
                 if (root.isTargetVisible && root.isPlaying && root.isVisualizerActive) {
                     oscCanvas.requestPaint();
@@ -75,7 +76,7 @@ Item {
                 ctx.stroke();
             }
 
-            var bands = (typeof AudioVisualizer !== "undefined" && AudioVisualizer.displayBands) ? AudioVisualizer.displayBands : [];
+            var bands = (typeof AudioPort !== "undefined" && AudioPort.displayBands) ? AudioPort.displayBands : [];
             var isSilent = !root.isPlaying || !root.isVisualizerActive || bands.length === 0;
 
             // If silent, draw flat baseline and exit
@@ -93,7 +94,7 @@ Item {
             var points = [];
             var numPoints = 24;
             var maxAmp = (h / 2) - 3;
-            var beat = (typeof AudioVisualizer !== "undefined") ? (AudioVisualizer.displayBeat || 0.0) : 0.0;
+            var beat = (typeof AudioPort !== "undefined") ? (AudioPort.displayBeat || 0.0) : 0.0;
 
             if (root.mode === "spectrum") {
                 // Unipolar spectrum mode: rises from bottom (h - 2) upward

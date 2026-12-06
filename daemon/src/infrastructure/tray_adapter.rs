@@ -59,7 +59,10 @@ fn qdbus_get(svc: &str, path: &str, method: &str) -> String {
 }
 
 fn sni_get_str(svc: &str, path: &str, prop: &str) -> String {
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         if let Ok(out) = Command::new("busctl")
             .args(["--user", "get-property", svc, path, iface, prop])
             .output()
@@ -85,7 +88,10 @@ fn sni_get_str(svc: &str, path: &str, prop: &str) -> String {
         }
     }
 
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         let method = format!("{}.{}", iface, prop);
         let val = qdbus_get(svc, path, &method);
         if !val.is_empty() && !val.starts_with("Error") {
@@ -97,7 +103,10 @@ fn sni_get_str(svc: &str, path: &str, prop: &str) -> String {
 }
 
 fn sni_get_tooltip_title(svc: &str, path: &str) -> String {
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         if let Ok(out) = Command::new("busctl")
             .args(["--user", "get-property", svc, path, iface, "ToolTip"])
             .output()
@@ -115,7 +124,10 @@ fn sni_get_tooltip_title(svc: &str, path: &str) -> String {
 }
 
 fn busctl_get_objpath(svc: &str, path: &str, prop: &str) -> String {
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         if let Ok(out) = Command::new("busctl")
             .args(["--user", "get-property", svc, path, iface, prop])
             .output()
@@ -140,7 +152,10 @@ fn busctl_get_objpath(svc: &str, path: &str, prop: &str) -> String {
 }
 
 fn sni_get_bool(svc: &str, path: &str, prop: &str) -> bool {
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         if let Ok(out) = Command::new("busctl")
             .args(["--user", "get-property", svc, path, iface, prop])
             .output()
@@ -157,9 +172,20 @@ fn sni_get_bool(svc: &str, path: &str, prop: &str) -> bool {
 }
 
 fn sni_get_pixmap(svc: &str, path: &str) -> Option<String> {
-    for iface in ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"] {
+    for iface in [
+        "org.kde.StatusNotifierItem",
+        "org.freedesktop.StatusNotifierItem",
+    ] {
         if let Ok(out) = Command::new("busctl")
-            .args(["--user", "--json=short", "get-property", svc, path, iface, "IconPixmap"])
+            .args([
+                "--user",
+                "--json=short",
+                "get-property",
+                svc,
+                path,
+                iface,
+                "IconPixmap",
+            ])
             .output()
         {
             if out.status.success() {
@@ -213,10 +239,17 @@ fn sni_get_pixmap(svc: &str, path: &str) -> Option<String> {
 
                             let hash = hasher.finish();
                             let uid = unsafe { libc::getuid() };
-                            let cache_dir = branding::tmp_dir().join(format!("{}tray_{}", branding::TMP_PREFIX, uid));
+                            let cache_dir = branding::tmp_dir().join(format!(
+                                "{}tray_{}",
+                                branding::TMP_PREFIX,
+                                uid
+                            ));
                             let _ = std::fs::create_dir_all(&cache_dir);
 
-                            let safe_svc = svc.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>();
+                            let safe_svc = svc
+                                .chars()
+                                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                                .collect::<String>();
                             let file_name = format!("tray_{}_{:016x}.png", safe_svc, hash);
                             let file_path = cache_dir.join(file_name);
 
@@ -252,12 +285,23 @@ fn sni_get_pixmap(svc: &str, path: &str) -> Option<String> {
 
 fn resolve_desktop_icon(svc: &str, item_id: &str) -> Option<String> {
     let pid = if let Ok(out) = Command::new("busctl")
-        .args(["--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", svc])
+        .args([
+            "--user",
+            "call",
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            "s",
+            svc,
+        ])
         .output()
     {
         if out.status.success() {
             let s = String::from_utf8_lossy(&out.stdout);
-            s.split_whitespace().nth(1).and_then(|p| p.parse::<u32>().ok())
+            s.split_whitespace()
+                .nth(1)
+                .and_then(|p| p.parse::<u32>().ok())
         } else {
             None
         }
@@ -309,9 +353,14 @@ fn resolve_desktop_icon(svc: &str, item_id: &str) -> Option<String> {
     for cand in &candidate_names {
         if user_icons.join(format!("{}.png", cand)).exists()
             || user_icons.join(format!("{}.svg", cand)).exists()
-            || user_icons.join(format!("hicolor/512x512/apps/{}.png", cand)).exists()
-            || user_icons.join(format!("hicolor/scalable/apps/{}.svg", cand)).exists()
-            || std::path::Path::new(&format!("/usr/share/icons/hicolor/48x48/apps/{}.png", cand)).exists()
+            || user_icons
+                .join(format!("hicolor/512x512/apps/{}.png", cand))
+                .exists()
+            || user_icons
+                .join(format!("hicolor/scalable/apps/{}.svg", cand))
+                .exists()
+            || std::path::Path::new(&format!("/usr/share/icons/hicolor/48x48/apps/{}.png", cand))
+                .exists()
             || std::path::Path::new(&format!("/usr/share/pixmaps/{}.png", cand)).exists()
         {
             return Some(cand.clone());
@@ -383,7 +432,11 @@ impl TrayAdapter {
     /// desktop entry of the same id consulted - the same data any other app
     /// list would use. Nothing is invented for an item the system cannot
     /// describe; the generic Material glyph covers that case.
-    pub fn resolve_tray_meta(item_id: &str, item_title: &str, item_icon: &str) -> (String, String, String) {
+    pub fn resolve_tray_meta(
+        item_id: &str,
+        item_title: &str,
+        item_icon: &str,
+    ) -> (String, String, String) {
         Self::resolve_tray_meta_with(None, item_id, item_title, item_icon)
     }
 
@@ -444,7 +497,9 @@ impl TrayAdapter {
     }
 
     pub fn clean_menu_label(raw: &str) -> String {
-        raw.replace("__", "\u{0000}").replace('_', "").replace("\u{0000}", "_")
+        raw.replace("__", "\u{0000}")
+            .replace('_', "")
+            .replace("\u{0000}", "_")
     }
 
     pub fn parse_dbusmenu_node(val: &serde_json::Value) -> Option<TrayMenuItem> {
@@ -642,7 +697,8 @@ impl TrayPort for TrayAdapter {
                     let mut item = cached.item.clone();
                     if cached.is_input_method {
                         if let Ok(cur_out) = Command::new("fcitx5-remote").arg("-n").output() {
-                            let cur_im = String::from_utf8_lossy(&cur_out.stdout).trim().to_string();
+                            let cur_im =
+                                String::from_utf8_lossy(&cur_out.stdout).trim().to_string();
                             let cur_lower = cur_im.to_lowercase();
                             if cur_lower.contains("rime") {
                                 item.raw_icon = "fcitx-rime".to_string();
@@ -661,7 +717,8 @@ impl TrayPort for TrayAdapter {
                                 item.im_badge = "EN".to_string();
                             } else if !cur_im.is_empty() {
                                 item.title = cur_im.clone();
-                                item.im_badge = cur_im.chars().take(2).collect::<String>().to_uppercase();
+                                item.im_badge =
+                                    cur_im.chars().take(2).collect::<String>().to_uppercase();
                             }
                         }
                     }
@@ -705,12 +762,15 @@ impl TrayPort for TrayAdapter {
             let final_icon = item_icon.clone();
             let mut xembed_glyph: Option<String> = None;
 
-            let is_numeric = (final_id.chars().all(|c| c.is_ascii_digit()) && !final_id.is_empty()) || final_id.is_empty();
+            let is_numeric = (final_id.chars().all(|c| c.is_ascii_digit()) && !final_id.is_empty())
+                || final_id.is_empty();
             if is_numeric {
                 let win_id = if !final_id.is_empty() {
                     final_id.parse::<u64>().unwrap_or(0)
                 } else {
-                    sni_get_str(svc, path, "WindowId").parse::<u64>().unwrap_or(0)
+                    sni_get_str(svc, path, "WindowId")
+                        .parse::<u64>()
+                        .unwrap_or(0)
                 };
                 if win_id > 0 {
                     let (x_id, x_title, x_glyph) = Self::resolve_xembed_identity(win_id);
@@ -731,13 +791,20 @@ impl TrayPort for TrayAdapter {
             if final_id.is_empty() && final_title.is_empty() && final_icon.is_empty() {
                 continue;
             }
-            if final_id.chars().all(|c| c.is_ascii_digit()) && final_icon.is_empty() && final_title.is_empty() {
+            if final_id.chars().all(|c| c.is_ascii_digit())
+                && final_icon.is_empty()
+                && final_title.is_empty()
+            {
                 continue;
             }
 
             let identity_index = shared_index();
-            let (mut item_title, mut item_icon, mut m_icon) =
-                Self::resolve_tray_meta_with(Some(identity_index.as_ref()), &final_id, &final_title, &final_icon);
+            let (mut item_title, mut item_icon, mut m_icon) = Self::resolve_tray_meta_with(
+                Some(identity_index.as_ref()),
+                &final_id,
+                &final_title,
+                &final_icon,
+            );
             if m_icon == "circle" {
                 if let Some(glyph) = xembed_glyph {
                     m_icon = glyph;
@@ -746,7 +813,9 @@ impl TrayPort for TrayAdapter {
             let mut im_badge = String::new();
 
             let id_lower = format!("{} {} {}", final_id, item_title, item_icon).to_lowercase();
-            let is_im = id_lower.contains("keyboard") || id_lower.contains("fcitx") || id_lower.contains("input");
+            let is_im = id_lower.contains("keyboard")
+                || id_lower.contains("fcitx")
+                || id_lower.contains("input");
             if is_im {
                 m_icon = "keyboard".to_string();
                 if let Ok(cur_out) = Command::new("fcitx5-remote").arg("-n").output() {
@@ -793,11 +862,14 @@ impl TrayPort for TrayAdapter {
                 im_badge,
             };
 
-            cache.insert(key, CachedTrayItem {
-                item: tray_item.clone(),
-                fetched_at: now,
-                is_input_method: is_im,
-            });
+            cache.insert(
+                key,
+                CachedTrayItem {
+                    item: tray_item.clone(),
+                    fetched_at: now,
+                    is_input_method: is_im,
+                },
+            );
 
             tray_items.push(tray_item);
         }
@@ -874,10 +946,17 @@ impl TrayPort for TrayAdapter {
                         let _ = Command::new("fcitx5-remote").args(["-s", "rime"]).output();
                         let _ = Command::new("fcitx5-remote").arg("-o").output();
                     } else if icon_lower.contains("pinyin") || label_lower.contains("pinyin") {
-                        let _ = Command::new("fcitx5-remote").args(["-s", "pinyin"]).output();
+                        let _ = Command::new("fcitx5-remote")
+                            .args(["-s", "pinyin"])
+                            .output();
                         let _ = Command::new("fcitx5-remote").arg("-o").output();
-                    } else if icon_lower.contains("keyboard") || label_lower.contains("english") || label_lower.contains("us") {
-                        let _ = Command::new("fcitx5-remote").args(["-s", "keyboard-us"]).output();
+                    } else if icon_lower.contains("keyboard")
+                        || label_lower.contains("english")
+                        || label_lower.contains("us")
+                    {
+                        let _ = Command::new("fcitx5-remote")
+                            .args(["-s", "keyboard-us"])
+                            .output();
                         let _ = Command::new("fcitx5-remote").arg("-c").output();
                     }
                 }
@@ -886,7 +965,11 @@ impl TrayPort for TrayAdapter {
 
         // Trigger immediate tray refresh across the desktop shell
         let _ = Command::new("qdbus6")
-            .args([branding::DBUS_WATCHER_NAME, branding::DBUS_WATCHER_PATH, &format!("{}.RefreshTray", branding::DBUS_WATCHER_NAME)])
+            .args([
+                branding::DBUS_WATCHER_NAME,
+                branding::DBUS_WATCHER_PATH,
+                &format!("{}.RefreshTray", branding::DBUS_WATCHER_NAME),
+            ])
             .output();
 
         Ok(())
@@ -908,7 +991,9 @@ impl TrayAdapter {
             let win_id = if !app_id.is_empty() {
                 app_id.parse::<u64>().unwrap_or(0)
             } else {
-                sni_get_str(service, "/StatusNotifierItem", "WindowId").parse::<u64>().unwrap_or(0)
+                sni_get_str(service, "/StatusNotifierItem", "WindowId")
+                    .parse::<u64>()
+                    .unwrap_or(0)
             };
             if win_id > 0 {
                 let (x_id, x_title, _) = Self::resolve_xembed_identity(win_id);
@@ -924,7 +1009,12 @@ impl TrayAdapter {
         let id_lower = format!("{} {}", app_id, app_title).to_lowercase();
         let mut items = Vec::new();
 
-        let make_item = |id: i32, label: &str, icon: &str, has_submenu: bool, children: Vec<TrayMenuItem>| -> TrayMenuItem {
+        let make_item = |id: i32,
+                         label: &str,
+                         icon: &str,
+                         has_submenu: bool,
+                         children: Vec<TrayMenuItem>|
+         -> TrayMenuItem {
             TrayMenuItem {
                 id,
                 label: label.to_string(),
@@ -954,21 +1044,43 @@ impl TrayAdapter {
             }
         };
 
-        if id_lower.contains("cloudmusic") || id_lower.contains("music") || id_lower.contains("spotify") || id_lower.contains("player") {
+        if id_lower.contains("cloudmusic")
+            || id_lower.contains("music")
+            || id_lower.contains("spotify")
+            || id_lower.contains("player")
+        {
             // Nested Submenu 1: Playback Controls
             let playback_children = vec![
                 make_item(1001, "Play / Pause", "play_arrow", false, Vec::new()),
                 make_item(1002, "Next Track", "skip_next", false, Vec::new()),
                 make_item(1003, "Previous Track", "skip_previous", false, Vec::new()),
             ];
-            items.push(make_item(2000, "Playback Controls", "music_note", true, playback_children));
+            items.push(make_item(
+                2000,
+                "Playback Controls",
+                "music_note",
+                true,
+                playback_children,
+            ));
 
             // Nested Submenu 2: Window Options
             let window_children = vec![
-                make_item(1004, "Show / Minimize Window", "open_in_new", false, Vec::new()),
+                make_item(
+                    1004,
+                    "Show / Minimize Window",
+                    "open_in_new",
+                    false,
+                    Vec::new(),
+                ),
                 make_item(1005, "Open Native Win32 Menu...", "menu", false, Vec::new()),
             ];
-            items.push(make_item(2001, "Window Options", "window", true, window_children));
+            items.push(make_item(
+                2001,
+                "Window Options",
+                "window",
+                true,
+                window_children,
+            ));
 
             items.push(make_separator(2002));
             let exit_label = if id_lower.contains("cloudmusic") {
@@ -976,14 +1088,32 @@ impl TrayAdapter {
             } else {
                 "Exit Player"
             };
-            items.push(make_item(1006, exit_label, "power_settings_new", false, Vec::new()));
+            items.push(make_item(
+                1006,
+                exit_label,
+                "power_settings_new",
+                false,
+                Vec::new(),
+            ));
         } else {
             // Generic Wine / XEmbed Application with nested menu
             let window_children = vec![
-                make_item(1004, "Restore / Show Window", "open_in_new", false, Vec::new()),
+                make_item(
+                    1004,
+                    "Restore / Show Window",
+                    "open_in_new",
+                    false,
+                    Vec::new(),
+                ),
                 make_item(1005, "Open Native Win32 Menu...", "menu", false, Vec::new()),
             ];
-            items.push(make_item(2001, "Window Options", "window", true, window_children));
+            items.push(make_item(
+                2001,
+                "Window Options",
+                "window",
+                true,
+                window_children,
+            ));
 
             items.push(make_separator(2002));
             let exit_label = if !app_title.is_empty() {
@@ -991,7 +1121,13 @@ impl TrayAdapter {
             } else {
                 "Exit Application".to_string()
             };
-            items.push(make_item(1006, &exit_label, "power_settings_new", false, Vec::new()));
+            items.push(make_item(
+                1006,
+                &exit_label,
+                "power_settings_new",
+                false,
+                Vec::new(),
+            ));
         }
 
         items
@@ -1000,24 +1136,43 @@ impl TrayAdapter {
     pub fn click_synthetic_item(service: &str, item_id: i32) -> DynResult<()> {
         match item_id {
             1001 => {
-                let _ = crate::infrastructure::x11_input::send_wine_media_action(crate::infrastructure::x11_input::WineMediaAction::PlayPause);
+                let _ = crate::infrastructure::x11_input::send_wine_media_action(
+                    crate::infrastructure::x11_input::WineMediaAction::PlayPause,
+                );
             }
             1002 => {
-                let _ = crate::infrastructure::x11_input::send_wine_media_action(crate::infrastructure::x11_input::WineMediaAction::Next);
+                let _ = crate::infrastructure::x11_input::send_wine_media_action(
+                    crate::infrastructure::x11_input::WineMediaAction::Next,
+                );
             }
             1003 => {
-                let _ = crate::infrastructure::x11_input::send_wine_media_action(crate::infrastructure::x11_input::WineMediaAction::Previous);
+                let _ = crate::infrastructure::x11_input::send_wine_media_action(
+                    crate::infrastructure::x11_input::WineMediaAction::Previous,
+                );
             }
             1004 => {
                 let _ = Command::new("qdbus6")
-                    .args([service, "/StatusNotifierItem", "org.kde.StatusNotifierItem.Activate", "0", "0"])
+                    .args([
+                        service,
+                        "/StatusNotifierItem",
+                        "org.kde.StatusNotifierItem.Activate",
+                        "0",
+                        "0",
+                    ])
                     .output();
             }
             1005 => {
-                let (cx, cy) = crate::infrastructure::x11_input::get_cursor_position().unwrap_or((0, 0));
+                let (cx, cy) =
+                    crate::infrastructure::x11_input::get_cursor_position().unwrap_or((0, 0));
                 let (sx, sy) = (cx.to_string(), cy.to_string());
                 let _ = Command::new("qdbus6")
-                    .args([service, "/StatusNotifierItem", "org.kde.StatusNotifierItem.ContextMenu", &sx, &sy])
+                    .args([
+                        service,
+                        "/StatusNotifierItem",
+                        "org.kde.StatusNotifierItem.ContextMenu",
+                        &sx,
+                        &sy,
+                    ])
                     .output();
             }
             1006 => {
@@ -1052,9 +1207,12 @@ impl TrayAdapter {
                         if let Ok(data) = std::fs::read(cmdline_file) {
                             let cmd = String::from_utf8_lossy(&data).replace('\0', " ");
                             let cmd_lower = cmd.to_lowercase();
-                            if !app_name.is_empty() && cmd_lower.contains(&app_name.to_lowercase()) {
+                            if !app_name.is_empty() && cmd_lower.contains(&app_name.to_lowercase())
+                            {
                                 if let Ok(pid) = fname.parse::<i32>() {
-                                    unsafe { libc::kill(pid, libc::SIGTERM); }
+                                    unsafe {
+                                        libc::kill(pid, libc::SIGTERM);
+                                    }
                                 }
                             }
                         }

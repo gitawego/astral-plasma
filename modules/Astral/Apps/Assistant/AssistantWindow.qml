@@ -1,8 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 // The AI Copilot is a real desktop window, not a layer-shell overlay.
 //
@@ -22,6 +21,15 @@ FloatingWindow {
     property var assistant: null
     property var shellState: null
     property var intents: null
+    /// Design tokens from the host's ThemePort.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
+
+    readonly property bool designSeeded: {
+        AssistantContext.design = root.design;
+        return true;
+    }
 
     Component.onCompleted: {
         AssistantContext.assistant = root.assistant;
@@ -35,7 +43,7 @@ FloatingWindow {
     property bool testMode: false
     property bool activeVisible: testMode
         ? true
-        : (AssistantContext.shellState !== null && AssistantContext.shellState.assistantVisible)
+        : (AssistantContext.shellState != null && AssistantContext.shellState.assistantVisible)
     readonly property alias drawerItem: drawer
 
     // Window identity: this is what the user reads in Alt+Tab and in any
@@ -71,6 +79,7 @@ FloatingWindow {
         id: drawer
         anchors.fill: parent
         windowHandle: root
+        design: root.design
         testMode: root.testMode
         isOpen: root.activeVisible
     }

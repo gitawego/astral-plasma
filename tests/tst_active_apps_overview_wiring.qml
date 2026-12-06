@@ -4,7 +4,7 @@ import QtQuick
 //
 // The chain is: KWin registerShortcut("Meta") -> daemon ShellIpc whitelist ->
 // quickshell IPC target "overview" -> Config.overviewVisible -> the
-// ActiveAppsOverview surface -> WindowService thumbnail cycle ->
+// Overview app -> SessionPort thumbnail cycle ->
 // WindowService.activateWindow on pick, with `focus restore` on dismiss.
 // Every hop is a different file and a rename at ANY hop silently kills the
 // feature while every other suite stays green, so each link is pinned here at
@@ -99,8 +99,9 @@ Item {
             "shell.qml must expose the overview IPC target");
         assert(/function toggle\(\)[\s\S]{0,120}Config\.toggleOverview\(\)/.test(shell),
             "overview IPC toggle must route to Config.toggleOverview()");
-        assert(/ActiveAppsOverview\s*\{/.test(shell),
-            "shell.qml must instantiate the ActiveAppsOverview surface");
+        assert(/overviewAppComponent/.test(shell)
+                && /"org\.astralplasma\.overview":\s*overviewAppComponent/.test(shell),
+            "shell.qml must declare Overview and register it with AppHost");
 
         // ---- 8. Config state machine ------------------------------------------------
         const config = readLocalFile("../modules/Astral/Kernel/config/Config.qml");
@@ -115,18 +116,22 @@ Item {
             "opening the overview must close the bottom popout (single capture owner)");
 
         // ---- 9. The surface itself ---------------------------------------------------
-        const surface = readLocalFile("../shell/ActiveAppsOverview.qml");
-        assert(surface.length > 1000, "shell/ActiveAppsOverview.qml must exist and be readable");
-        assert(/Config\.overviewVisible/.test(surface),
-            "the surface must be gated by Config.overviewVisible");
+        const surface = readLocalFile("../modules/Astral/Apps/Overview/OverviewApp.qml");
+        assert(surface.length > 1000, "modules/Astral/Apps/Overview/OverviewApp.qml must exist and be readable");
+        assert(/shellState[\s\S]{0,80}overviewVisible/.test(surface),
+            "the surface must be gated by the injected shellState.overviewVisible");
         assert(/Keys\.onEscapePressed/.test(surface),
             "the surface must close on Escape");
-        assert(/WindowService\.activateWindow\(/.test(surface),
-            "picking a card must activate that window");
+        assert(/sessionWindows/.test(surface) && /activateSessionWindow\(/.test(surface),
+            "the surface must read windows and activate through the injected SessionPort");
+        assert(!/WindowService\.(windows|activateWindow|overviewThumbnails)/.test(surface),
+            "the surface must not import WindowService: a Loader-loaded app gets an empty copy (spec C.10)");
         assert(/"focus",\s*"restore"/.test(surface),
             "dismissing without a pick must hand compositor activation back (focus restore)");
-        assert(/startOverviewThumbnails\(/.test(surface) && /stopOverviewThumbnails\(/.test(surface),
-            "the surface must drive the thumbnail cycle from its visibility");
+        assert(/!shellState\.commandLauncherVisible/.test(surface),
+            "focus restore must be skipped while the command launcher takes focus");
+        assert(/session\.startThumbnails\(\)/.test(surface) && /session\.stopThumbnails\(\)/.test(surface),
+            "the surface must drive the thumbnail cycle through the SessionPort");
 
         // ---- 10. WindowService thumbnail cycle ---------------------------------------
         const ws = readLocalFile("../modules/Astral/Kernel/services/WindowService.qml");

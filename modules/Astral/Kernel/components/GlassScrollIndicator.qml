@@ -1,7 +1,7 @@
 // The shell's scroll affordance: a draggable capsule on the trailing edge of a
 // Flickable.
 
-import "../theme"
+import "../tokens"
 import QtQuick
 
 // It exists because a scrollable surface that draws nothing reads as a *clipped*

@@ -1,3 +1,330 @@
+# Astral Models — Wan 2.2 Video Jobs Through The Server
+
+> [!NOTE]
+> **Issue**: the motion app could render composed projects, but there was no server capability for generated video footage. The local Wan 2.2 test rig existed only as ad-hoc CLI commands.
+
+> **Fix**: added `models.infer.video` and `/api/v1/video/jobs` submit/status/cancel/output. A `VideoJobs` manager runs `sd-cli` with the tested Wan 2.2 TI2V 5B Q4 recipe (CPU offload, VAE tile 64×64), converts AVI to MP4, exposes owner-scoped job state, and kills the process on cancel. The client SDK added `submit_video_job`, `video_job`, `cancel_video_job`, `video_output`; config lives under `[video]`.
+
+> **Tests**: job manager parsing/completion/cancel/owner isolation; API scope + disabled-engine 503; client submit/poll/cancel/output mocks; client and server type checks.
+
+> **Verified live** on the RTX 4060: submitted a 17-frame/10-step job, polled to `completed 100`, downloaded a 480×832 16 fps MP4, and submitted/cancelled a 33-frame job (`status: cancelled`). The output frame shows the generated human. Progress from `sd-cli` currently arrives only near completion; status and output are reliable.
+
+---
+
+# Astral Plasma — Native Apps In The Launcher And Dock
+
+> [!NOTE]
+> **Issue**: a native app could be packed, installed and launched by CLI, but nothing wrote a desktop entry, so the shell launcher and dock never showed it.
+
+> **Fix**: install/enable writes `$XDG_DATA_HOME/applications/astral-<id>.desktop` for `runtime: native` apps, with `Exec="<daemon>" app launch <id>`, `TryExec`, name/comment/categories and `X-Astral-App`. Disable/remove deletes it. The launcher already reads the desktop-entry index, so the app appears and launches through the existing sandbox/broker path. A launcher `search(query)` IPC was added for deterministic deep-linking.
+
+> **Tests**: the native install test now asserts the desktop entry exists, names the app, and its `Exec` calls `app launch`; removal deletes it. Existing sandbox/launch tests cover the command.
+
+> **Verified live**: installed `io.github.alice.nativehello` into a temp `XDG_DATA_HOME`, ran the shell with that data home, opened the launcher and searched **Native** — the row `Native Hello / Astral native app / Launch` is visible (`/tmp/opencode/native-launcher-search4.png`). `astral-plasma apps` lists `astral-io.github.alice.nativehello.desktop`; the earlier CLI launch printed `native astral app` with exit 0.
+
+---
+
+# Astral Plasma — Sandboxed Native Apps
+
+> [!NOTE]
+> **Issue**: `.astralapp` bundles were text-only and the manifest locked third-party apps to QML/JS, so a signed native executable could not be packaged, installed or launched.
+
+> **Fix**: bundles now carry exact bytes. A manifest may declare `runtime: native` with an executable `entry.root` (no QML surface or shell integration). QML/JS bundles still refuse native libraries; native bundles may carry them. Install writes the entry executable with mode `0755`; the sandbox plan runs `/app/<entry.root>` directly under the same `bwrap` policy instead of `quickshell`, preserving no-home, no-network-by-default, private runtime dir, DBus proxy and broker-only access. `astral app launch <id>` uses the existing broker/proxy path.
+
+> **Tests** (TDD): native manifest validation (executable root, no QML surface/integration), binary-safe archive round-trip and `0755` header mode, QML bundles still refusing `.so`, native install setting the execute bit, and the sandbox plan ending in `/app/bin/app` rather than quickshell.
+
+> **Verified live**: packed and installed `io.github.alice.nativehello` (a static ELF), then `astral app launch io.github.alice.nativehello` ran it through bwrap and printed `native astral app` with exit 0. The launch plan was also inspected with `--print-command`, which ends in `/app/bin/hello`.
+
+---
+
+# Astral Models — Forced Phoneme Alignment For Narration
+
+> [!NOTE]
+> **Issue**: narration lip-sync was derived from the WAV energy envelope (`closed/small/medium/wide`), so it knew when sound happened but not which phoneme.
+
+> **Fix**: the models server exposes `POST /api/v1/tts/align` (`models.infer.tts`) and the client SDK `align_narration`. The Zonos runtime adapter asks `/v2/phonemize` for IPA, sends one whitespace token per phoneme to `/v2/edit/align`, and returns per-phoneme intervals plus word timings. Validation rejects empty audio/text, non-finite or out-of-range intervals, and runtime alignment errors. The motion app adds an **Align narration** action; on success it stores `AudioClip.phonemes`, replaces the viseme track with real timings, maps IPA classes to mouth shapes, and writes both `visemes` and `phonemes` into the narration sidecar. When the runtime lacks alignment, the energy track stays.
+
+> **Tests** (TDD): runtime IPA tokenizer/alignment adapter paths; service validation and scope; API `POST /api/v1/tts/align`; client mock; motion project mapping/out-of-range refusal; app align action against a local align server, including the sidecar/HTML viseme output.
+
+> **Verified live** (`--script` + `--snap` headless motion window against a local alignment server): imported a 1 s WAV, status reads **`Aligned 5 phonemes`**, the narration clip is present, and the inspector shows the take. The live run used a local aligner stub with synthetic timings; real Zonos alignment is not available because no runtime binary/weights are installed in this tree.
+
+---
+
+# Astral Models — LAN Tenant-Scoped Tokens
+
+> [!NOTE]
+> **Issue**: every token was effectively single-tenant: `app_id` alone scoped voices, presets, casts, audit and quota, so two LAN hosts using the same app name could see or use each other's records.
+
+> **Fix**: tokens carry `tenant_id` (`--tenant`, default `local`). Authentication validates the tenant as a path-safe label and derives an effective app id (`tenant/app`; bare app for `local`), which every existing owner/scope filter already uses. The `token` table gained the column with a backward-compatible default; admin issuance and the repository carry it. Voices, presets, dialogue casts, audit rows and GPU usage are therefore tenant-isolated while packs/capabilities stay shared host resources.
+
+> **Tests** (TDD): effective-id and tenant-label unit tests; token repository tenant round-trip; an API test issues the same app in `acme` and `globex`, creates an Acme voice and preset, then proves Globex sees empty lists, cannot delete the preset, cannot synthesize with the voice, and sees no Acme audit rows.
+
+> **Verified live** (temp SQLite + running `modelsd`): tokens issued with `--tenant acme` and `--tenant globex` for the same app; Acme created a voice (`apps: ["acme/org.astral.voice"]`) and preset. Globex listed `[]` voices and `[]` presets, got `403 voice.not_authorized` deleting the Acme preset, and saw `[]` audit; Acme's audit rows carry `app_id: "acme/org.astral.voice"`. The isolation test also runs against the real schema/router.
+
+---
+
+# Astral Models — Multi-Speaker Dialogue Casts
+
+> [!NOTE]
+> **Issue**: the voice app could synthesize one take from one voice, but a conversation had to be stitched by hand outside the app.
+
+> **Fix**: `dialogue_cast` persistence plus `/api/v1/dialogue-casts` (`GET`/`POST`/`DELETE`) stores up to eight named speakers, each with a granted voice and optional matching preset; validation covers names, duplicates, voice grants, preset ownership and base-voice match. The client exposes list/create/delete. The voice app adds a Dialogue row (cast name, speaker name, Add speaker, Save cast), a selectable cast list, and `Read dialogue`: `Speaker: line` turns are synthesized sequentially with the speaker's voice/preset, joined by 0.25 s of silence into one WAV, autoplayed, and left for Play/Export. A failed turn removes the partial WAV and reports the speaker.
+
+> **Tests** (TDD): service validation/ownership/audit, SQLite speaker round-trip, API create/list/delete + duplicate 422, client mock, app cast save/select, a two-speaker script that issues two ordered TTS requests and yields a 0.65 s mixed WAV with two waveform peaks, and an error path that leaves no take, no peaks and no partial file.
+
+> **Verified live** (`spectacle` against a mock server): script `Ada: Hello` / `Sol: Hi there`, cast `Interview · 2 speakers`, status `Dialogue saved …`, two waveform peaks. Server log shows two sequential requests (`Hello`, then `Hi there`) and the produced WAV is 0.65 s (0.2 + 0.25 gap + 0.2). Audible autoplay was not verified.
+
+---
+
+# Astral Models — Named Voice Presets
+
+> [!NOTE]
+> **Issue**: the voice app could enroll a reference and synthesize with one global emotion/language, but there was no way to save and reuse a named delivery over a granted voice.
+
+> **Fix**: the server has `voice_preset` persistence and `/api/v1/voice-presets` (`GET`/`POST`/`DELETE`), validating the name, a granted base voice for `tts.clone.emotional@1`, known emotion and intensity `0..=1`, with owner-scoped listing/deletion and audit rows. The client exposes list/create/delete. The voice app shows a Presets row (create from the current voice/emotion/language, select, delete); selecting a preset drives the next TTS request's voice, language, emotion and intensity.
+
+> **Tests** (TDD): service validation/ownership/audit, SQLite round-trip per owner, API create/list/delete + unknown base 404, client mock, and app tests for create/select/delete, an error path leaving presets intact, and a TTS request that carries the preset's `fr_fr`/`happy`/0.6 values.
+
+> **Verified live** (`spectacle` against a mock server): the Presets row shows `Warm narrator · happy`; status `Preset saved`; selecting it and synthesizing shows `Saved …` with the waveform. The server log recorded `preset-create` and then `tts {"language":"fr_fr","segments":[… "emotion":"happy","intensity":0.6],"stream":true}`.
+
+---
+
+# Astral Models — TTS Streams PCM Into The Voice App
+
+> [!NOTE]
+> **Issue**: the server already forwarded PCM chunks, but the Rust client collected the whole body with `response.bytes()`, and the voice app requested a buffered WAV, so the take only appeared after the utterance finished (docs/ASTRAL-VOICE-APP.md §8.1 said streaming was "later").
+
+> **Fix**: `Client::synthesize_stream` returns a `TtsStream` whose `next_chunk()` yields each forwarded chunk with the provenance headers. The voice app's default path sends `format: pcm, stream: true`, decodes float32 samples across chunk boundaries, writes a 16-bit WAV incrementally, pushes a waveform peak per chunk, and pipes the raw bytes to `pw-cat` (aplay fallback). "Stop" cancels the stream, removes the partial WAV, and reports the cancellation; server errors and non-PCM responses leave no take. Background results now commit through the app handle, which also fixed stale status/waveform in a host that drives frames itself.
+
+> **Tests** (TDD): client chunk-order/provenance and 409 envelope tests; voice app streaming success, cancellation-before-first-chunk, server-error-without-take, and split-float/non-finite decoding; the existing buffered path still passes.
+
+> **Verified live** (`spectacle` on the running Rune window against a chunked mock server): mid-stream shows `Streaming…` with a growing waveform; after completion shows `Saved /tmp/astral-voice-stream-*.wav` with the full waveform. The server logged 8 chunks of 35,280 bytes at ~0.15 s intervals, and `cargo` produced a 141,164-byte WAV. Audible sink output was not verified (headless/no speaker assertion).
+
+---
+
+# Astral Models — Narration Drives The Character's Mouth
+
+> [!NOTE]
+> **Issue**: narration was audible but the character only ever held its expression mouth; docs/ASTRAL-MOTION-APP.md listed lip-sync as future work.
+
+> **Fix**: `AudioClip.mouth` now carries a viseme track analysed from the actual WAV PCM at 24 Hz (`closed`, `small`, `medium`, `wide` by normalised RMS). Import produces it; `write_to` stores it in the narration sidecar; `validate()` rejects out-of-range/unknown/out-of-order frames. Character clips overlapping the take render a mouth layer above the expression with a GSAP `set` per viseme, positioned by the character's `mouth_anchor`; silence keeps the baseline mouth. The preview also accepts `#t=<seconds>` so a capture can target a spoken moment.
+
+> **Tests** (TDD): a modulated WAV yields closed→wide→closed with a validated sidecar; unknown/outside visemes fail validation; the existing narration/import suites still pass.
+
+> **Verified live** (`lip_sync_demo` example, real Chromium preview of the exported project): at `#t=0.2` the demo character shows its closed smile; at `#t=1.0`, inside the voiced WAV region, the mouth is open (`/tmp/opencode/lip-sync-silent.png` / `-voiced.png`). The WAV and viseme frames are generated by the same import path the app uses.
+
+---
+
+# Astral Models — The Cartoon Pack Carries Body Poses
+
+> [!NOTE]
+> **Issue**: the landed `image.character.cartoon@1` pack carried a portrait and full-face expression overlays, but no body poses, so a character could change expression but never gesture (docs/ASTRAL-MOTION-APP.md §13).
+
+> **Fix**: the procedural renderer now emits `poses` (`arms-down`, `wave`, `point`) from the same rig geometry; the pack view and manifest carry them. The motion app stores `Character.poses`, a clip gains `pose`, the HTML stacks `portrait → pose → expression`, `project.validate()` refuses an unknown pose, the inspector offers pose chips, and the cartoon import writes `poses/*.svg` plus the manifest list. Imported rig poses go through the SVG sanitiser (`Project::import_pose`).
+
+> **Tests** (TDD): `models-infra` renders three distinct parseable poses; motion project tests assert layer order, unknown-pose refusal and sanitisation; the inspector test clicks a pose chip; the pack-import test checks `poses/wave.svg` and the stored map.
+
+> **Verified live** (`pose_preview` example renders the real renderer output): three panels show the same face with arms down, one arm waving, and one arm pointing at `/tmp/opencode/pose-preview.png`. Not yet exercised inside the Rune window because that needs a running local modelsd with an installed signed pack; the renderer proof is the same code path the API uses.
+
+---
+
+# Astral Plasma — The System Service Sits Behind A Metrics Singleton
+
+> [!NOTE]
+> **Issue**: `MetricsPort` was only an injected narrow facade, so the performance surface still received the live `SystemService`, the dashboard read `SystemService` for disk/uptime, and the dock popout imported it for uptime.
+>
+> **Fix**: `MetricsPort` is now a pure-Qt singleton carrying the full telemetry model (CPU/memory/swap/disk/GPU/battery/power/uptime/histories) plus `formatBytes`, `getGpuHistory`, `openSystemMonitor`, `registerClient`/`unregisterClient` and GPU selection. The shell fills 41 bindings from `SystemService`, supplies the callables, and mirrors `selectedGpuIndex` both ways (the performance tab writes it; the service may reset it). `AppHost` injects the singleton; the dashboard and dock popout read it.
+>
+> **Tests** (TDD): `tst_metrics_port.qml` now drives the singleton and the `getGpuHistory`/`gpuHistory` naming collision was resolved (property vs function); the performance telemetry, motion and lifecycle suites pass.
+>
+> **Verified live** (`spectacle`): the Performance tab renders live CPU/memory/GPU/battery telemetry through the port at **0 scene warnings** (the first run caught the missing `diskUsage` binding, now added). `make verify` is the gate.
+
+---
+
+# Astral Plasma — The Weather Service Sits Behind A Port
+
+> [!NOTE]
+> **Issue**: `WeatherService` imports Quickshell (`Process`/`Timer` fetching wttr.in), and the dashboard read it directly through `Kernel/services`, so the surface depended on a live shell service.
+>
+> **Fix**: `Host/WeatherPort.qml` is a pure-Qt read model (`temp`, `condition`, `weatherIcon`, `city`). The shell fills it from the live `WeatherService` and `AppHost` injects it as `weather`; `DashboardApp` forwards it to `DashboardTab`, which now reads `weather.*` with its existing static fallbacks and no longer imports `Kernel/services`.
+>
+> **Tests** (TDD): `tst_kernel_module_alias.qml` pins the port export, AppHost injection, the shell fill, and the dashboard's service-free read; the dashboard/host-avatar suites pass.
+>
+> **Verified live** (`spectacle`): the weather card renders the live `3°C Mist` through the port with **0 scene warnings**; the service keeps fetching in the shell. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Config Is Pure Qt, Persistence Lives In A Shell Adapter
+
+> [!NOTE]
+> **Issue**: `Config.qml` still carried `FileView`/`Process` persistence, `Quickshell.env` visibility defaults and `Quickshell.iconPath` lookup. The design layer no longer imported it, but the settings singleton itself could not load without the shell plugin.
+>
+> **Fix**: `Config.qml` is now a pure-Qt `Item` singleton (no Quickshell, no FileView/Process) that delegates through `persistence`, `iconResolver`, `runAvatarProcess` and `applySettings` wrappers. The new `ConfigPersistence.qml` owns the shipped/user `FileView`s and merge, the daemon `config write` process, env-derived initial visibility, icon lookup, systemd/desktop probes, and the per-operation avatar process; it fills `Config.settings` and the status properties. `Config.daemonBin` is filled from `Paths` by the adapter. The shell keeps the adapter alive with one reference.
+>
+> **Tests** (TDD, source contracts updated): `tst_settings_location` now asserts Config is pure and the adapter owns paths/save/apply/seed; `tst_host_avatar` and `tst_material_icon` point their source assertions at the adapter; `tst_dashboard_tabs` and `tst_shell_exit` follow the moved reconcile/exit calls. The full QML suite is green.
+>
+> **Verified live** (`quickshell` + `spectacle`): the dashboard renders from the adapter-loaded settings at **0 scene warnings**, and `theme setPreset nord` wrote `"preset": "nord"` to `~/.config/astral-plasma/settings.json` through the daemon process; the preset was restored afterwards. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Kernel Primitives Load Through Pure-Qt Token Shims
+
+> [!NOTE]
+> **Issue**: Switching app imports to `Astral.Kernel 1.0` made module-loaded primitives (`GlassSurface`, `AppUnavailableHint`) resolve `Theme`/`Colors` as uninstantiated types: 42 live scene warnings and undefined glass colours. A qmldir module cannot rely on a sibling directory's implicit singleton registration, and the real Theme/Colors import Quickshell, which the offscreen runner lacks.
+>
+> **Fix**: the module now registers pure-Qt `tokens/Theme.qml` and `tokens/Colors.qml` shims backed by `KernelTokens` (`Host/KernelTokens.qml`); the shell fills it from the live `Theme`/`Colors` with two early `Binding`s. Kernel components import `../tokens` instead of `../theme`, so the same component works in the shell (live tokens) and under `qml6` (undefined → the existing fallbacks). All 25 app import sites moved to `Astral.Kernel 1.0`, and the boundary linter again forbids the relative theme/component imports.
+>
+> **Tests** (TDD): `gen_qmldir.py --check` (52 types, shims registered), the full QML suite, and `tst_kernel_module_alias.qml`. The live run covers the actual failure mode.
+>
+> **Verified live** (`spectacle`): with apps importing the module, the Copilot window, launcher and dashboard all render through the shims with **0 scene warnings**; the token store is filled before they are created. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Launcher, Ai And Skills Close The Token Migration
+
+> [!NOTE]
+> **Issue**: The last three bundled apps still imported `Kernel/theme` — Launcher (plus `WallpaperCarousel`), Ai and Skills.
+>
+> **Fix**: each takes the injected `ThemePort` (`design` + `theme`/`colors` aliases with empty-object fallbacks); every token read moved and the theme imports are gone. The launcher is created by the shell with `design: themePort` and passes it to the wallpaper carousel; Ai is a declared component with a `themePort` binding; Skills is declared as a component and its settings host (`SkillsPage`) hands it the port. Guards that referenced the removed singleton became token checks.
+>
+> **Tests** (TDD): `tst_launcher_glass.qml` source assertions moved to the port token names; `tst_kernel_module_alias.qml` now asserts all three apps have no theme import, carry the port, and the shell/settings host binds it. Launcher, Ai, Skills and shell-exit suites pass.
+>
+> **Verified live** (`spectacle`): the launcher renders its search and app list, the AI tab renders live quota cards, and the Skills settings page renders the search/installer — **0 scene warnings** in all three. `make verify` is the gate.
+
+---
+
+# Astral Plasma — The Assistant Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `AssistantWindow`, `AssistantDrawer` and all eleven assistant components imported `Kernel/theme`; tokens were read as `Theme.*` / `Colors.*` across the window, drawer and chat parts.
+>
+> **Fix**: the port flows through the app's existing `AssistantContext` — the context gains `design` + `theme`/`colors` aliases, the window seeds it (and the shell installs a `Binding` before the window is created), the drawer takes `design` from the window, and each component reads `AssistantContext.theme`/`colors` with guarded aliases. Every token read moved, all theme imports are gone, and the two components that had never needed `AssistantContext` before gained their `import ".."`.
+>
+> **Tests** (TDD): `tst_assistant_drawer.qml` source assertions moved to `colors.*`/`theme.*`, and the component-only harness now seeds `AssistantContext.design` from the real singletons so the port resolves outside the shell; `tst_kernel_module_alias.qml` pins the window/drawer/context contract. The stream-watchdog suite passes.
+>
+> **Verified live** (`spectacle`): the Copilot window renders with the port — sessions, model bar, quick chips, chat input and header — with **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Workspaces Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `WorkspacesApp` still imported `Kernel/theme` for 74 token reads.
+>
+> **Fix**: the app takes the injected `ThemePort` (`design` + local `theme`/`colors` aliases with empty-object fallbacks), every token read moved, the theme import is gone, and singleton guards became token checks. The shell's declared `WorkspacesApp` component binds `design: themePort` at creation.
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` asserts no `Kernel/theme` import, the design port, and the shell binding; `tst_workspaces_tab` and `tst_workspaces_port` pass.
+>
+> **Verified live** (`spectacle`): the dashboard's Workspaces tab renders under the port — four desktop cards, active/empty states, find/search and overview actions — with **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Performance Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `PerformanceApp` still imported `Kernel/theme` for 78 token reads.
+>
+> **Fix**: the app takes the injected `ThemePort` (`design` + local `theme`/`colors` aliases with empty-object fallbacks), every token read moved, the theme import is gone, and guards that referenced the singleton now test the token itself. The shell's declared `PerformanceApp` component binds `design: themePort` at creation.
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` asserts the app has no `Kernel/theme` import, carries the design port, and the shell binds it; `tst_performance_tab_motion.qml` now counts `duration: theme.*` as the motion-token contract; the telemetry, lifecycle and system-monitor suites pass.
+>
+> **Verified live** (`spectacle`): the dashboard's Performance tab renders live telemetry under the port — CPU 23 %, memory 48 %, both GPUs, battery, load graph — with **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Media Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `MediaApp` still imported `Kernel/theme` for 52 token reads.
+>
+> **Fix**: the app takes the injected `ThemePort` (`design` + local `theme`/`colors` aliases with empty-object fallbacks), every token read moved, the theme import is gone, and the guards that referenced the removed singleton now test the token itself. The shell's declared `MediaApp` component binds `design: themePort` at creation, so the first frame is themed.
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` asserts the app has no `Kernel/theme` import, carries the design port, and the shell binds it; the media suites (`tst_media_tab_layout`, `tst_media_seek_progress`, `tst_media_port`, `tst_media_avatar`, `tst_media_art_budget`, `tst_cyberpunk_media_cover`) pass.
+>
+> **Verified live** (`spectacle`): the dashboard's Media tab renders under the port (cyberpunk cover art, transport, "No Media Playing"); **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Downloads Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `DownloadsApp` and `DownloadSettingsPanel` still imported `Kernel/theme` for 129 token reads (36 + 93).
+>
+> **Fix**: both take the injected `ThemePort` — `DownloadsApp.design` from the host, `DownloadSettingsPanel.design` from the app — with local `theme`/`colors` aliases and empty-object fallbacks. All token reads moved, the theme imports are gone, guards that referenced the removed singleton were rewritten to token-undefined checks, and the `true ? token : fallback` leftovers were replaced with real guards. The shell's declared `DownloadsApp` component now binds `design: themePort` at creation, so the first frame is themed instead of flashing undefined colours.
+>
+> **Live bug found and fixed**: opening the dashboard's Downloads tab showed a blank pane. `mountAllTabs()` was a no-op and the panes' `onVisibleChanged` was attached to their always-visible inner item, so a tab opened after startup never mounted its app. It now mounts the active pane when the dashboard is shown, and each pane mounts itself when selected (hidden panes stay unmounted); `tst_dashboard_tabs.qml` pins it.
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` asserts both Downloads files have no `Kernel/theme` import and carry the design port; `tst_downloads_tab.qml` reads the new `theme.animExpressive*` names; the downloads suites and dashboard tabs suite pass.
+>
+> **Verified live** (`spectacle`): the dashboard Downloads tab renders the manager (Finished 1, segments, empty state, IDLE ledger) under the port, and the standalone Downloads window renders the same; **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — Dashboard Reads The Design Port
+
+> [!NOTE]
+> **Issue**: `DashboardApp` and `DashboardTab` still imported `Kernel/theme` for 123 token reads, so the second-largest surface remained coupled to the kernel directory (the Overview was the first port consumer).
+>
+> **Fix**: the app host now supplies the port. `DashboardApp` derives `design` from `appHost.design` (`theme`/`colors` aliases with empty-object fallbacks), every `Theme.`/`Colors.` read in both files goes through those aliases, `DashboardTab` receives `design: root.design`, and its unused `Kernel/services` import is gone. The relative avatar asset literals remain (they are files, not imports).
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` now also asserts Dashboard and DashboardTab have no `Kernel/theme` import and take the design port; `tst_host_avatar.qml` reads the new `theme.defaultHostAvatar` guard. `tst_dashboard_tabs`, `tst_dashboard_fusion`, `tst_dashboard_cards`, `tst_dashboard_motion`, `tst_dashboard_calendar_app_picker` and the host-avatar suite pass.
+>
+> **Verified live** (`spectacle`): the dashboard renders with live weather, system card, calendar and media panel under the port; startup has **0 scene warnings**. `make verify` is the gate.
+
+---
+
+# Astral Plasma — The Module URI Lands For The Reference App, With Tokens Through A Port
+
+> [!NOTE]
+> **Issue**: Every embedded app reached into the kernel by relative path (`import "../../Kernel/theme"`, `".../Kernel/components"`), so a kernel directory move was an app change. The `Astral.Kernel` module promised in P1 was still deferred, and theme tokens had no injectable boundary.
+>
+> **Fix**:
+> 1. **`modules/Astral/Kernel/qmldir`** (50 types, generated by `scripts/gen_qmldir.py`; `--check` is a drift gate) exports the design **components** and motion primitives under `module Astral.Kernel`. Theme, Colors, Config, services and Host are excluded on purpose: a qmldir eagerly compiles its singleton entries, and the offscreen runner (`qml6`) has no Quickshell plugin, so including them fails every suite that loads an app (measured: `Type AiActivityService unavailable ... quickshell-coreplugin not found`).
+> 2. **`ThemePort`** (`Host/ThemePort.qml`: `theme`, `colors`, `available`) is filled by the shell from the live `Theme`/`Colors`, injected by `AppHost` as `design`. The Overview is the reference consumer: it imports `Astral.Kernel` for primitives and reads every token from the port, with empty-object fallbacks so bindings stay defined before injection.
+> 3. **A global import switch was attempted and reverted with evidence**: replacing the relative theme/components imports in all 25 app files makes qml6 suites fail on the module's eager singleton compile, and source-loaded apps resolved `Theme`/`Colors` to uninstantiated types (undefined glass colours). The remaining apps therefore migrate one at a time with their token reads, not by a sed across the tree.
+> 4. **Real regressions found by the live run and fixed**: `Colors` imported `services` while two services import `Colors` — a cycle that could hand a surface a partially constructed palette; the shell now supplies `aiActivity`, and `Colors` no longer imports services. `Colors.aiActive`/`aiActivityIntensity` type-guard it, both cover rings type-guard `MprisMedia.isPlaying`, the Assistant's nine components import their own `AssistantContext`, the Downloads inspector null-guards its service, and a dead `import "launcher"` is gone.
+>
+> **Tests** (TDD): `tests/tst_kernel_module_alias.qml` pins the module qmldir, the exclusion of eager kernel singletons, `ThemePort` export/fields, `AppHost.design`, the shell fill, the Overview's module import and port-only token reads, the no-services-import rule for `Colors`, and the AI activity injection. `scripts/gen_qmldir.py --check` and `check_app_boundaries.py` are clean.
+>
+> **Verified live** (`quickshell` + `spectacle`): the shell loads the module URI, the Overview renders the live window grid with thumbnails, and the only startup warnings are the pre-existing environment ones (Qt package rebuild note, notification server) — no scene or token warnings. `make verify` is the gate. **Not done yet**: the other apps still import `Kernel/theme`; each moves when its tokens move to the port.
+
+---
+
+---
+
+# Astral Models — The Cartoon Is Shaped By The Photo, And Expressions Cover The Face
+
+> [!NOTE]
+> **Issue**: Photo→cartoon transferred only colours: every subject got the same head, eye spacing and hair silhouette. Expressions were mouth-only overlays, and the motion app saved them without ever using them.
+>
+> **Fix**:
+> 1. **Geometry from the photo.** The skin mask measures head width; the dark clusters inside the upper face measure eye spacing and eye size; the hair mask measures hair volume. The portrait and the expression overlays share those coordinates (`Geometry::for_look`), so a wide round face and a narrow long face render differently.
+> 2. **Palette was misreading thin hair bands.** Three global clusters missed a yellow headband on a dark studio backdrop and returned dark edge pixels. The palette now takes four clusters for the skin tone, then measures hair and shirt with region clustering that excludes the backdrop and the skin — a headband is sampled where it actually is.
+> 3. **Full-face expressions.** Each overlay erases the portrait's eyes and mouth in the subject's skin tone, then draws its own eyes, brows, mouth, and extras (`sad` has a tear, `laugh` has closed eyes and teeth). A frown no longer sits over a smile.
+> 4. **Vision attributes.** The optional endpoint now also returns `face_shape`, `eye_spacing`, `eye_size`, and `hair_volume`, which the renderer applies through the same multipliers. Fixed in passing: "long blonde hair" kept the style at short because only the exact phrase "long hair" was matched.
+> 5. **Expressions are usable.** A cartoon import stores its overlay markup on the character; a character clip carries an optional `expression`; the inspector offers the pack's expressions; the HTML layers it in `.character-stack`; validation refuses an id the character does not own.
+>
+> **Tests** (TDD): `cartoon` geometry (wide vs close eyes measure in the right direction), thin-band palette regression, prompt shaping, every expression parses with `usvg` and draws eyes, hair-style parsing; `vision` geometry-to-prompt mapping; motion `expression` composition, unknown-expression refusal, import map, and an inspector click that sets the clip's overlay. Models 143 passed, motion 26 + 9 passed, clippy clean on both.
+>
+> **Verified live** (`modelsd` + `spectacle`/`rsvg-convert`): the real avatar photo now samples skin `#8c593b`, hair `#dbb560`, shirt `#a63a56` (before the palette fix it sampled a dark edge colour as skin); the geometry render uses its narrow face, close large eyes and golden band. Compositing `sad` and `laugh` over it shows the erased smile, frown/tear and closed-eye grin. A local stub vision endpoint received the request with `Authorization: Bearer …` and a 30 KB body containing a PNG data URL; its `round/wide/large/voluminous` reply produced `scale(1.120 1)`, long side hair, glasses, pale skin and red shirt. **Not verified**: a real third-party vision provider — no credentials exist in this environment; the integration path was proven against a local stub.
+
+---
+
+# Astral Plasma — The Overview Reads The Shell's Windows Through A Port
+
+> [!NOTE]
+> **Issue**: The Overview moved into `modules/Astral/Apps/Overview/` and loads through `AppHost`, but it still read `WindowService` and `Config` directly. The app contract (spec §6.2, C.18) says a surface reads injected models, so the migration was structurally incomplete and the boundary linter would not let it stay.
+>
+> **Fix**: the app now reads the injected `SessionPort` (`sessionWindows`, `sessionInstalledApps`, `sessionThumbnails`, `activateWindow`/`closeWindow`/`launchApp`, thumbnail start/stop/refresh) and `ShellState`; actions leave through `SurfaceBroker` with `from` attribution (`overview.close`, `launcher.open`, `shell.exit`), falling back to the raw bus only in a standalone host. `WindowService` and `Config` imports are gone. A port-migration slip was also corrected: focus restore now requires `!shellState.commandLauncherVisible`, matching the pre-migration condition.
+>
+> **Correction to the earlier diagnosis**: the spec claimed a Loader-loaded app receives its own `WindowService`/`Config` singleton. Re-probed on the migrated surface, `WindowService.windows.length` and `session.windows.length` read the same values while windows opened (`5`, then `6`), and IPC `theme setPreset nord` moved both `Config.themePreset` and the injected `shellState.themePreset` from `catppuccin` to `nord`. The imports share the shell's singletons; the port is the right boundary because it decouples apps from kernel services and makes standalone tests possible, not because the import was a duplicate. Spec C.9/C.10 now carry the correction.
+>
+> **Tests** (TDD): `tests/tst_surface_broker.qml` (allowlisted caller tagged with `from`, unknown app denied, unsupported intent reported, surface registry, mount/activate delegation refused for unknown apps) and `tests/tst_overview_apphost.qml` (manifest/index entry, shell Component, AppHost ownership, SessionPort-driven windows, no kernel-service import). `tst_active_apps_overview_wiring.qml` fails if the surface reads `WindowService.windows`/`activateWindow`, drops the port-driven thumbnail cycle, or restores focus while the launcher is taking it.
+>
+> **Verified live** (`spectacle`, real desktop): with windows open, the migrated overview shows **5 Active** and thumbnails for Lutris, OpenCode, NetEase Cloud Music, Steam, and Dolphin; with none it shows the empty invitation. `make test`, `make test-apps` (all 10 app manifests), and `make platform-e2e` are green.
+
+---
+
 # Astral Plasma — Downloads: A Real Window, Per-Task Parts, And A Safe Stop
 
 > [!NOTE]
@@ -3435,3 +3762,83 @@ the updater cannot assemble a real zsync URL until the next release contains the
 `.zsync` asset.
 
 
+
+## Gemini quota is read only through the official Antigravity CLI
+
+Antigravity's published quota is per model group: the Gemini group shares one
+five-hour and one weekly meter; Free/AI Plus receive the weekly meter, Pro/Ultra
+receive both, and there is no monthly meter. The shell previously fetched this
+from Google's undocumented Cloud Code endpoints with a spoofed
+`antigravity/cli/...` User-Agent, refreshed Antigravity's OAuth token itself, and
+rendered a guessed "Google AI Pro" plan. That is an account-enforcement risk, not
+just a data-fidelity risk.
+
+The quota path now invokes the official CLI only:
+
+```
+BROWSER=/bin/false DISPLAY=unset WAYLAND_DISPLAY=unset \
+  agy --output-format json -p=/quota
+```
+
+The parser accepts only the `Gemini Models` group and only `5h` / `weekly`
+buckets with a `remainingFraction`. It ignores monthly buckets, rejects the
+windowless per-model shape instead of collapsing it to one bar, treats a missing
+remaining value as unknown (never 100%), and keeps the worst value if a window is
+duplicated. The plan badge is removed because the official payload carries no
+tier. The shell no longer refreshes Antigravity tokens during account switching;
+`agy` owns that exchange.
+
+The UI now says why a provider is unavailable instead of showing a blank card,
+suppresses "Pay-as-you-go" on authentication/CLI failures, shows weekly-only
+accounts, and marks an inactive account preview as "Switch to this account to
+refresh its quota" rather than borrowing the active account's numbers.
+
+Live proof (local, not committed): the wrapper log
+`/tmp/opencode/agy-calls.log` records exactly the environment and argv above;
+`./bin/astral-plasma ai status` returns `plan_type: null`, only `5h` and
+`weekly`, and empty windows for inactive accounts. A forced CLI failure returns
+`Antigravity CLI did not return quota — open Antigravity and run /usage` with no
+windows. `strings bin/astral-plasma` contains no `antigravity/cli`,
+`daily-cloudcode-pa`, `loadCodeAssist`, or `retrieveUserQuotaSummary` strings.
+`/tmp/opencode/ai-popout-policy.png` and `/tmp/opencode/ai-dashboard-policy.png`
+show the live popout and dashboard: two Gemini meters, no monthly window, no plan
+badge, and "Official Antigravity CLI (/usage)" as the discovery source.
+`make test` passes (Rust + every QML suite + app boundaries).
+
+## Gemini sign-in is delegated to the official CLI
+
+The last piece of in-shell Antigravity OAuth was the "Sign in with Google"
+button: it ran a local loopback OAuth server, opened Google's consent screen with
+Antigravity's embedded client material, exchanged the code at
+`oauth2.googleapis.com/token`, fetched the profile, and wrote the resulting
+account. That still impersonated the Antigravity client even though it was
+user-initiated.
+
+Sign-in now opens the official CLI in the user's terminal
+(`<terminal> -e agy`). The shell never sees a Google consent screen, never holds
+the Antigravity client secret, and never exchanges an authorization code.
+`Daemon`'s `ai login` command is retained as a compatibility stub that prints the
+official-CLI instruction and exits non-zero; the shell no longer calls it.
+
+An account added or re-authenticated in `agy` is mirrored into the shell's account
+store from the live keyring token on the next snapshot, so the account switcher
+still lists it. The mirror is local-only and writes owner-only files
+(`sync_gemini_account_from_token`). This closes the gap that would otherwise make
+a CLI-added account invisible to the switcher.
+
+Background polling now defaults to 15 minutes (options 5 / 10 / 15 / 30 / 60) and
+the live settings file was moved from 5 to 15. Opening the AI surface still
+refreshes on demand.
+
+Live proof (local, not committed): `strings bin/astral-plasma` reports zero
+matches for `antigravity/cli`, `daily-cloudcode-pa`, `loadCodeAssist`,
+`retrieveUserQuotaSummary`, `oauth2.googleapis.com`,
+`accounts.google.com/o/oauth2`, `client_secret`, and `response_type=code`.
+`./bin/astral-plasma ai login gemini` prints "Gemini sign-in is handled by the
+official Antigravity CLI" and exits 1. `./bin/astral-plasma ai refresh` returns
+only `5h` / `weekly` with `plan_type: null`, and rewrites the account flags and
+`.antigravity_last_active` to the account `agy` is actually using. The settings
+page capture `/tmp/opencode/ai-settings-policy.png` shows "Gemini via the official
+agy CLI" and the two group meters with no guessed plan badge.
+`daemon/tests/test_ai_quota_self_contained.rs` pins CLI-account import,
+deduplication, active-flag changes, and 0600 permissions. `make test` passes.

@@ -17,32 +17,45 @@ fn test_pushed_window_list_round_trip() {
     store_pushed_window_list(r#"[{"id":"abc","title":"Terminal"}]"#);
     let (age, json) = pushed_window_list().expect("a stored push must be readable");
     assert!(age.as_secs() < 5, "a fresh push must report a small age");
-    assert!(json.contains("\"title\":\"Terminal\""), "payload must round-trip");
+    assert!(
+        json.contains("\"title\":\"Terminal\""),
+        "payload must round-trip"
+    );
 }
 
 #[test]
 fn test_only_recent_pushes_answer_a_query() {
     assert!(push_is_fresh(std::time::Duration::from_millis(0)));
     assert!(push_is_fresh(std::time::Duration::from_millis(1500)));
-    assert!(!push_is_fresh(std::time::Duration::from_secs(30)),
-        "a stale push must not be reused as if it were current");
+    assert!(
+        !push_is_fresh(std::time::Duration::from_secs(30)),
+        "a stale push must not be reused as if it were current"
+    );
 }
 
 #[test]
 fn test_query_prefers_the_push_over_scripting() {
-    let source = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/src/infrastructure/kwin_adapter.rs"),
-    )
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/infrastructure/kwin_adapter.rs"
+    ))
     .expect("kwin_adapter.rs must be readable");
-    assert!(source.contains("pushed_window_list()"),
-        "query_windows must consult the pushed list before scripting KWin");
-    assert!(source.contains("query_windows_via_script"),
-        "the scripting query must remain as the cold-start fallback");
+    assert!(
+        source.contains("pushed_window_list()"),
+        "query_windows must consult the pushed list before scripting KWin"
+    );
+    assert!(
+        source.contains("query_windows_via_script"),
+        "the scripting query must remain as the cold-start fallback"
+    );
 
-    let events = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/src/application/watch_events.rs"),
-    )
+    let events = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/application/watch_events.rs"
+    ))
     .expect("watch_events.rs must be readable");
-    assert!(events.contains("store_pushed_window_list"),
-        "the UpdateWindowList D-Bus handler must cache the pushed list");
+    assert!(
+        events.contains("store_pushed_window_list"),
+        "the UpdateWindowList D-Bus handler must cache the pushed list"
+    );
 }

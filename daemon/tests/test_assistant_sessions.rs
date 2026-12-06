@@ -52,22 +52,22 @@ fn test_save_and_get_session() {
         provider: Some("gemini".to_string()),
         model: Some("gemini-2.5-flash".to_string()),
         harness: Some("pi".to_string()),
-        messages: vec![
-            ChatMessage {
-                id: "m1".to_string(),
-                role: "user".to_string(),
-                content: "Hello!".to_string(),
-                images: vec![],
-                files: vec![],
-                tool_calls: vec![],
-                timestamp: 1000,
-            }
-        ],
+        messages: vec![ChatMessage {
+            id: "m1".to_string(),
+            role: "user".to_string(),
+            content: "Hello!".to_string(),
+            images: vec![],
+            files: vec![],
+            tool_calls: vec![],
+            timestamp: 1000,
+        }],
     };
 
     svc.save_session(&session).expect("Failed to save session");
 
-    let loaded = svc.get_session("session_abc").expect("Failed to load session");
+    let loaded = svc
+        .get_session("session_abc")
+        .expect("Failed to load session");
     assert_eq!(loaded.id, "session_abc");
     assert_eq!(loaded.title, "Test Session");
     assert_eq!(loaded.messages.len(), 1);
@@ -140,9 +140,14 @@ fn test_delete_session_and_active_session_cleanup() {
     };
 
     svc.save_session(&s).unwrap();
-    assert_eq!(svc.get_active_session_id(), Some("session_to_delete".to_string()));
+    assert_eq!(
+        svc.get_active_session_id(),
+        Some("session_to_delete".to_string())
+    );
 
-    let deleted = svc.delete_session("session_to_delete").expect("Failed to delete");
+    let deleted = svc
+        .delete_session("session_to_delete")
+        .expect("Failed to delete");
     assert!(deleted);
 
     // Should no longer exist

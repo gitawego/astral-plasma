@@ -2,9 +2,10 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import "motion"
-import "../theme"
+import "../tokens"
 import "../services"
-import "../config"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -124,8 +125,8 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width * 0.50
                 height: width
-                scale: (AudioVisualizer.active && Config.dashboardVisible && Config.activeDashboardTab === "media" && AudioVisualizer.displayBeat > 0.05)
-                       ? (1.0 + Math.min(0.05, AudioVisualizer.displayBeat * 0.05))
+                scale: (AudioPort.active && KernelSettings.dashboardVisible && KernelSettings.activeDashboardTab === "media" && AudioPort.displayBeat > 0.05)
+                       ? (1.0 + Math.min(0.05, AudioPort.displayBeat * 0.05))
                        : 1.0
 
                 Behavior on scale {

@@ -32,9 +32,13 @@ pub const RATE_BURST: u32 = 40;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
-    Allow { permission: &'static str },
+    Allow {
+        permission: &'static str,
+    },
     /// The method exists but the app has not been granted what it needs.
-    Deny { permission: &'static str },
+    Deny {
+        permission: &'static str,
+    },
     /// No such method: the app is asking for something the platform does not offer.
     Unsupported,
     /// Too many calls in the last second.
@@ -68,9 +72,15 @@ impl AuditEntry {
     /// One line, stable shape: `at app method outcome [reason]`.
     pub fn line(&self) -> String {
         if self.reason.is_empty() {
-            format!("{} {} {} {}", self.at_ms, self.app_id, self.method, self.outcome)
+            format!(
+                "{} {} {} {}",
+                self.at_ms, self.app_id, self.method, self.outcome
+            )
         } else {
-            format!("{} {} {} {} {}", self.at_ms, self.app_id, self.method, self.outcome, self.reason)
+            format!(
+                "{} {} {} {} {}",
+                self.at_ms, self.app_id, self.method, self.outcome, self.reason
+            )
         }
     }
 }
@@ -144,8 +154,18 @@ mod tests {
     #[test]
     fn a_granted_method_is_allowed() {
         let mut limiter = RateLimiter::new(0);
-        let decision = authorize("session.windows", &granted(&["windows.read"]), &mut limiter, 0);
-        assert_eq!(decision, Decision::Allow { permission: "windows.read" });
+        let decision = authorize(
+            "session.windows",
+            &granted(&["windows.read"]),
+            &mut limiter,
+            0,
+        );
+        assert_eq!(
+            decision,
+            Decision::Allow {
+                permission: "windows.read"
+            }
+        );
         assert_eq!(decision.status(), "applied");
     }
 
@@ -153,7 +173,12 @@ mod tests {
     fn declaring_is_not_granting() {
         let mut limiter = RateLimiter::new(0);
         let decision = authorize("session.windows", &granted(&[]), &mut limiter, 0);
-        assert_eq!(decision, Decision::Deny { permission: "windows.read" });
+        assert_eq!(
+            decision,
+            Decision::Deny {
+                permission: "windows.read"
+            }
+        );
         assert_eq!(decision.status(), "denied");
     }
 
@@ -164,6 +189,41 @@ mod tests {
             authorize("shell.exit", &granted(&["windows.read"]), &mut limiter, 0),
             Decision::Unsupported
         );
+    }
+
+    #[test]
+    fn models_files_and_secrets_have_no_broker_method() {
+        let mut limiter = RateLimiter::new(0);
+        let permissions = granted(&[
+            "models.admin",
+            "models.infer.tts",
+            "files.read:/home",
+            "files.write:/home",
+            "secrets:default",
+        ]);
+        for method in [
+            "models.tts",
+            "models.voices",
+            "models.admin",
+            "files.read",
+            "files.write",
+            "secrets.read",
+            "keyring.read",
+        ] {
+            assert_eq!(
+                permission_for(method),
+                None,
+                "{method} must not be catalogued"
+            );
+            assert_eq!(
+                authorize(method, &permissions, &mut limiter, 0),
+                Decision::Unsupported,
+                "{method} must never be forwarded"
+            );
+        }
+        assert!(!METHODS
+            .iter()
+            .any(|(method, _)| method.starts_with("models.")));
     }
 
     #[test]
@@ -181,7 +241,8 @@ mod tests {
         let permissions = granted(&["windows.read"]);
         let mut allowed = 0;
         for _ in 0..(RATE_BURST + 10) {
-            if authorize("session.windows", &permissions, &mut limiter, 0) != Decision::RateLimited {
+            if authorize("session.windows", &permissions, &mut limiter, 0) != Decision::RateLimited
+            {
                 allowed += 1;
             }
         }
@@ -189,7 +250,9 @@ mod tests {
         // A second later the bucket has refilled by the per-second rate.
         let mut allowed_after = 0;
         for _ in 0..RATE_LIMIT_PER_SECOND {
-            if authorize("session.windows", &permissions, &mut limiter, 1000) != Decision::RateLimited {
+            if authorize("session.windows", &permissions, &mut limiter, 1000)
+                != Decision::RateLimited
+            {
                 allowed_after += 1;
             }
         }
@@ -218,9 +281,19 @@ mod tests {
             outcome: "denied",
             reason: "needs windows.control".to_string(),
         };
-        assert_eq!(entry.line(), "42 io.github.alice.clock session.activate denied needs windows.control");
-        let ok = AuditEntry { reason: String::new(), outcome: "applied", ..entry };
-        assert_eq!(ok.line(), "42 io.github.alice.clock session.activate applied");
+        assert_eq!(
+            entry.line(),
+            "42 io.github.alice.clock session.activate denied needs windows.control"
+        );
+        let ok = AuditEntry {
+            reason: String::new(),
+            outcome: "applied",
+            ..entry
+        };
+        assert_eq!(
+            ok.line(),
+            "42 io.github.alice.clock session.activate applied"
+        );
     }
 
     #[test]

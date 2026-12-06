@@ -525,7 +525,10 @@ pub fn vad_segments_to_frames(
     if !any || last < first {
         return None;
     }
-    Some((first.min(total_frames.saturating_sub(1)), last.min(total_frames.saturating_sub(1))))
+    Some((
+        first.min(total_frames.saturating_sub(1)),
+        last.min(total_frames.saturating_sub(1)),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -705,7 +708,11 @@ impl SilenceDetector {
 
     /// Feeds one frame and reports what the detector concluded.
     pub fn push(&mut self, level: f32) -> SilenceDecision {
-        let level = if level.is_finite() && level > 0.0 { level } else { 0.0 };
+        let level = if level.is_finite() && level > 0.0 {
+            level
+        } else {
+            0.0
+        };
         self.frames_seen += 1;
 
         // Follow the utterance with a decaying peak and the room with a low
@@ -925,7 +932,6 @@ pub fn resolve_effective_language(
     normalize_language(fallback)
 }
 
-
 /// Resolves a locale string such as `de_DE.UTF-8@euro` to `de`.
 ///
 /// Unknown or unsupported tags yield `None` rather than a guess, so the caller
@@ -1116,7 +1122,8 @@ pub const SENSEVOICE_MODEL_URL: &str = "https://huggingface.co/csukuangfj/sherpa
 pub const SENSEVOICE_TOKENS_URL: &str = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt";
 pub const SENSEVOICE_MODEL_SIZE_BYTES: u64 = 239_233_841;
 pub const SENSEVOICE_TOKENS_SIZE_BYTES: u64 = 315_894;
-pub const SENSEVOICE_TOTAL_SIZE_BYTES: u64 = SENSEVOICE_MODEL_SIZE_BYTES + SENSEVOICE_TOKENS_SIZE_BYTES;
+pub const SENSEVOICE_TOTAL_SIZE_BYTES: u64 =
+    SENSEVOICE_MODEL_SIZE_BYTES + SENSEVOICE_TOKENS_SIZE_BYTES;
 
 static SENSEVOICE_ENTRY: ModelEntry = ModelEntry {
     id: SENSEVOICE_SMALL_ID,
@@ -1137,12 +1144,30 @@ pub fn sherpa_model_descriptors() -> Vec<ModelDescriptor> {
 /// Languages supported by SenseVoice-Small.
 pub fn sherpa_language_options() -> Vec<LanguageOption> {
     vec![
-        LanguageOption { code: "auto".to_string(), label: "Auto-detect".to_string() },
-        LanguageOption { code: "zh".to_string(), label: "中文 (Chinese)".to_string() },
-        LanguageOption { code: "en".to_string(), label: "English".to_string() },
-        LanguageOption { code: "ja".to_string(), label: "日本語 (Japanese)".to_string() },
-        LanguageOption { code: "ko".to_string(), label: "한국어 (Korean)".to_string() },
-        LanguageOption { code: "yue".to_string(), label: "粤语 (Cantonese)".to_string() },
+        LanguageOption {
+            code: "auto".to_string(),
+            label: "Auto-detect".to_string(),
+        },
+        LanguageOption {
+            code: "zh".to_string(),
+            label: "中文 (Chinese)".to_string(),
+        },
+        LanguageOption {
+            code: "en".to_string(),
+            label: "English".to_string(),
+        },
+        LanguageOption {
+            code: "ja".to_string(),
+            label: "日本語 (Japanese)".to_string(),
+        },
+        LanguageOption {
+            code: "ko".to_string(),
+            label: "한국어 (Korean)".to_string(),
+        },
+        LanguageOption {
+            code: "yue".to_string(),
+            label: "粤语 (Cantonese)".to_string(),
+        },
     ]
 }
 
@@ -1294,7 +1319,9 @@ impl VoiceSettings {
                 self.model = trimmed.to_string();
             }
         }
-        if self.engine == SHERPA_ENGINE_ID && (self.model == DEFAULT_MODEL_ID || !is_known_model(&self.model)) {
+        if self.engine == SHERPA_ENGINE_ID
+            && (self.model == DEFAULT_MODEL_ID || !is_known_model(&self.model))
+        {
             self.model = SENSEVOICE_SMALL_ID.to_string();
         } else if !is_known_model(&self.model) {
             self.model = DEFAULT_MODEL_ID.to_string();
@@ -1325,7 +1352,6 @@ impl VoiceSettings {
             .clamp(MIN_SILENCE_HANGOVER_MS, MAX_SILENCE_HANGOVER_MS);
         self
     }
-
 
     /// Hard cap on one utterance, in milliseconds.
     pub fn max_utterance_ms(&self) -> u64 {
@@ -1477,7 +1503,9 @@ impl VoiceSessionConfig {
             },
             continuous: settings.continuous,
             silence_hangover_ms: if settings.auto_finalize {
-                if settings.continuous && settings.silence_hangover_ms == DEFAULT_SILENCE_HANGOVER_MS {
+                if settings.continuous
+                    && settings.silence_hangover_ms == DEFAULT_SILENCE_HANGOVER_MS
+                {
                     800
                 } else {
                     settings.silence_hangover_ms
@@ -1529,8 +1557,12 @@ impl VoiceSessionConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum VoiceEvent {
-    StateChanged { state: VoiceState },
-    Level { rms: f32 },
+    StateChanged {
+        state: VoiceState,
+    },
+    Level {
+        rms: f32,
+    },
     /// Install progress as a bare fraction (`{"type":"Progress","payload":0.42}`).
     ///
     /// A newtype on purpose: the UI reads `payload` as a number, so the value has
@@ -1538,7 +1570,9 @@ pub enum VoiceEvent {
     /// object (`{"rms":0.42}`) that no progress bar could read - which is how a
     /// 1.5 GiB download sat at 0% and then jumped to "downloaded".
     Progress(f32),
-    Partial { text: String },
+    Partial {
+        text: String,
+    },
     /// Stabilized words/tokens committed by LocalAgreement during continuous dictation.
     Commit {
         sentence_id: u64,
@@ -1573,8 +1607,13 @@ pub enum VoiceEvent {
     /// `VoiceState`: the utterance continues and still produces a `Final`.
     /// Unknown variants are ignored by older QML event switches, so this is
     /// forward-compatible. Carries a human-readable remediation.
-    Warning { message: String },
-    Error { message: String, recoverable: bool },
+    Warning {
+        message: String,
+    },
+    Error {
+        message: String,
+        recoverable: bool,
+    },
 }
 
 impl VoiceEvent {
@@ -1645,7 +1684,11 @@ impl SetupGap {
 /// A missing engine is reported ahead of a missing model, because installing the
 /// engine is the step the user has to take first -- telling them to download
 /// 1.5 GiB for an engine that isn't there would be a dead end.
-pub fn setup_gap_for(engine_available: bool, model_present: bool, has_audio_source: bool) -> SetupGap {
+pub fn setup_gap_for(
+    engine_available: bool,
+    model_present: bool,
+    has_audio_source: bool,
+) -> SetupGap {
     if !engine_available {
         return SetupGap::EngineMissing;
     }
@@ -1770,7 +1813,6 @@ pub struct VoiceStatus {
     pub capabilities: EngineCapabilities,
 }
 
-
 // ---------------------------------------------------------------------------
 // Installing the engine
 //
@@ -1818,7 +1860,6 @@ impl PackageManager {
     }
 }
 
-
 /// Which package manager a distribution uses, from the text of `/etc/os-release`.
 ///
 /// Both `ID` and `ID_LIKE` are read, because derivatives inherit their family
@@ -1841,15 +1882,34 @@ pub fn package_manager_for_os_release(os_release: &str) -> PackageManager {
     let has = |ids: &[&str]| families.iter().any(|family| ids.contains(&family.as_str()));
 
     if has(&[
-        "arch", "cachyos", "manjaro", "endeavouros", "garuda", "artix", "arcolinux",
+        "arch",
+        "cachyos",
+        "manjaro",
+        "endeavouros",
+        "garuda",
+        "artix",
+        "arcolinux",
     ]) {
         PackageManager::Pacman
     } else if has(&[
-        "debian", "ubuntu", "pop", "linuxmint", "raspbian", "elementary", "zorin", "kali",
+        "debian",
+        "ubuntu",
+        "pop",
+        "linuxmint",
+        "raspbian",
+        "elementary",
+        "zorin",
+        "kali",
     ]) {
         PackageManager::Apt
     } else if has(&[
-        "fedora", "rhel", "centos", "rocky", "almalinux", "ol", "amzn",
+        "fedora",
+        "rhel",
+        "centos",
+        "rocky",
+        "almalinux",
+        "ol",
+        "amzn",
     ]) {
         PackageManager::Dnf
     } else if has(&[
@@ -2235,7 +2295,10 @@ mod tests {
     #[test]
     fn source_args_omit_sink_property() {
         let args = pw_record_args(CaptureTarget::Source, SPEECH_SAMPLE_RATE, 1, 32);
-        assert!(!args.iter().any(|a| a == "-P"), "source capture must not request sink monitor");
+        assert!(
+            !args.iter().any(|a| a == "-P"),
+            "source capture must not request sink monitor"
+        );
         assert!(!args.iter().any(|a| a.contains("stream.capture.sink")));
         let t = args.iter().position(|a| a == "--target").unwrap();
         assert_eq!(args[t + 1], "@DEFAULT_AUDIO_SOURCE@");
@@ -2260,10 +2323,22 @@ mod tests {
         assert_eq!(&h[8..12], b"WAVE");
         assert_eq!(&h[12..16], b"fmt ");
         assert_eq!(u32::from_le_bytes([h[16], h[17], h[18], h[19]]), 16);
-        assert_eq!(u16::from_le_bytes([h[20], h[21]]), 1, "format tag must be PCM");
+        assert_eq!(
+            u16::from_le_bytes([h[20], h[21]]),
+            1,
+            "format tag must be PCM"
+        );
         assert_eq!(u16::from_le_bytes([h[22], h[23]]), 1, "channels");
-        assert_eq!(u32::from_le_bytes([h[24], h[25], h[26], h[27]]), 16_000, "sample rate");
-        assert_eq!(u32::from_le_bytes([h[28], h[29], h[30], h[31]]), 32_000, "byte rate");
+        assert_eq!(
+            u32::from_le_bytes([h[24], h[25], h[26], h[27]]),
+            16_000,
+            "sample rate"
+        );
+        assert_eq!(
+            u32::from_le_bytes([h[28], h[29], h[30], h[31]]),
+            32_000,
+            "byte rate"
+        );
         assert_eq!(u16::from_le_bytes([h[32], h[33]]), 2, "block align");
         assert_eq!(u16::from_le_bytes([h[34], h[35]]), 16, "bits per sample");
         assert_eq!(&h[36..40], b"data");
@@ -2300,7 +2375,11 @@ mod tests {
         for _ in 0..SILENCE_WARMUP_FRAMES {
             d.push(0.0005);
         }
-        assert_eq!(d.silent_for_ms(), 0, "warm-up must not accumulate trailing silence");
+        assert_eq!(
+            d.silent_for_ms(),
+            0,
+            "warm-up must not accumulate trailing silence"
+        );
 
         // Counting may only begin after warm-up, so the hangover is never
         // pre-paid by the quiet opening of an utterance.
@@ -2336,7 +2415,11 @@ mod tests {
                 tail = dec.silent_for_ms;
             }
         }
-        assert!(tail >= 1200, "expected >=1200ms trailing silence, got {}", tail);
+        assert!(
+            tail >= 1200,
+            "expected >=1200ms trailing silence, got {}",
+            tail
+        );
     }
 
     #[test]
@@ -2357,23 +2440,58 @@ mod tests {
 
     #[test]
     fn manual_stop_always_finalizes() {
-        assert!(should_finalize(FinalizeReason::Manual, 0, 0, false, 1200, 30_000));
+        assert!(should_finalize(
+            FinalizeReason::Manual,
+            0,
+            0,
+            false,
+            1200,
+            30_000
+        ));
     }
 
     #[test]
     fn no_speech_waits_for_the_hard_cap() {
-        assert!(!should_finalize(FinalizeReason::Silence, 1000, 5000, false, 1200, 30_000));
-        assert!(should_finalize(FinalizeReason::Silence, 30_000, 5000, false, 1200, 30_000));
+        assert!(!should_finalize(
+            FinalizeReason::Silence,
+            1000,
+            5000,
+            false,
+            1200,
+            30_000
+        ));
+        assert!(should_finalize(
+            FinalizeReason::Silence,
+            30_000,
+            5000,
+            false,
+            1200,
+            30_000
+        ));
     }
 
     #[test]
     fn duration_cap_overrides_long_speech() {
-        assert!(should_finalize(FinalizeReason::DurationCap, 30_000, 0, true, 1200, 30_000));
+        assert!(should_finalize(
+            FinalizeReason::DurationCap,
+            30_000,
+            0,
+            true,
+            1200,
+            30_000
+        ));
     }
 
     #[test]
     fn auto_finalize_disabled_by_zero_hangover() {
-        assert!(!should_finalize(FinalizeReason::Silence, 5000, 9000, true, 0, 30_000));
+        assert!(!should_finalize(
+            FinalizeReason::Silence,
+            5000,
+            9000,
+            true,
+            0,
+            30_000
+        ));
     }
 
     #[test]
@@ -2425,8 +2543,7 @@ mod tests {
         // something the user chooses.
         let s = VoiceSettings::default();
         assert_ne!(
-            s.language,
-            LANGUAGE_AUTO,
+            s.language, LANGUAGE_AUTO,
             "shipping `auto` as the default hands the output alphabet to an ungated argmax"
         );
         assert!(
@@ -2482,7 +2599,8 @@ mod tests {
 
     #[test]
     fn settings_survive_a_partial_json_block() {
-        let s: VoiceSettings = serde_json::from_str(r#"{"enabled": false, "language": "de"}"#).unwrap();
+        let s: VoiceSettings =
+            serde_json::from_str(r#"{"enabled": false, "language": "de"}"#).unwrap();
         assert!(!s.enabled);
         assert_eq!(s.language, "de");
         assert_eq!(s.model, DEFAULT_MODEL_ID);
@@ -2495,11 +2613,22 @@ mod tests {
         for m in MODEL_CATALOG {
             assert!(seen.insert(m.id), "duplicate model id {}", m.id);
             assert!(m.size_bytes > 0, "{} must declare a size", m.id);
-            assert!(m.file_name().ends_with(".bin"), "{} must resolve to a .bin", m.id);
-            assert!(m.url().starts_with(MODEL_BASE_URL), "{} must use the model host", m.id);
+            assert!(
+                m.file_name().ends_with(".bin"),
+                "{} must resolve to a .bin",
+                m.id
+            );
+            assert!(
+                m.url().starts_with(MODEL_BASE_URL),
+                "{} must use the model host",
+                m.id
+            );
             assert!(!m.size_label().is_empty());
         }
-        assert!(is_known_model(DEFAULT_MODEL_ID), "default model must be in the catalog");
+        assert!(
+            is_known_model(DEFAULT_MODEL_ID),
+            "default model must be in the catalog"
+        );
     }
 
     #[test]
@@ -2510,10 +2639,15 @@ mod tests {
 
     #[test]
     fn event_json_matches_the_chat_streaming_shape() {
-        let e = VoiceEvent::StateChanged { state: VoiceState::Recording };
+        let e = VoiceEvent::StateChanged {
+            state: VoiceState::Recording,
+        };
         let json = serde_json::to_string(&e).unwrap();
         assert!(json.contains("\"type\":\"StateChanged\""));
-        assert!(json.contains("\"payload\""), "adjacent tagging must nest under payload");
+        assert!(
+            json.contains("\"payload\""),
+            "adjacent tagging must nest under payload"
+        );
 
         let t = Transcript {
             text: "你好".to_string(),
@@ -2553,7 +2687,10 @@ mod tests {
         // A deliberate trailing newline is the user's own Enter press, so it is
         // preserved rather than collapsed to a space.
         assert_eq!(append_transcript("typed\n", "hello"), "typed\nhello");
-        assert_eq!(append_transcript("multi\nline", "hello"), "multi\nline hello");
+        assert_eq!(
+            append_transcript("multi\nline", "hello"),
+            "multi\nline hello"
+        );
         assert_eq!(append_transcript("代码", "测试"), "代码 测试");
         // Blank transcripts are dropped, not appended as whitespace.
         assert_eq!(append_transcript("typed", "   "), "typed");
@@ -2566,8 +2703,10 @@ mod tests {
         let (part, finalp) = staged_download_paths(dir, DEFAULT_MODEL_ID);
         assert!(part.to_string_lossy().ends_with(".part"));
         assert!(!finalp.to_string_lossy().ends_with(".part"));
-        assert_eq!(finalp.file_name().unwrap().to_string_lossy().to_string(),
-            model_by_id(DEFAULT_MODEL_ID).file_name());
+        assert_eq!(
+            finalp.file_name().unwrap().to_string_lossy().to_string(),
+            model_by_id(DEFAULT_MODEL_ID).file_name()
+        );
     }
 
     #[test]

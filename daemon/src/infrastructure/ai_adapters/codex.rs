@@ -1,4 +1,7 @@
-use super::{extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive, scan_jsonl_recursive};
+use super::{
+    extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive,
+    scan_jsonl_recursive,
+};
 use crate::domain::ports::{ActiveSessionDescriptor, AgentSessionAdapter, SessionParseResult};
 use std::path::{Path, PathBuf};
 
@@ -22,10 +25,7 @@ impl AgentSessionAdapter for CodexAdapter {
     }
 
     fn watch_directories(&self, home: &Path) -> Vec<PathBuf> {
-        let mut dirs = vec![
-            home.join(".codex"),
-            home.join(".codex/sessions"),
-        ];
+        let mut dirs = vec![home.join(".codex"), home.join(".codex/sessions")];
 
         let sroot = home.join(".codex/sessions");
         if sroot.exists() && sroot.is_dir() {
@@ -40,7 +40,12 @@ impl AgentSessionAdapter for CodexAdapter {
         s.contains(".codex") && s.ends_with(".jsonl")
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let mut model_prov = None;
 
         // 1. Tail parse
@@ -51,7 +56,14 @@ impl AgentSessionAdapter for CodexAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { "openai".to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            "openai".to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -66,7 +78,14 @@ impl AgentSessionAdapter for CodexAdapter {
                         continue;
                     }
                     if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                        model_prov = Some((m, if prov.is_empty() { "openai".to_string() } else { prov }));
+                        model_prov = Some((
+                            m,
+                            if prov.is_empty() {
+                                "openai".to_string()
+                            } else {
+                                prov
+                            },
+                        ));
                         break;
                     }
                 }
@@ -75,11 +94,14 @@ impl AgentSessionAdapter for CodexAdapter {
 
         // 3. Config fallback
         let home = std::env::var("HOME").ok().map(PathBuf::from);
-        let (model, prov) = model_prov.or_else(|| home.as_deref().and_then(|h| self.read_default_settings(h)))
+        let (model, prov) = model_prov
+            .or_else(|| home.as_deref().and_then(|h| self.read_default_settings(h)))
             .unwrap_or_else(|| ("gpt-5.5".to_string(), "openai".to_string()));
 
         let tokens = tail.and_then(extract_tokens_from_tail);
-        let is_completed = tail.map(|t| self.check_turn_completed(t, path)).unwrap_or(true);
+        let is_completed = tail
+            .map(|t| self.check_turn_completed(t, path))
+            .unwrap_or(true);
 
         Some(SessionParseResult {
             model_id: model,
@@ -90,12 +112,20 @@ impl AgentSessionAdapter for CodexAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let mut check_file = |p: &Path| {
             if let Ok(meta) = p.metadata() {
                 if let Ok(mtime) = meta.modified() {
-                    let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                    let epoch = mtime
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64;
                     if now.saturating_sub(epoch) < max_age_ms {
                         sink.push(ActiveSessionDescriptor {
                             path: p.to_path_buf(),
@@ -171,7 +201,8 @@ impl AgentSessionAdapter for CodexAdapter {
                         return false;
                     }
                 }
-                let finish_reason = v.get("finish_reason")
+                let finish_reason = v
+                    .get("finish_reason")
                     .or_else(|| v.get("payload").and_then(|p| p.get("finish_reason")))
                     .and_then(|f| f.as_str());
                 if finish_reason == Some("stop") {

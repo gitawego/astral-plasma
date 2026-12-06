@@ -41,7 +41,11 @@ pub fn parse_nmcli_wifi_list(output: &str) -> Vec<WifiAccessPoint> {
                     ssid,
                     bssid,
                     signal,
-                    security: if security.is_empty() { "Open".to_string() } else { security },
+                    security: if security.is_empty() {
+                        "Open".to_string()
+                    } else {
+                        security
+                    },
                     is_connected: in_use,
                     frequency,
                 });
@@ -147,7 +151,14 @@ impl NetworkPort for SystemNetworkAdapter {
 
     fn scan_wifi(&self) -> DynResult<Vec<WifiAccessPoint>> {
         let out = Command::new("nmcli")
-            .args(["-t", "-f", "IN-USE,BSSID,SSID,SIGNAL,SECURITY,FREQ", "dev", "wifi", "list"])
+            .args([
+                "-t",
+                "-f",
+                "IN-USE,BSSID,SSID,SIGNAL,SECURITY,FREQ",
+                "dev",
+                "wifi",
+                "list",
+            ])
             .output()?;
 
         let s = String::from_utf8_lossy(&out.stdout);
@@ -159,7 +170,9 @@ impl NetworkPort for SystemNetworkAdapter {
 
     fn toggle_wifi(&self, enabled: bool) -> DynResult<()> {
         let arg = if enabled { "on" } else { "off" };
-        Command::new("nmcli").args(["radio", "wifi", arg]).output()?;
+        Command::new("nmcli")
+            .args(["radio", "wifi", arg])
+            .output()?;
         Ok(())
     }
 
@@ -207,7 +220,11 @@ impl NetworkPort for SystemNetworkAdapter {
                 ])
                 .output()?;
             if !output.status.success() {
-                return Err(nmcli_error("cannot create the Wi-Fi profile", &output, password));
+                return Err(nmcli_error(
+                    "cannot create the Wi-Fi profile",
+                    &output,
+                    password,
+                ));
             }
             created = true;
         }
@@ -235,14 +252,7 @@ impl NetworkPort for SystemNetworkAdapter {
 
         let passwd_file = secret_file.0.to_string_lossy().to_string();
         let output = Command::new("nmcli")
-            .args([
-                "connection",
-                "up",
-                "id",
-                ssid,
-                "passwd-file",
-                &passwd_file,
-            ])
+            .args(["connection", "up", "id", ssid, "passwd-file", &passwd_file])
             .output();
         drop(secret_file);
         let output = output?;
@@ -254,7 +264,11 @@ impl NetworkPort for SystemNetworkAdapter {
                     .args(["connection", "delete", "id", ssid])
                     .output();
             }
-            Err(nmcli_error("cannot activate the Wi-Fi profile", &output, password))
+            Err(nmcli_error(
+                "cannot activate the Wi-Fi profile",
+                &output,
+                password,
+            ))
         }
     }
 }
@@ -272,7 +286,11 @@ impl Drop for SecretFile {
     }
 }
 
-fn nmcli_error(context: &str, output: &std::process::Output, secret: &str) -> crate::domain::ports::DynError {
+fn nmcli_error(
+    context: &str,
+    output: &std::process::Output,
+    secret: &str,
+) -> crate::domain::ports::DynError {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let redacted = if secret.is_empty() {
         stderr.to_string()
@@ -330,7 +348,8 @@ impl BluetoothPort for SystemBluetoothAdapter {
                             if let Some(idx) = info_str.find("Battery Percentage:") {
                                 let rest = &info_str[idx + 19..];
                                 if let Some(first_num) = rest.split_whitespace().next() {
-                                    let clean: String = first_num.chars().filter(|c| c.is_ascii_digit()).collect();
+                                    let clean: String =
+                                        first_num.chars().filter(|c| c.is_ascii_digit()).collect();
                                     battery = clean.parse::<u8>().ok();
                                 }
                             }
@@ -358,12 +377,16 @@ impl BluetoothPort for SystemBluetoothAdapter {
     }
 
     fn connect_device(&self, mac: &str) -> DynResult<()> {
-        Command::new("bluetoothctl").args(["connect", mac]).output()?;
+        Command::new("bluetoothctl")
+            .args(["connect", mac])
+            .output()?;
         Ok(())
     }
 
     fn disconnect_device(&self, mac: &str) -> DynResult<()> {
-        Command::new("bluetoothctl").args(["disconnect", mac]).output()?;
+        Command::new("bluetoothctl")
+            .args(["disconnect", mac])
+            .output()?;
         Ok(())
     }
 }
@@ -505,11 +528,17 @@ mod tests {
     #[test]
     fn nmcli_errors_redact_the_password() {
         let output = Command::new("sh")
-            .args(["-c", "printf 'activation failed for secret-psk' >&2; exit 1"])
+            .args([
+                "-c",
+                "printf 'activation failed for secret-psk' >&2; exit 1",
+            ])
             .output()
             .unwrap();
         let error = nmcli_error("nmcli failed", &output, "secret-psk").to_string();
         assert!(!error.contains("secret-psk"), "the PSK leaked: {error}");
-        assert!(error.contains("••••"), "the redaction marker is missing: {error}");
+        assert!(
+            error.contains("••••"),
+            "the redaction marker is missing: {error}"
+        );
     }
 }

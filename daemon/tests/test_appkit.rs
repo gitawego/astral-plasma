@@ -124,7 +124,13 @@ fn appkit_qmldir_declares_every_file_and_nothing_else() {
     );
 
     // Singletons are the ones apps call without instantiating; they must be marked.
-    for singleton in ["AppApi.qml", "AppPalette.qml", "Theme.qml", "Colors.qml", "Motion.qml"] {
+    for singleton in [
+        "AppApi.qml",
+        "AppPalette.qml",
+        "Theme.qml",
+        "Colors.qml",
+        "Motion.qml",
+    ] {
         assert!(
             qmldir.contains(&format!("singleton ")) && qmldir.contains(singleton),
             "{singleton} must be declared as a singleton"
@@ -141,7 +147,13 @@ fn appkit_qmldir_declares_every_file_and_nothing_else() {
 /// `Astral.Kernel` has no sandbox worth the name.
 #[test]
 fn appkit_does_not_import_the_kernel_module() {
-    for file in ["Theme.qml", "Colors.qml", "Motion.qml", "AppApi.qml", "AppWindow.qml"] {
+    for file in [
+        "Theme.qml",
+        "Colors.qml",
+        "Motion.qml",
+        "AppApi.qml",
+        "AppWindow.qml",
+    ] {
         let body = read(&format!("modules/Astral/AppKit/{file}"));
         assert!(
             !body.contains("import Astral.Kernel"),
@@ -149,7 +161,6 @@ fn appkit_does_not_import_the_kernel_module() {
         );
     }
 }
-
 
 /// Motion tokens are design constants the app carries (a sandbox mounts no kernel
 /// files), so the two copies must not drift. Both are parsed and compared.
@@ -181,7 +192,10 @@ fn appkit_motion_tokens_match_the_kernel_theme() {
     ] {
         let expected = curve_after(&kernel, kernel_name);
         let actual = curve_after(&appkit, appkit_name);
-        assert_eq!(actual, expected, "Motion.{appkit_name} must equal Theme.{kernel_name}");
+        assert_eq!(
+            actual, expected,
+            "Motion.{appkit_name} must equal Theme.{kernel_name}"
+        );
     }
 }
 
@@ -230,7 +244,10 @@ fn the_exported_palette_carries_every_key_appkit_reads() {
         );
     }
 
-    for (file, body) in [("Colors.qml", colors.as_str()), ("Theme.qml", theme.as_str())] {
+    for (file, body) in [
+        ("Colors.qml", colors.as_str()),
+        ("Theme.qml", theme.as_str()),
+    ] {
         for (index, _) in body.match_indices("AppPalette.") {
             let rest = &body[index + "AppPalette.".len()..];
             let name: String = rest
@@ -238,7 +255,10 @@ fn the_exported_palette_carries_every_key_appkit_reads() {
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
                 .collect();
             assert!(
-                name == "color" || name == "number" || name == "source" || name == "tokens"
+                name == "color"
+                    || name == "number"
+                    || name == "source"
+                    || name == "tokens"
                     || name == "path",
                 "{file} calls AppPalette.{name}, which AppPalette.qml does not provide"
             );

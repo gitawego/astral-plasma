@@ -159,7 +159,11 @@ pub fn pdev_matches_pci_slot(pdev: &str, pci_slot: &str) -> bool {
         let low = slot.trim().to_ascii_lowercase();
         match low.split_once(':') {
             // Strip a leading domain when it is the canonical 4-hex-digit form.
-            Some((domain, rest)) if domain.len() == 4 && domain.chars().all(|c| c.is_ascii_hexdigit()) => rest.to_string(),
+            Some((domain, rest))
+                if domain.len() == 4 && domain.chars().all(|c| c.is_ascii_hexdigit()) =>
+            {
+                rest.to_string()
+            }
             _ => low,
         }
     }
@@ -215,7 +219,9 @@ pub fn parse_pmu_event_config(content: &str) -> Option<u64> {
         return None;
     }
     let value = value.trim();
-    let hex = value.strip_prefix("0x").or_else(|| value.strip_prefix("0X"))?;
+    let hex = value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))?;
     if hex.is_empty() || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
@@ -227,7 +233,11 @@ pub fn parse_pmu_event_config(content: &str) -> Option<u64> {
 /// The slot comes first so the key stays readable in the cache file and the
 /// `#` cannot appear in either half.
 pub fn pmu_state_key(pci_slot: &str, engine: &str) -> PdevKey {
-    PdevKey(format!("{}#{}", pci_slot.trim().to_ascii_lowercase(), engine.trim()))
+    PdevKey(format!(
+        "{}#{}",
+        pci_slot.trim().to_ascii_lowercase(),
+        engine.trim()
+    ))
 }
 
 /// Fold per-engine rates into one rate per card: the busiest engine.
@@ -265,8 +275,7 @@ fn pci_slot_in_segment(segment: &str) -> Option<String> {
     for start in 0..=(bytes.len() - 12) {
         let window = &segment[start..start + 12];
         let w = window.as_bytes();
-        let separators_match =
-            (w[4] == b':' || w[4] == b'_') && w[7] == w[4] && w[10] == b'.';
+        let separators_match = (w[4] == b':' || w[4] == b'_') && w[7] == w[4] && w[10] == b'.';
         if !separators_match {
             continue;
         }
@@ -342,7 +351,9 @@ pub fn parse_engine_state(content: &str) -> Option<(u64, HashMap<PdevKey, u64>)>
     let mut busy = HashMap::new();
     for line in lines {
         let mut parts = line.split_whitespace();
-        let (Some(pdev), Some(ns)) = (parts.next(), parts.next()) else { continue };
+        let (Some(pdev), Some(ns)) = (parts.next(), parts.next()) else {
+            continue;
+        };
         let Ok(ns) = ns.parse::<u64>() else { continue };
         busy.insert(PdevKey::from(pdev), ns);
     }
@@ -366,11 +377,16 @@ pub fn rates_from_state(
     }
     let wall_ns = (now_epoch_ms - prev_epoch_ms).saturating_mul(1_000_000);
     for (pdev, busy_now) in now {
-        let Some(busy_prev) = prev.get(pdev) else { continue };
+        let Some(busy_prev) = prev.get(pdev) else {
+            continue;
+        };
         if *busy_now < *busy_prev {
             continue;
         }
-        rates.insert(pdev.clone(), gpu_usage_percent(busy_now - busy_prev, wall_ns));
+        rates.insert(
+            pdev.clone(),
+            gpu_usage_percent(busy_now - busy_prev, wall_ns),
+        );
     }
     rates
 }

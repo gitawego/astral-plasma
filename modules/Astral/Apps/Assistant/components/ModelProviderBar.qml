@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     implicitHeight: 44
     Layout.fillWidth: true
@@ -24,20 +31,20 @@ Item {
     /// catcher key off this instead of either flag.
     readonly property bool menusOpen: providerMenuOpen || modelMenuOpen
 
-    readonly property string currentProvider: testMode ? testProvider : ((typeof AssistantService !== "undefined" && AssistantContext.assistant.selectedProviderId) ? AssistantContext.assistant.selectedProviderId : testProvider)
-    readonly property string currentModel: testMode ? testModel : ((typeof AssistantService !== "undefined" && AssistantContext.assistant.selectedModelId) ? AssistantContext.assistant.selectedModelId : testModel)
-    readonly property string providerName: (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.getProviderDisplayName === "function") ? AssistantContext.assistant.getProviderDisplayName(currentProvider) : (currentProvider === "opencode-go" ? "OpenCode Go" : currentProvider.toUpperCase())
-    readonly property var availableModels: (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.getModelsForProvider === "function") ? AssistantContext.assistant.getModelsForProvider(currentProvider) : ["mimo-v2.6-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "qwen3.8-flash"]
+    readonly property string currentProvider: testMode ? testProvider : ((AssistantContext.assistant != null && AssistantContext.assistant.selectedProviderId) ? AssistantContext.assistant.selectedProviderId : testProvider)
+    readonly property string currentModel: testMode ? testModel : ((AssistantContext.assistant != null && AssistantContext.assistant.selectedModelId) ? AssistantContext.assistant.selectedModelId : testModel)
+    readonly property string providerName: (AssistantContext.assistant != null && typeof AssistantContext.assistant.getProviderDisplayName === "function") ? AssistantContext.assistant.getProviderDisplayName(currentProvider) : (currentProvider === "opencode-go" ? "OpenCode Go" : currentProvider.toUpperCase())
+    readonly property var availableModels: (AssistantContext.assistant != null && typeof AssistantContext.assistant.getModelsForProvider === "function") ? AssistantContext.assistant.getModelsForProvider(currentProvider) : ["mimo-v2.6-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "qwen3.8-flash"]
 
     // Liquid Glass Container
     Rectangle {
         anchors.fill: parent
-        anchors.leftMargin: Theme.padLarge
-        anchors.rightMargin: Theme.padLarge
+        anchors.leftMargin: theme.padLarge
+        anchors.rightMargin: theme.padLarge
         radius: 10
-        color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.13, 0.18, 0.75) : ((typeof Colors !== "undefined" && Colors.glassCard) ? Colors.glassCard : Qt.rgba(1, 1, 1, 0.5))
+        color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.13, 0.18, 0.75) : ((colors.glassCard) ? colors.glassCard : Qt.rgba(1, 1, 1, 0.5))
         border.width: 1
-        border.color: (providerMenuOpen || modelMenuOpen) ? Colors.primary : Colors.glassBorderSpecular
+        border.color: (providerMenuOpen || modelMenuOpen) ? colors.primary : colors.glassBorderSpecular
 
         RowLayout {
             anchors.fill: parent
@@ -54,7 +61,7 @@ Item {
                 radius: 8
                 scale: providerHover.pressed ? 0.96 : (providerHover.containsMouse ? 1.02 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: providerHover.containsMouse ? Colors.glassCardHover : (root.providerMenuOpen ? Colors.m3surfaceContainerHighest : "transparent")
+                color: providerHover.containsMouse ? colors.glassCardHover : (root.providerMenuOpen ? colors.m3surfaceContainerHighest : "transparent")
 
                 RowLayout {
                     anchors.fill: parent
@@ -65,7 +72,7 @@ Item {
                     MaterialIcon {
                         iconName: "psychology"
                         size: 16
-                        color: Colors.primary
+                        color: colors.primary
                     }
 
                     ColumnLayout {
@@ -75,18 +82,18 @@ Item {
 
                         Text {
                             text: "PROVIDER"
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 8
                             font.weight: Font.Bold
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                         }
 
                         Text {
                             text: root.providerName
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -95,7 +102,7 @@ Item {
                     MaterialIcon {
                         iconName: "expand_more"
                         size: 16
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                         rotation: root.providerMenuOpen ? 180 : 0
                         Behavior on rotation { NumberAnimation { duration: 150 } }
                     }
@@ -117,7 +124,7 @@ Item {
             Rectangle {
                 width: 1
                 implicitHeight: 22
-                color: Colors.glassBorderSpecular
+                color: colors.glassBorderSpecular
             }
 
             // 2. Model Selector Button
@@ -129,7 +136,7 @@ Item {
                 radius: 8
                 scale: modelHover.pressed ? 0.96 : (modelHover.containsMouse ? 1.02 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: modelHover.containsMouse ? Colors.glassCardHover : (root.modelMenuOpen ? Colors.m3surfaceContainerHighest : "transparent")
+                color: modelHover.containsMouse ? colors.glassCardHover : (root.modelMenuOpen ? colors.m3surfaceContainerHighest : "transparent")
 
                 RowLayout {
                     anchors.fill: parent
@@ -140,7 +147,7 @@ Item {
                     MaterialIcon {
                         iconName: "auto_awesome"
                         size: 16
-                        color: Colors.secondary
+                        color: colors.secondary
                     }
 
                     ColumnLayout {
@@ -150,18 +157,18 @@ Item {
 
                         Text {
                             text: "MODEL"
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 8
                             font.weight: Font.Bold
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                         }
 
                         Text {
                             text: root.currentModel || "Select Model..."
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -170,7 +177,7 @@ Item {
                     MaterialIcon {
                         iconName: "expand_more"
                         size: 16
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                         rotation: root.modelMenuOpen ? 180 : 0
                         Behavior on rotation { NumberAnimation { duration: 150 } }
                     }
@@ -196,15 +203,15 @@ Item {
                 radius: 15
                 scale: settingsBtnHover.pressed ? 0.92 : (settingsBtnHover.containsMouse ? 1.06 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: settingsBtnHover.containsMouse ? Colors.glassCardHover : "transparent"
+                color: settingsBtnHover.containsMouse ? colors.glassCardHover : "transparent"
                 border.width: settingsBtnHover.containsMouse ? 1 : 0
-                border.color: Colors.glassBorderSpecular
+                border.color: colors.glassBorderSpecular
 
                 MaterialIcon {
                     anchors.centerIn: parent
                     iconName: "tune"
                     size: 16
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 MouseArea {
@@ -254,13 +261,13 @@ Item {
         anchors.top: parent.bottom
         anchors.topMargin: 4
         anchors.left: parent.left
-        anchors.leftMargin: Theme.padLarge
+        anchors.leftMargin: theme.padLarge
         width: 230
         height: Math.min(320, providerCol.implicitHeight + 16)
         radius: 12
-        color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.10, 0.12, 0.17, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
+        color: (colors.isDarkMode) ? Qt.rgba(0.10, 0.12, 0.17, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
         border.width: 1
-        border.color: Colors.glassBorderSpecular
+        border.color: colors.glassBorderSpecular
 
         SmoothFlickable {
             anchors.fill: parent
@@ -275,21 +282,21 @@ Item {
 
                 Text {
                     text: "SELECT PROVIDER"
-                    font.family: Theme.fontMonospace
+                    font.family: theme.fontMonospace
                     font.pixelSize: 9
                     font.weight: Font.Bold
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                     Layout.leftMargin: 6
                     Layout.bottomMargin: 2
                 }
 
                 Repeater {
-                    model: (typeof AssistantService !== "undefined" && AssistantContext.assistant.availableProviders) ? AssistantContext.assistant.availableProviders : []
+                    model: (AssistantContext.assistant != null && AssistantContext.assistant.availableProviders) ? AssistantContext.assistant.availableProviders : []
                     delegate: Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 30
                         radius: 6
-                        color: provItemHover.containsMouse ? Colors.glassCardHover : (root.currentProvider === modelData.id ? Colors.m3primaryContainer : "transparent")
+                        color: provItemHover.containsMouse ? colors.glassCardHover : (root.currentProvider === modelData.id ? colors.m3primaryContainer : "transparent")
 
                         RowLayout {
                             anchors.fill: parent
@@ -300,15 +307,15 @@ Item {
                             MaterialIcon {
                                 iconName: "psychology"
                                 size: 14
-                                color: root.currentProvider === modelData.id ? Colors.m3onPrimaryContainer : Colors.primary
+                                color: root.currentProvider === modelData.id ? colors.m3onPrimaryContainer : colors.primary
                             }
 
                             Text {
                                 text: modelData.name || modelData.id
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 font.weight: root.currentProvider === modelData.id ? Font.Bold : Font.Normal
-                                color: root.currentProvider === modelData.id ? Colors.m3onPrimaryContainer : Colors.m3onSurface
+                                color: root.currentProvider === modelData.id ? colors.m3onPrimaryContainer : colors.m3onSurface
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -317,7 +324,7 @@ Item {
                                 width: 6
                                 height: 6
                                 radius: 3
-                                color: root.currentProvider === modelData.id ? Colors.primary : "transparent"
+                                color: root.currentProvider === modelData.id ? colors.primary : "transparent"
                             }
                         }
 
@@ -327,7 +334,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (typeof AssistantService !== "undefined") {
+                                if (AssistantContext.assistant != null) {
                                     AssistantContext.assistant.selectProvider(modelData.id);
                                 }
                                 root.providerMenuOpen = false;
@@ -339,7 +346,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     height: 1
-                    color: Colors.m3outlineVariant
+                    color: colors.m3outlineVariant
                     Layout.topMargin: 4
                     Layout.bottomMargin: 4
                 }
@@ -348,7 +355,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 28
                     radius: 6
-                    color: addProvHover.containsMouse ? Colors.glassCardHover : "transparent"
+                    color: addProvHover.containsMouse ? colors.glassCardHover : "transparent"
 
                     RowLayout {
                         anchors.fill: parent
@@ -358,14 +365,14 @@ Item {
                         MaterialIcon {
                             iconName: "add"
                             size: 14
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         Text {
                             text: "Add Custom Provider..."
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.primary
+                            color: colors.primary
                         }
                     }
 
@@ -392,13 +399,13 @@ Item {
         anchors.top: parent.bottom
         anchors.topMargin: 4
         anchors.right: parent.right
-        anchors.rightMargin: Theme.padLarge
+        anchors.rightMargin: theme.padLarge
         width: 280
         height: Math.min(340, modelMainCol.implicitHeight + 16)
         radius: 12
-        color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.10, 0.12, 0.17, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
+        color: (colors.isDarkMode) ? Qt.rgba(0.10, 0.12, 0.17, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
         border.width: 1
-        border.color: Colors.glassBorderSpecular
+        border.color: colors.glassBorderSpecular
 
         ColumnLayout {
             id: modelMainCol
@@ -408,10 +415,10 @@ Item {
 
             Text {
                 text: "SELECT MODEL (" + root.providerName.toUpperCase() + ")"
-                font.family: Theme.fontMonospace
+                font.family: theme.fontMonospace
                 font.pixelSize: 9
                 font.weight: Font.Bold
-                color: Colors.m3onSurfaceVariant
+                color: colors.m3onSurfaceVariant
                 Layout.leftMargin: 6
             }
 
@@ -420,9 +427,9 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: 28
                 radius: 6
-                color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.05, 0.06, 0.09, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
+                color: (colors.isDarkMode) ? Qt.rgba(0.05, 0.06, 0.09, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
                 border.width: 1
-                border.color: modelSearchInput.activeFocus ? Colors.primary : Colors.glassBorderSpecular
+                border.color: modelSearchInput.activeFocus ? colors.primary : colors.glassBorderSpecular
 
                 RowLayout {
                     anchors.fill: parent
@@ -433,15 +440,15 @@ Item {
                     MaterialIcon {
                         iconName: "search"
                         size: 14
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                     }
 
                     TextInput {
                         id: modelSearchInput
                         Layout.fillWidth: true
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                         text: root.modelSearchFilter
                         onTextChanged: root.modelSearchFilter = text.toLowerCase().trim()
 
@@ -449,14 +456,14 @@ Item {
                             anchors.fill: parent
                             visible: !modelSearchInput.text && !modelSearchInput.activeFocus
                             text: "Filter models..."
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                         }
 
                         Keys.onReturnPressed: {
                             if (text.trim().length > 0) {
-                                if (typeof AssistantService !== "undefined") {
+                                if (AssistantContext.assistant != null) {
                                     AssistantContext.assistant.selectModel(text.trim());
                                 }
                                 root.modelMenuOpen = false;
@@ -488,7 +495,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: 28
                             radius: 6
-                            color: modelItemHover.containsMouse ? Colors.glassCardHover : (root.currentModel === modelData ? Colors.m3secondaryContainer : "transparent")
+                            color: modelItemHover.containsMouse ? colors.glassCardHover : (root.currentModel === modelData ? colors.m3secondaryContainer : "transparent")
 
                             RowLayout {
                                 anchors.fill: parent
@@ -499,15 +506,15 @@ Item {
                                 MaterialIcon {
                                     iconName: "memory"
                                     size: 13
-                                    color: root.currentModel === modelData ? Colors.m3onSecondaryContainer : Colors.secondary
+                                    color: root.currentModel === modelData ? colors.m3onSecondaryContainer : colors.secondary
                                 }
 
                                 Text {
                                     text: modelData
-                                    font.family: Theme.fontMonospace
+                                    font.family: theme.fontMonospace
                                     font.pixelSize: 11
                                     font.weight: root.currentModel === modelData ? Font.Bold : Font.Normal
-                                    color: root.currentModel === modelData ? Colors.m3onSecondaryContainer : Colors.m3onSurface
+                                    color: root.currentModel === modelData ? colors.m3onSecondaryContainer : colors.m3onSurface
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                 }
@@ -516,7 +523,7 @@ Item {
                                     width: 6
                                     height: 6
                                     radius: 3
-                                    color: root.currentModel === modelData ? Colors.secondary : "transparent"
+                                    color: root.currentModel === modelData ? colors.secondary : "transparent"
                                 }
                             }
 
@@ -526,7 +533,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (typeof AssistantService !== "undefined") {
+                                    if (AssistantContext.assistant != null) {
                                         AssistantContext.assistant.selectModel(modelData);
                                     }
                                     root.modelMenuOpen = false;
@@ -539,9 +546,9 @@ Item {
                     Text {
                         visible: modelListCol.children.length <= 1
                         text: "No matching models. Press Enter in search to use as custom ID."
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                         Layout.margins: 8
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true

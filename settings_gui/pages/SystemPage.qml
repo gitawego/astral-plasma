@@ -5,6 +5,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../controls"
 import QtQuick
 import QtQuick.Layouts
+import Astral.Kernel.Host 1.0
 
 SettingsPage {
     id: root
@@ -29,7 +30,7 @@ SettingsPage {
     readonly property string statusText: testMode ? (testStatusText || (testInstalled ? "Installed" : "Not Installed")) : ((typeof Config !== "undefined" && Config.systemdServiceStatusText !== undefined) ? Config.systemdServiceStatusText : "Not Installed")
     readonly property bool isDesktopInstalled: testMode ? testDesktopInstalled : ((typeof Config !== "undefined" && Config.desktopIntegrationInstalled !== undefined) ? Config.desktopIntegrationInstalled : false)
     readonly property string desktopStatusText: testMode ? (testDesktopStatusText || (testDesktopInstalled ? "Installed" : "Not Installed")) : ((typeof Config !== "undefined" && Config.desktopIntegrationStatusText !== undefined) ? Config.desktopIntegrationStatusText : "Not Installed")
-    readonly property bool isHyprland: (typeof DesktopSessionFacade !== "undefined" && DesktopSessionFacade.profile === "hyprland")
+    readonly property bool isHyprland: (typeof DesktopPort !== "undefined" && DesktopPort.profile === "hyprland")
     readonly property bool isDark: (typeof Colors !== "undefined" && Colors.isDarkMode !== undefined) ? Colors.isDarkMode : ((typeof Config !== "undefined" && Config.isDarkMode !== undefined) ? Config.isDarkMode : true)
     readonly property color onSurfaceColor: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : (isDark ? "#F3EDF6" : "#231917")
     readonly property color onSurfaceVariantColor: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : (isDark ? "#E1DBE7" : "#524340")

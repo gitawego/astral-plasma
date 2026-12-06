@@ -19,19 +19,26 @@ fn engine_persists_session_and_piece_map_on_a_bounded_cadence() {
         &PathBuf::new(),
         &EngineSettings::default(),
     );
-    assert!(args.contains(&"--daemon=true".to_string()), "the engine must detach from the shell");
-    assert!(args.contains(&"--continue=true".to_string()), "partial files must resume");
+    assert!(
+        args.contains(&"--daemon=true".to_string()),
+        "the engine must detach from the shell"
+    );
+    assert!(
+        args.contains(&"--continue=true".to_string()),
+        "partial files must resume"
+    );
     assert!(args.contains(&"--save-session-interval=30".to_string()));
-    assert!(args.contains(&"--auto-save-interval=30".to_string()),
-        "the piece map must be flushed on a bounded cadence, not the 60s default");
+    assert!(
+        args.contains(&"--auto-save-interval=30".to_string()),
+        "the piece map must be flushed on a bounded cadence, not the 60s default"
+    );
 }
 
 #[test]
 fn make_stop_never_matches_aria2c_by_command_line() {
-    let makefile = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../Makefile"),
-    )
-    .expect("Makefile must be readable");
+    let makefile =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../Makefile"))
+            .expect("Makefile must be readable");
     let stop = makefile
         .split("\nstop:")
         .nth(1)
@@ -44,10 +51,16 @@ fn make_stop_never_matches_aria2c_by_command_line() {
         .collect::<Vec<_>>()
         .join("\n");
 
-    assert!(!recipe.contains("-f \"astral-plasma\""),
-        "a broad pkill -f matches aria2c's --input-file path and kills downloads");
-    assert!(recipe.contains("pkill -9 -x quickshell"),
-        "stop must target the shell by exact process name");
-    assert!(recipe.contains("pkill -9 -x astral-plasma"),
-        "stop must target the daemon by exact process name, not the whole command line");
+    assert!(
+        !recipe.contains("-f \"astral-plasma\""),
+        "a broad pkill -f matches aria2c's --input-file path and kills downloads"
+    );
+    assert!(
+        recipe.contains("pkill -9 -x quickshell"),
+        "stop must target the shell by exact process name"
+    );
+    assert!(
+        recipe.contains("pkill -9 -x astral-plasma"),
+        "stop must target the daemon by exact process name, not the whole command line"
+    );
 }

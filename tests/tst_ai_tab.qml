@@ -145,6 +145,44 @@ Item {
         aiTab.selectedAccountIdentity = "gitawego@gmail.com";
         assert(aiTab.selectedAccount !== null, "selectedAccount should be resolved");
         assert(aiTab.selectedAccount.identity === "gitawego@gmail.com", "selectedAccount should be gitawego@gmail.com");
+        assert(aiTab.currentWindows.length === 0,
+            "An inactive account preview must not borrow the active account's quota");
+        assert(aiTab.selectedAccountHasNoQuota === true,
+            "An inactive account with no quota read must show the switch hint");
+        // The suite keeps AiApp hidden; Item.visible propagates to children, so make
+        // the surface visible for the structural visibility checks.
+        aiTab.visible = true;
+        assert(aiTab.selectedAccountHintItem.visible === true,
+            "The switch hint must be visible for an unread inactive account");
+        aiTab.visible = false;
+
+        aiTab.selectedAccountIdentity = "hongbo.lu.fr@gmail.com";
+        assert(aiTab.selectedAccount.is_active === true, "The active account must be selected for a live read");
+        assert(aiTab.currentWindows.length === 2, "The active Gemini account must show its two group meters");
+        assert(aiTab.isPayAsYouGo === false, "A healthy Gemini provider is not pay-as-you-go");
+        assert(aiTab.accountQuotaText({ weekly_remaining_percent: 73.0 }) === "wk 73%",
+            "A weekly-only account must still render its meter");
+
+        // 5b. A failed provider must explain itself and must not claim health.
+        const originalProviders = aiTab.testProviders;
+        aiTab.testProviders = [{
+            provider_id: "gemini",
+            provider: "gemini",
+            display_name: "Google Gemini (Antigravity)",
+            is_available: false,
+            account_email: "hongbo.lu.fr@gmail.com",
+            accounts: [{ id: "acc-3", identity: "hongbo.lu.fr@gmail.com", is_active: true }],
+            error_message: "Antigravity CLI did not return quota — open Antigravity and run /usage",
+            windows: []
+        }];
+        assert(aiTab.hasProviderError === true, "A failed Gemini provider must flag an error state");
+        aiTab.visible = true;
+        assert(aiTab.providerErrorBanner.visible === true, "AiApp must show the provider error banner");
+        aiTab.visible = false;
+        assert(aiTab.providerErrorMessage.indexOf("Antigravity CLI") !== -1,
+            "The banner must carry the actionable Antigravity CLI message");
+        aiTab.testProviders = originalProviders;
+        assert(aiTab.hasProviderError === false, "Restoring a healthy provider must clear the error state");
 
         // 6. Reset time formatting function
         assert(aiTab.formatResetTime("in 2 hours") === "in 2 hours", "formatResetTime should preserve literal 'in 2 hours'");

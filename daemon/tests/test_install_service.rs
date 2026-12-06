@@ -25,16 +25,26 @@ fn a_managed_install_writes_binary_bundle_and_record() {
     let outcome = install(InstallMethod::Managed, "stable", None, &exe, &paths).unwrap();
     assert!(outcome.binary_copied);
 
-    assert!(paths.bin_path.is_file(), "the unit execs the installed binary");
+    assert!(
+        paths.bin_path.is_file(),
+        "the unit execs the installed binary"
+    );
     let mode = fs::metadata(&paths.bin_path).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o755, "an installed binary must be executable");
+    assert_eq!(
+        mode & 0o777,
+        0o755,
+        "an installed binary must be executable"
+    );
 
     assert!(
         paths.package_dir.join("shell.qml").is_file(),
         "the bundle must be extracted where the shell loads it from"
     );
     assert!(
-        paths.package_dir.join("modules/Astral/Kernel/theme/Theme.qml").is_file(),
+        paths
+            .package_dir
+            .join("modules/Astral/Kernel/theme/Theme.qml")
+            .is_file(),
         "the whole QML tree must be present, not only the entry point"
     );
 
@@ -54,8 +64,18 @@ fn reinstalling_from_the_installed_binary_never_truncates_it() {
     // Re-running from the installed path itself: copying a file onto itself
     // truncates it, which would leave an empty shell binary on disk.
     let before = fs::read(&paths.bin_path).unwrap();
-    let outcome = install(InstallMethod::Managed, "stable", None, &paths.bin_path, &paths).unwrap();
-    assert!(!outcome.binary_copied, "the install must recognise its own binary");
+    let outcome = install(
+        InstallMethod::Managed,
+        "stable",
+        None,
+        &paths.bin_path,
+        &paths,
+    )
+    .unwrap();
+    assert!(
+        !outcome.binary_copied,
+        "the install must recognise its own binary"
+    );
     assert_eq!(fs::read(&paths.bin_path).unwrap(), before);
 }
 

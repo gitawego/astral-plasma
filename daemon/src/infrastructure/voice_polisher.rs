@@ -88,7 +88,10 @@ impl VoicePolisher {
             .arg("1") // 1s timeout
             .arg("-X")
             .arg("POST")
-            .arg(format!("{}/completion", self.llama_url.trim_end_matches('/')))
+            .arg(format!(
+                "{}/completion",
+                self.llama_url.trim_end_matches('/')
+            ))
             .arg("-H")
             .arg("Content-Type: application/json")
             .arg("-d")
@@ -184,7 +187,10 @@ impl VoicePolisher {
             .arg("-s")
             .arg("-m")
             .arg("1")
-            .arg(format!("{}/api/tags", self.ollama_url.trim_end_matches('/')))
+            .arg(format!(
+                "{}/api/tags",
+                self.ollama_url.trim_end_matches('/')
+            ))
             .output()
             .ok()?;
 
@@ -220,7 +226,10 @@ impl VoicePolisher {
             .arg("1") // 1s timeout
             .arg("-X")
             .arg("POST")
-            .arg(format!("{}/api/generate", self.ollama_url.trim_end_matches('/')))
+            .arg(format!(
+                "{}/api/generate",
+                self.ollama_url.trim_end_matches('/')
+            ))
             .arg("-H")
             .arg("Content-Type: application/json")
             .arg("-d")

@@ -145,8 +145,8 @@ pub fn default_icon_roots() -> Vec<PathBuf> {
         roots.push(PathBuf::from(&home).join(".local/share/icons"));
         roots.push(PathBuf::from(&home).join(".icons"));
     }
-    let data_dirs =
-        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
+    let data_dirs = std::env::var("XDG_DATA_DIRS")
+        .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
     for dir in data_dirs.split(':').filter(|d| !d.trim().is_empty()) {
         roots.push(PathBuf::from(dir).join("icons"));
     }
@@ -195,9 +195,17 @@ pub fn score_icon_path(key: &str, path: &Path) -> u32 {
     let is_sym = is_symbolic_path(path);
 
     let base = if key_wants_symbolic {
-        if is_sym { 10_000 } else { 1_000 }
+        if is_sym {
+            10_000
+        } else {
+            1_000
+        }
     } else {
-        if !is_sym { 10_000 } else { 500 }
+        if !is_sym {
+            10_000
+        } else {
+            500
+        }
     };
 
     let s = path.to_string_lossy().to_ascii_lowercase();
@@ -300,7 +308,12 @@ const ICON_EXTENSIONS: [&str; 4] = ["png", "svg", "svgz", "xpm"];
 /// Map of icon names to file paths under a root, indexed once per process.
 fn icon_map_under(root: &Path) -> std::sync::Arc<std::collections::HashMap<String, PathBuf>> {
     static INDEX: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<PathBuf, std::sync::Arc<std::collections::HashMap<String, PathBuf>>>>,
+        std::sync::Mutex<
+            std::collections::HashMap<
+                PathBuf,
+                std::sync::Arc<std::collections::HashMap<String, PathBuf>>,
+            >,
+        >,
     > = std::sync::OnceLock::new();
     let index = INDEX.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     if let Ok(guard) = index.lock() {
@@ -342,7 +355,9 @@ fn collect_icon_map(
         if !ICON_EXTENSIONS.contains(&extension.as_str()) {
             continue;
         }
-        let Some(stem) = path.file_stem() else { continue };
+        let Some(stem) = path.file_stem() else {
+            continue;
+        };
         let stem = stem.to_string_lossy().to_ascii_lowercase();
         if let Some(base) = stem
             .strip_suffix("-symbolic")
@@ -396,7 +411,9 @@ pub fn find_icon_path(name: &str) -> Option<PathBuf> {
         }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(parent) = exe.parent() {
-                let p = parent.join("../theme/assets/icons").join(format!("{candidate}.svg"));
+                let p = parent
+                    .join("../theme/assets/icons")
+                    .join(format!("{candidate}.svg"));
                 if p.is_file() {
                     if let Ok(abs) = std::fs::canonicalize(&p) {
                         return Some(abs);
@@ -448,7 +465,9 @@ pub fn resolve_window_icon(class: &str, resolved_icon: &str) -> Option<PathBuf> 
     let cache_dir = icon_cache_dir();
     for candidate in [class, resolved_icon] {
         let c = candidate.trim().to_ascii_lowercase();
-        if c.is_empty() { continue; }
+        if c.is_empty() {
+            continue;
+        }
         for ext in [".png", ".exe.png"] {
             let p = cache_dir.join(format!("{c}{ext}"));
             if p.is_file() {

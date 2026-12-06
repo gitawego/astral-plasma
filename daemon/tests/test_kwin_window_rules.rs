@@ -51,9 +51,23 @@ rules=1
 #[test]
 fn empty_input_creates_one_rule_and_consistent_general() {
     let ini = groups(&render(""));
-    assert_eq!(ini.get("1"), Some(&expected_rule_keys()), "rule group [1] has the five keys");
-    assert_eq!(ini.get("General").and_then(|g| g.get("count")).map(String::as_str), Some("1"));
-    assert_eq!(ini.get("General").and_then(|g| g.get("rules")).map(String::as_str), Some("1"));
+    assert_eq!(
+        ini.get("1"),
+        Some(&expected_rule_keys()),
+        "rule group [1] has the five keys"
+    );
+    assert_eq!(
+        ini.get("General")
+            .and_then(|g| g.get("count"))
+            .map(String::as_str),
+        Some("1")
+    );
+    assert_eq!(
+        ini.get("General")
+            .and_then(|g| g.get("rules"))
+            .map(String::as_str),
+        Some("1")
+    );
 }
 
 #[test]
@@ -80,7 +94,10 @@ fn unrelated_rule_survives_byte_for_byte_and_gains_a_sibling() {
     assert_eq!(
         untouched,
         &BTreeMap::from([
-            ("Description".to_string(), "Wine background player".to_string()),
+            (
+                "Description".to_string(),
+                "Wine background player".to_string()
+            ),
             ("acceptfocus".to_string(), "true".to_string()),
             ("acceptfocusrule".to_string(), "2".to_string()),
             ("wmclass".to_string(), "cloudmusic.exe".to_string()),
@@ -118,12 +135,21 @@ size=12
     let ini = groups(&render(existing));
     assert!(ini.contains_key("6"), "next free id after 5 is 6");
     assert_eq!(
-        ini.get("General").and_then(|g| g.get("rules")).map(String::as_str),
+        ini.get("General")
+            .and_then(|g| g.get("rules"))
+            .map(String::as_str),
         Some("2,5,6")
     );
-    assert_eq!(ini.get("General").and_then(|g| g.get("count")).map(String::as_str), Some("3"));
     assert_eq!(
-        ini.get("GeneralWidgets").and_then(|g| g.get("size")).map(String::as_str),
+        ini.get("General")
+            .and_then(|g| g.get("count"))
+            .map(String::as_str),
+        Some("3")
+    );
+    assert_eq!(
+        ini.get("GeneralWidgets")
+            .and_then(|g| g.get("size"))
+            .map(String::as_str),
         Some("12"),
         "unrelated group is preserved"
     );
@@ -141,17 +167,39 @@ fn existing_marker_rule_is_updated_not_duplicated() {
     let content = render(&existing);
     let ini = groups(&content);
 
-    assert_eq!(ini.get("7"), Some(&expected_rule_keys()), "group 7 overwritten with the rule");
-    assert_eq!(ini.get("General").and_then(|g| g.get("count")).map(String::as_str), Some("1"));
-    assert_eq!(ini.get("General").and_then(|g| g.get("rules")).map(String::as_str), Some("7"));
+    assert_eq!(
+        ini.get("7"),
+        Some(&expected_rule_keys()),
+        "group 7 overwritten with the rule"
+    );
+    assert_eq!(
+        ini.get("General")
+            .and_then(|g| g.get("count"))
+            .map(String::as_str),
+        Some("1")
+    );
+    assert_eq!(
+        ini.get("General")
+            .and_then(|g| g.get("rules"))
+            .map(String::as_str),
+        Some("7")
+    );
     assert!(!ini.contains_key("8"), "no duplicate rule appended");
 
     let marked: Vec<&String> = ini
         .iter()
-        .filter(|(_, keys)| keys.get("Description").map(|d| d == DESCRIPTION).unwrap_or(false))
+        .filter(|(_, keys)| {
+            keys.get("Description")
+                .map(|d| d == DESCRIPTION)
+                .unwrap_or(false)
+        })
         .map(|(group, _)| group)
         .collect();
-    assert_eq!(marked, vec![&"7".to_string()], "exactly one group carries the marker");
+    assert_eq!(
+        marked,
+        vec![&"7".to_string()],
+        "exactly one group carries the marker"
+    );
 }
 
 #[test]
@@ -163,11 +211,18 @@ fn marker_rule_among_several_keeps_general_consistent() {
     let ini = groups(&rendered);
 
     assert_eq!(
-        ini.get("General").and_then(|g| g.get("rules")).map(String::as_str),
+        ini.get("General")
+            .and_then(|g| g.get("rules"))
+            .map(String::as_str),
         Some("2,5,9"),
         "ascending, no duplicates, no new id"
     );
-    assert_eq!(ini.get("General").and_then(|g| g.get("count")).map(String::as_str), Some("3"));
+    assert_eq!(
+        ini.get("General")
+            .and_then(|g| g.get("count"))
+            .map(String::as_str),
+        Some("3")
+    );
     assert_eq!(ini.get("9"), Some(&expected_rule_keys()));
     assert!(!ini.contains_key("10"), "no duplicate rule appended");
 }
@@ -212,13 +267,19 @@ fn crlf_and_whitespace_input_is_parsed_and_normalised() {
     let ini = KdeIniFile::parse(&content);
 
     assert_eq!(
-        ini.groups.get("1").and_then(|g| g.get("wmclass")).map(String::as_str),
+        ini.groups
+            .get("1")
+            .and_then(|g| g.get("wmclass"))
+            .map(String::as_str),
         Some("cloudmusic.exe"),
         "CRLF rule group parsed"
     );
     assert_eq!(ini.groups.get("2"), Some(&expected_rule_keys()));
     assert_eq!(
-        ini.groups.get("General").and_then(|g| g.get("rules")).map(String::as_str),
+        ini.groups
+            .get("General")
+            .and_then(|g| g.get("rules"))
+            .map(String::as_str),
         Some("1,2")
     );
     assert_eq!(render(&content), content, "normalised output is stable");
@@ -230,10 +291,14 @@ fn crlf_and_whitespace_input_is_parsed_and_normalised() {
 
 #[test]
 fn rule_group_id_finds_only_the_marked_numeric_rule() {
-    let content = format!(
-        "[3]\nDescription={DESCRIPTION}\n\n[General]\ncount=1\nrules=3\n\n"
+    let content = format!("[3]\nDescription={DESCRIPTION}\n\n[General]\ncount=1\nrules=3\n\n");
+    assert_eq!(
+        KWinWindowRulesAdapter::rule_group_id(&content, DESCRIPTION).as_deref(),
+        Some("3")
     );
-    assert_eq!(KWinWindowRulesAdapter::rule_group_id(&content, DESCRIPTION).as_deref(), Some("3"));
-    assert_eq!(KWinWindowRulesAdapter::rule_group_id(&content, "absent"), None);
+    assert_eq!(
+        KWinWindowRulesAdapter::rule_group_id(&content, "absent"),
+        None
+    );
     assert_eq!(KWinWindowRulesAdapter::rule_group_id("", DESCRIPTION), None);
 }

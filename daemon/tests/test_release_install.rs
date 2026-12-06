@@ -34,13 +34,13 @@ impl Sandbox {
         // Existing user settings that must survive install and uninstall.
         let config = root.path().join("config").join("astral-plasma");
         fs::create_dir_all(&config).unwrap();
-        fs::write(config.join("settings.json"), r#"{"theme":{"blurStrength":0.7}}"#).unwrap();
+        fs::write(
+            config.join("settings.json"),
+            r#"{"theme":{"blurStrength":0.7}}"#,
+        )
+        .unwrap();
 
         Self { root }
-    }
-
-    fn path(&self) -> &Path {
-        self.root.path()
     }
 
     fn data_home(&self) -> PathBuf {
@@ -116,14 +116,20 @@ fn the_installer_creates_a_self_contained_managed_install() {
         data.join("package/shell.qml").is_file(),
         "the QML bundle must be extracted beside the binary"
     );
-    assert!(data.join("install.json").is_file(), "the owner must be recorded");
+    assert!(
+        data.join("install.json").is_file(),
+        "the owner must be recorded"
+    );
 
     let record = fs::read_to_string(data.join("install.json")).unwrap();
     assert!(record.contains("\"method\": \"managed\""), "{record}");
 
     let link = sandbox.home().join(".local/bin/astral-plasma");
     assert!(
-        fs::symlink_metadata(&link).unwrap().file_type().is_symlink(),
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
         "the command must be reachable on PATH"
     );
     assert_eq!(fs::read_link(&link).unwrap(), installed);
@@ -134,10 +140,16 @@ fn the_installer_creates_a_self_contained_managed_install() {
     );
 
     let settings = fs::read_to_string(
-        sandbox.root.path().join("config/astral-plasma/settings.json"),
+        sandbox
+            .root
+            .path()
+            .join("config/astral-plasma/settings.json"),
     )
     .unwrap();
-    assert!(settings.contains("0.7"), "install must not rewrite settings: {settings}");
+    assert!(
+        settings.contains("0.7"),
+        "install must not rewrite settings: {settings}"
+    );
 }
 
 #[test]
@@ -152,11 +164,18 @@ fn reinstalling_over_an_install_keeps_it_working() {
             .args(["--from", binary])
             .output()
             .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     let installed = sandbox.data_dir().join("bin/astral-plasma");
-    assert!(installed.metadata().unwrap().len() > 0, "reinstall truncated the binary");
+    assert!(
+        installed.metadata().unwrap().len() > 0,
+        "reinstall truncated the binary"
+    );
 
     // A dry run must not change anything.
     let before = fs::read(&installed).unwrap();
@@ -192,13 +211,20 @@ fn the_uninstaller_removes_the_install_and_keeps_settings() {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    assert!(!sandbox.data_dir().exists(), "the managed layout must be gone");
+    assert!(
+        !sandbox.data_dir().exists(),
+        "the managed layout must be gone"
+    );
     assert!(
         !sandbox.home().join(".local/bin/astral-plasma").exists(),
         "a dangling command on PATH is worse than no command"
     );
     assert!(
-        sandbox.root.path().join("config/astral-plasma/settings.json").is_file(),
+        sandbox
+            .root
+            .path()
+            .join("config/astral-plasma/settings.json")
+            .is_file(),
         "settings survive an uninstall"
     );
 }
@@ -222,7 +248,11 @@ fn the_uninstaller_purges_settings_only_when_asked() {
         .args(["--yes", "--purge"])
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(
         !sandbox.root.path().join("config/astral-plasma").exists(),
         "--purge must remove settings too"

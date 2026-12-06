@@ -29,7 +29,9 @@ impl OpenCodeScanner {
         if let Some(ref d) = self.base_dir {
             return Some(d.clone());
         }
-        std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config/opencode"))
+        std::env::var("HOME")
+            .ok()
+            .map(|h| PathBuf::from(h).join(".config/opencode"))
     }
 }
 

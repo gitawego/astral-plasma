@@ -10,6 +10,7 @@ import "../../modules/Astral/Kernel/config"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/services/PreviewAppState.js" as PreviewAppState
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -298,10 +299,10 @@ Item {
                     }
                 }
 
-                readonly property bool btPowered: (typeof BluetoothService !== "undefined" && BluetoothService.powered)
+                readonly property bool btPowered: (typeof NetworkPort !== "undefined" && NetworkPort.powered)
                     || (Boolean(Bluetooth.defaultAdapter) && Boolean(Bluetooth.defaultAdapter.enabled))
-                readonly property var btDeviceList: (typeof BluetoothService !== "undefined" && BluetoothService.devices && BluetoothService.devices.length > 0)
-                    ? BluetoothService.devices
+                readonly property var btDeviceList: (typeof NetworkPort !== "undefined" && NetworkPort.devices && NetworkPort.devices.length > 0)
+                    ? NetworkPort.devices
                     : (Bluetooth.devices ? Bluetooth.devices.values : [])
                 readonly property var firstConnectedDevice: {
                     for (let i = 0; i < btDeviceList.length; i++) {
@@ -328,8 +329,8 @@ Item {
                         : "Bluetooth: Off"
                     checked: bluetoothSection.btPowered
                     onToggled: {
-                        if (typeof BluetoothService !== "undefined") {
-                            BluetoothService.togglePower();
+                        if (typeof NetworkPort !== "undefined") {
+                            NetworkPort.togglePower();
                         } else if (Bluetooth.defaultAdapter) {
                             Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled;
                         } else {
@@ -355,14 +356,14 @@ Item {
                         detail: modelData.connected ? "Connected" : (modelData.paired ? "Paired" : "")
                         onClicked: {
                             if (modelData.connected) {
-                                if (typeof BluetoothService !== "undefined") {
-                                    BluetoothService.disconnectDevice(modelData.address || modelData.mac);
+                                if (typeof NetworkPort !== "undefined") {
+                                    NetworkPort.disconnectDevice(modelData.address || modelData.mac);
                                 } else if (modelData.disconnect) {
                                     modelData.disconnect();
                                 }
                             } else {
-                                if (typeof BluetoothService !== "undefined") {
-                                    BluetoothService.connectDevice(modelData.address || modelData.mac);
+                                if (typeof NetworkPort !== "undefined") {
+                                    NetworkPort.connectDevice(modelData.address || modelData.mac);
                                 } else if (modelData.connect) {
                                     modelData.connect();
                                 }
@@ -437,38 +438,38 @@ Item {
 
                 ActionToggleItem {
                     id: wifiToggleItem
-                    icon: !NetworkService.wifiEnabled ? "wifi_off" : (NetworkService.connected ? "wifi" : "wifi_find")
-                    iconColor: NetworkService.wifiEnabled ? (NetworkService.connected ? Colors.primary : Colors.textOnSurface) : Colors.textOnSurfaceVariant
-                    label: NetworkService.wifiEnabled
-                        ? ("Wi-Fi: " + (NetworkService.connected ? (NetworkService.activeSsid || NetworkService.ssid || "Connected") : "Disconnected"))
+                    icon: !NetworkPort.wifiEnabled ? "wifi_off" : (NetworkPort.connected ? "wifi" : "wifi_find")
+                    iconColor: NetworkPort.wifiEnabled ? (NetworkPort.connected ? Colors.primary : Colors.textOnSurface) : Colors.textOnSurfaceVariant
+                    label: NetworkPort.wifiEnabled
+                        ? ("Wi-Fi: " + (NetworkPort.connected ? (NetworkPort.activeSsid || NetworkPort.ssid || "Connected") : "Disconnected"))
                         : "Wi-Fi: Off"
-                    checked: NetworkService.wifiEnabled
-                    onToggled: NetworkService.toggleWifi()
+                    checked: NetworkPort.wifiEnabled
+                    onToggled: NetworkPort.toggleWifi()
                 }
 
                 ActionDivider {
-                    visible: NetworkService.wifiEnabled
+                    visible: NetworkPort.wifiEnabled
                 }
 
                 Repeater {
-                    model: (NetworkService.wifiEnabled && (NetworkService.wifiNetworks || NetworkService.scannedNetworks))
-                        ? (NetworkService.wifiNetworks || NetworkService.scannedNetworks).slice(0, 5)
+                    model: (NetworkPort.wifiEnabled && (NetworkPort.wifiNetworks || NetworkPort.scannedNetworks))
+                        ? (NetworkPort.wifiNetworks || NetworkPort.scannedNetworks).slice(0, 5)
                         : []
 
                     delegate: ActionItem {
                         required property var modelData
                         icon: "wifi"
-                        iconColor: (NetworkService.connected && modelData.ssid === NetworkService.activeSsid) ? Colors.primary : Colors.textOnSurface
+                        iconColor: (NetworkPort.connected && modelData.ssid === NetworkPort.activeSsid) ? Colors.primary : Colors.textOnSurface
                         label: modelData.ssid || "Hidden Network"
                         detail: modelData.signal + "%"
-                        onClicked: NetworkService.connectToNetwork(modelData.ssid)
+                        onClicked: NetworkPort.connectToNetwork(modelData.ssid)
                     }
                 }
 
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 28
-                    visible: !NetworkService.wifiEnabled
+                    visible: !NetworkPort.wifiEnabled
 
                     Text {
                         anchors.centerIn: parent
@@ -482,7 +483,7 @@ Item {
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 28
-                    visible: NetworkService.wifiEnabled && (!NetworkService.wifiNetworks || NetworkService.wifiNetworks.length === 0)
+                    visible: NetworkPort.wifiEnabled && (!NetworkPort.wifiNetworks || NetworkPort.wifiNetworks.length === 0)
 
                     Text {
                         anchors.centerIn: parent
@@ -567,8 +568,8 @@ Item {
                 spacing: 8
                 readonly property bool isCurrent: root.mode === "clipboard"
                 onIsCurrentChanged: {
-                    if (isCurrent && typeof ClipboardService !== "undefined") {
-                        ClipboardService.refresh();
+                    if (isCurrent && typeof ClipboardPort !== "undefined") {
+                        ClipboardPort.refresh();
                     }
                 }
                 visible: isCurrent
@@ -582,7 +583,7 @@ Item {
                 }
 
                 property string filterText: ""
-                readonly property var allItems: (typeof ClipboardService !== "undefined" && ClipboardService.history) ? ClipboardService.history : []
+                readonly property var allItems: (typeof ClipboardPort !== "undefined" && ClipboardPort.history) ? ClipboardPort.history : []
                 readonly property var filteredItems: {
                     if (!clipboardSection.filterText.trim()) return clipboardSection.allItems;
                     const query = clipboardSection.filterText.toLowerCase();
@@ -673,8 +674,8 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (typeof ClipboardService !== "undefined") {
-                                    ClipboardService.clearHistory();
+                                if (typeof ClipboardPort !== "undefined") {
+                                    ClipboardPort.clearHistory();
                                 }
                             }
                         }
@@ -892,8 +893,8 @@ Item {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            if (typeof ClipboardService !== "undefined" && clipItemDelegate.modelData) {
-                                                ClipboardService.setClipboard(clipItemDelegate.modelData);
+                                            if (typeof ClipboardPort !== "undefined" && clipItemDelegate.modelData) {
+                                                ClipboardPort.setClipboard(clipItemDelegate.modelData);
                                             }
                                             Config.closeBottomPopout();
                                         }
@@ -938,12 +939,12 @@ Item {
                     }
                 }
 
-                readonly property var notifHistory: (typeof NotificationService !== "undefined" && NotificationService.history) ? NotificationService.history : []
-                readonly property int unread: (typeof NotificationService !== "undefined" && NotificationService.unreadCount) ? NotificationService.unreadCount : 0
+                readonly property var notifHistory: (typeof NotificationPort !== "undefined" && NotificationPort.history) ? NotificationPort.history : []
+                readonly property int unread: (typeof NotificationPort !== "undefined" && NotificationPort.unreadCount) ? NotificationPort.unreadCount : 0
 
                 onIsCurrentChanged: {
-                    if (isCurrent && typeof NotificationService !== "undefined") {
-                        NotificationService.markAllRead();
+                    if (isCurrent && typeof NotificationPort !== "undefined") {
+                        NotificationPort.markAllRead();
                     }
                 }
 
@@ -1024,8 +1025,8 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (typeof NotificationService !== "undefined") {
-                                    NotificationService.clearHistory();
+                                if (typeof NotificationPort !== "undefined") {
+                                    NotificationPort.clearHistory();
                                 }
                             }
                         }
@@ -1149,8 +1150,8 @@ Item {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: {
-                                                        if (typeof NotificationService !== "undefined") {
-                                                            NotificationService.removeHistoryItem(notifCard.index);
+                                                        if (typeof NotificationPort !== "undefined") {
+                                                            NotificationPort.removeHistoryItem(notifCard.index);
                                                         }
                                                     }
                                                 }
@@ -1302,7 +1303,7 @@ Item {
                             Layout.alignment: Qt.AlignVCenter
 
                             Text {
-                                text: Qt.formatDateTime(ClockZoneService.clockDate(root.currentDate), "HH:mm")
+                                text: Qt.formatDateTime(ClockPort.clockDate(root.currentDate), "HH:mm")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 32
                                 font.weight: Font.Bold
@@ -1312,7 +1313,7 @@ Item {
                             }
 
                             Text {
-                                text: ":" + Qt.formatDateTime(ClockZoneService.clockDate(root.currentDate), "ss")
+                                text: ":" + Qt.formatDateTime(ClockPort.clockDate(root.currentDate), "ss")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
@@ -1328,7 +1329,7 @@ Item {
                         // Timezone Abbreviation Badge
                         Rectangle {
                             id: tzBadge
-                            visible: ClockZoneService.referenceAbbr.length > 0
+                            visible: ClockPort.referenceAbbr.length > 0
                             implicitHeight: 22
                             implicitWidth: tzBadgeText.implicitWidth + 14
                             radius: Theme.radiusFull
@@ -1339,7 +1340,7 @@ Item {
                             Text {
                                 id: tzBadgeText
                                 anchors.centerIn: parent
-                                text: ClockZoneService.referenceAbbr
+                                text: ClockPort.referenceAbbr
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontLabelSmall
                                 font.weight: Font.Bold
@@ -1361,7 +1362,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: Qt.formatDateTime(ClockZoneService.clockDate(root.currentDate), "dddd, MMMM d, yyyy")
+                            text: Qt.formatDateTime(ClockPort.clockDate(root.currentDate), "dddd, MMMM d, yyyy")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.Medium
@@ -1379,7 +1380,7 @@ Item {
                     id: worldClock
                     Layout.fillWidth: true
                     spacing: 4
-                    visible: ClockZoneService.rows.length > 0
+                    visible: ClockPort.rows.length > 0
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -1404,24 +1405,24 @@ Item {
                     }
 
                     Repeater {
-                        model: ClockZoneService.rows
+                        model: ClockPort.rows
                         delegate: ClockZoneRow {
                             required property var modelData
                             zone: modelData
-                            onRemoveRequested: id => ClockZoneService.removeZone(id)
+                            onRemoveRequested: id => ClockPort.removeZone(id)
                         }
                     }
                 }
 
                 ActionDivider {
-                    visible: ClockZoneService.rows.length > 0
+                    visible: ClockPort.rows.length > 0
                 }
 
                 // 3. Quick Action Items
                 ActionItem {
                     icon: "language"
                     iconColor: Colors.primary
-                    label: ClockZoneService.rows.length === 0 ? "Add cities…" : "Manage cities…"
+                    label: ClockPort.rows.length === 0 ? "Add cities…" : "Manage cities…"
                     hasSubmenu: true
                     onClicked: {
                         Config.closeBottomPopout();
@@ -1435,7 +1436,7 @@ Item {
                     icon: "history"
                     iconColor: Colors.primary
                     label: "System Uptime"
-                    detail: SystemService.uptime || "up"
+                    detail: MetricsPort.uptime || "up"
                 }
 
                 ActionDivider {}
@@ -1472,14 +1473,14 @@ Item {
                 property int activeLayer: 0 // 0 = layerA, 1 = layerB
                 property bool isTransitioning: false
 
-                readonly property var currentTrayItems: (traySubmenuStack && traySubmenuStack.length > 0) ? (traySubmenuStack[traySubmenuStack.length - 1].items || []) : (WindowService.activeTrayMenuItems || [])
+                readonly property var currentTrayItems: (traySubmenuStack && traySubmenuStack.length > 0) ? (traySubmenuStack[traySubmenuStack.length - 1].items || []) : (WindowPort.activeTrayMenuItems || [])
                 readonly property string currentSubmenuTitle: (traySubmenuStack && traySubmenuStack.length > 0) ? (traySubmenuStack[traySubmenuStack.length - 1].title || "") : ""
 
                 function resetToRoot() {
                     traySubmenuStack = [];
                     activeLayer = 0;
                     isTransitioning = false;
-                    layerA.items = WindowService.activeTrayLoading ? [] : (WindowService.activeTrayMenuItems || []);
+                    layerA.items = WindowPort.activeTrayLoading ? [] : (WindowPort.activeTrayMenuItems || []);
                     layerA.resetScroll();
                     layerA.x = 0;
                     layerA.opacity = 1.0;
@@ -1526,7 +1527,7 @@ Item {
                     stack.pop();
                     traySubmenuStack = stack;
 
-                    const parentItems = (stack.length > 0) ? stack[stack.length - 1].items : (WindowService.activeTrayMenuItems || []);
+                    const parentItems = (stack.length > 0) ? stack[stack.length - 1].items : (WindowPort.activeTrayMenuItems || []);
                     const targetLayer = (activeLayer === 0) ? 1 : 0;
                     const outgoing = (activeLayer === 0) ? layerA : layerB;
                     const incoming = (activeLayer === 0) ? layerB : layerA;
@@ -1553,8 +1554,8 @@ Item {
                     if (hasSubmenu && modelData.children && modelData.children.length > 0) {
                         traySection.pushSubmenu(modelData.label || "Submenu", modelData.children);
                     } else if (modelData.enabled !== false) {
-                        if (WindowService.activeTrayItem && WindowService.activeTrayItem.menuPath) {
-                            WindowService.triggerTrayMenuItem(WindowService.activeTrayItem.service, WindowService.activeTrayItem.menuPath, modelData.id, modelData.label, WindowService.activeTrayItem);
+                        if (WindowPort.activeTrayItem && WindowPort.activeTrayItem.menuPath) {
+                            WindowPort.triggerTrayMenuItem(WindowPort.activeTrayItem.service, WindowPort.activeTrayItem.menuPath, modelData.id, modelData.label, WindowPort.activeTrayItem);
                         }
                         Config.closeBottomPopout();
                     }
@@ -1583,11 +1584,11 @@ Item {
                         if (traySection.traySubmenuStack.length === 0 && !traySection.isTransitioning) {
                             if (traySection.activeLayer === 0) {
                                 if (typeof layerA !== "undefined" && layerA) {
-                                    layerA.items = WindowService.activeTrayMenuItems || [];
+                                    layerA.items = WindowPort.activeTrayMenuItems || [];
                                 }
                             } else {
                                 if (typeof layerB !== "undefined" && layerB) {
-                                    layerB.items = WindowService.activeTrayMenuItems || [];
+                                    layerB.items = WindowPort.activeTrayMenuItems || [];
                                 }
                             }
                         }
@@ -1735,14 +1736,14 @@ Item {
 
                                 Image {
                                     anchors.fill: parent
-                                    source: Config.iconUrl(WindowService.activeTrayItem ? WindowService.activeTrayItem.rawIcon : "")
+                                    source: Config.iconUrl(WindowPort.activeTrayItem ? WindowPort.activeTrayItem.rawIcon : "")
                                     fillMode: Image.PreserveAspectFit
                                     visible: status === Image.Ready
                                 }
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
-                                    text: (WindowService.activeTrayItem && WindowService.activeTrayItem.materialIcon) ? WindowService.activeTrayItem.materialIcon : "widgets"
+                                    text: (WindowPort.activeTrayItem && WindowPort.activeTrayItem.materialIcon) ? WindowPort.activeTrayItem.materialIcon : "widgets"
                                     size: 22
                                     color: Colors.primary
                                     visible: !parent.children[0].visible
@@ -1756,9 +1757,9 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: (WindowService.activeTrayItem && WindowService.activeTrayItem.title && !WindowService.activeTrayItem.title.startsWith("Error"))
-                                        ? WindowService.activeTrayItem.title
-                                        : ((WindowService.activeTrayItem && WindowService.activeTrayItem.id) ? WindowService.activeTrayItem.id : "Application")
+                                    text: (WindowPort.activeTrayItem && WindowPort.activeTrayItem.title && !WindowPort.activeTrayItem.title.startsWith("Error"))
+                                        ? WindowPort.activeTrayItem.title
+                                        : ((WindowPort.activeTrayItem && WindowPort.activeTrayItem.id) ? WindowPort.activeTrayItem.id : "Application")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontMedium
                                     font.weight: Font.DemiBold
@@ -1768,7 +1769,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: (WindowService.activeTrayItem && WindowService.activeTrayItem.menuPath === "/SyntheticMenu") ? "Wine Application" : ((WindowService.activeTrayItem && WindowService.activeTrayItem.service) ? WindowService.activeTrayItem.service : "System Tray")
+                                    text: (WindowPort.activeTrayItem && WindowPort.activeTrayItem.menuPath === "/SyntheticMenu") ? "Wine Application" : ((WindowPort.activeTrayItem && WindowPort.activeTrayItem.service) ? WindowPort.activeTrayItem.service : "System Tray")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontLabelSmall
                                     color: Colors.textOnSurfaceVariant
@@ -1783,9 +1784,9 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (WindowService.activeTrayItem) {
+                                if (WindowPort.activeTrayItem) {
                                     Config.closeBottomPopout();
-                                    WindowService.activateTray(WindowService.activeTrayItem.service, WindowService.activeTrayItem.path);
+                                    WindowPort.activateTray(WindowPort.activeTrayItem.service, WindowPort.activeTrayItem.path);
                                 }
                             }
                         }
@@ -1890,7 +1891,7 @@ Item {
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 30
-                    visible: WindowService.activeTrayLoading && traySection.traySubmenuStack.length === 0
+                    visible: WindowPort.activeTrayLoading && traySection.traySubmenuStack.length === 0
 
                     Text {
                         anchors.centerIn: parent
@@ -1905,7 +1906,7 @@ Item {
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 30
-                    visible: (!WindowService.activeTrayLoading || traySection.traySubmenuStack.length > 0) && traySection.currentTrayItems.length === 0
+                    visible: (!WindowPort.activeTrayLoading || traySection.traySubmenuStack.length > 0) && traySection.currentTrayItems.length === 0
 
                     Text {
                         anchors.centerIn: parent
@@ -1944,7 +1945,7 @@ Item {
                     TrayMenuPage {
                         id: layerA
                         anchors.fill: parent
-                        items: WindowService.activeTrayMenuItems || []
+                        items: WindowPort.activeTrayMenuItems || []
                         x: 0
                         opacity: 1.0
                         visible: opacity > 0.001
@@ -1976,7 +1977,7 @@ Item {
                 visible: isCurrent
                 opacity: isCurrent ? 1.0 : 0.0
 
-                readonly property var currentApp: WindowService.activePreviewApp
+                readonly property var currentApp: WindowPort.activePreviewApp
                 readonly property bool isRunning: currentApp ? (Boolean(currentApp.isRunning) || Boolean(currentApp.id)) : false
                 readonly property var winList: (currentApp && currentApp.windows && currentApp.windows.length > 0) ? currentApp.windows : (currentApp && currentApp.id ? [currentApp] : [])
                 readonly property bool hasMultipleWindows: winList.length > 1
@@ -2004,7 +2005,7 @@ Item {
                     for (let i = 0; i < winList.length; i++) {
                         const w = winList[i];
                         if (w && w.id) {
-                            WindowService.loadWindowPreview(w);
+                            WindowPort.loadWindowPreview(w);
                         }
                     }
                 }
@@ -2028,12 +2029,12 @@ Item {
                         if (appSection.hoveredWinId) {
                             const target = appSection.winList.find(w => w && w.id && w.id.toString() === appSection.hoveredWinId);
                             if (target) {
-                                WindowService.refreshAppPreview(target);
+                                WindowPort.refreshAppPreview(target);
                                 return;
                             }
                         }
                         if (appSection.currentApp && appSection.currentApp.id) {
-                            WindowService.refreshAppPreview(appSection.currentApp);
+                            WindowPort.refreshAppPreview(appSection.currentApp);
                         }
                     }
                 }
@@ -2122,9 +2123,9 @@ Item {
                             const app = appSection.currentApp;
                             if (!app) return;
                             if (appSection.isRunning && app.id) {
-                                WindowService.activateWindow(app.id);
+                                WindowPort.activateWindow(app.id);
                             } else {
-                                WindowService.launchApp(app.desktopFile || app.appId);
+                                WindowPort.launchApp(app.desktopFile || app.appId);
                             }
                             Config.closeBottomPopout();
                         }
@@ -2210,7 +2211,7 @@ Item {
                             LiveWindowThumbnail {
                                 id: livePreviewBufContainer
                                 anchors.fill: parent
-                                source: (appSection.currentApp && appSection.isRunning) ? WindowService.activePreviewThumbnail : ""
+                                source: (appSection.currentApp && appSection.isRunning) ? WindowPort.activePreviewThumbnail : ""
                                 identity: (appSection.currentApp && appSection.currentApp.id) ? appSection.currentApp.id : null
                             }
 
@@ -2249,7 +2250,7 @@ Item {
 
                                     MaterialIcon {
                                         text: (appSection.currentApp && appSection.isRunning)
-                                            ? (WindowService.activePreviewLoading ? "sync" : "picture_in_picture")
+                                            ? (WindowPort.activePreviewLoading ? "sync" : "picture_in_picture")
                                             : "play_circle"
                                         size: 15
                                         color: (appSection.currentApp && appSection.currentApp.isActive) ? Colors.primary : Colors.textOnSurfaceVariant
@@ -2260,7 +2261,7 @@ Item {
                                             const app = appSection.currentApp;
                                             if (!app) return "";
                                             if (appSection.isRunning) {
-                                                return WindowService.activePreviewLoading ? "Capturing live preview..." : (app.isActive ? "Currently in focus" : "Running in background");
+                                                return WindowPort.activePreviewLoading ? "Capturing live preview..." : (app.isActive ? "Currently in focus" : "Running in background");
                                             }
                                             return "Click to start";
                                         }
@@ -2291,7 +2292,7 @@ Item {
 
                             readonly property bool isHovered: instanceHoverArea.containsMouse
                             readonly property bool isExpanded: PreviewAppState.windowKey(modelData.id) === PreviewAppState.windowKey(appSection.expandedId)
-                            readonly property bool isWinActive: Boolean(modelData.isActive) || (String(modelData.id).replace(/[{}]/g, "") === String(WindowService.activeId).replace(/[{}]/g, ""))
+                            readonly property bool isWinActive: Boolean(modelData.isActive) || (String(modelData.id).replace(/[{}]/g, "") === String(WindowPort.activeId).replace(/[{}]/g, ""))
 
                             Layout.fillWidth: true
                             implicitHeight: isExpanded ? 190 : 46
@@ -2326,11 +2327,11 @@ Item {
                                 onEntered: {
                                     Config.keepBottomPopout();
                                     appSection.hoveredWinId = modelData.id.toString();
-                                    WindowService.loadAppPreview(modelData);
+                                    WindowPort.loadAppPreview(modelData);
                                 }
                                 onClicked: {
                                     if (modelData && modelData.id) {
-                                        WindowService.activateWindow(modelData.id);
+                                        WindowPort.activateWindow(modelData.id);
                                     }
                                     Config.closeBottomPopout();
                                 }
@@ -2365,7 +2366,7 @@ Item {
                                     // Active badge indicator
                                     RowLayout {
                                         spacing: 4
-                                        readonly property bool isWinActive: Boolean(modelData.isActive) || (String(modelData.id).replace(/[{}]/g, "") === String(WindowService.activeId).replace(/[{}]/g, ""))
+                                        readonly property bool isWinActive: Boolean(modelData.isActive) || (String(modelData.id).replace(/[{}]/g, "") === String(WindowPort.activeId).replace(/[{}]/g, ""))
 
                                         Rectangle {
                                             width: 6
@@ -2410,7 +2411,7 @@ Item {
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 if (modelData && modelData.id) {
-                                                    WindowService.closeWindow(modelData.id);
+                                                    WindowPort.closeWindow(modelData.id);
                                                 }
                                             }
                                         }
@@ -2438,9 +2439,9 @@ Item {
                                     LiveWindowThumbnail {
                                         id: liveThumbnail
                                         anchors.fill: parent
-                                        source: (WindowService._previewCache && WindowService._previewCache[modelData.id.toString()])
-                                            ? WindowService._previewCache[modelData.id.toString()]
-                                            : ((appSection.hoveredWinId === modelData.id.toString() || modelData.id.toString() === String(WindowService.activePreviewApp ? WindowService.activePreviewApp.id : "")) ? WindowService.activePreviewThumbnail : "")
+                                        source: (WindowPort._previewCache && WindowPort._previewCache[modelData.id.toString()])
+                                            ? WindowPort._previewCache[modelData.id.toString()]
+                                            : ((appSection.hoveredWinId === modelData.id.toString() || modelData.id.toString() === String(WindowPort.activePreviewApp ? WindowPort.activePreviewApp.id : "")) ? WindowPort.activePreviewThumbnail : "")
                                         identity: modelData.id
                                     }
 
@@ -2456,7 +2457,7 @@ Item {
                                         }
 
                                         Text {
-                                            text: WindowService.activePreviewLoading ? "Loading preview..." : "Click to bring to front"
+                                            text: WindowPort.activePreviewLoading ? "Loading preview..." : "Click to bring to front"
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
                                             color: Colors.textOnSurfaceVariant
@@ -2477,7 +2478,7 @@ Item {
                     icon: "open_in_new"
                     onClicked: {
                         if (appSection.currentApp && appSection.currentApp.id) {
-                            WindowService.activateWindow(appSection.currentApp.id);
+                            WindowPort.activateWindow(appSection.currentApp.id);
                         }
                         Config.closeBottomPopout();
                     }
@@ -2489,7 +2490,7 @@ Item {
                     icon: "add"
                     onClicked: {
                         if (appSection.currentApp) {
-                            WindowService.launchApp(appSection.currentApp.desktopFile || appSection.currentApp.appId);
+                            WindowPort.launchApp(appSection.currentApp.desktopFile || appSection.currentApp.appId);
                         }
                         Config.closeBottomPopout();
                     }
@@ -2501,7 +2502,7 @@ Item {
                     icon: "play_arrow"
                     onClicked: {
                         if (appSection.currentApp) {
-                            WindowService.launchApp(appSection.currentApp.desktopFile || appSection.currentApp.appId);
+                            WindowPort.launchApp(appSection.currentApp.desktopFile || appSection.currentApp.appId);
                         }
                         Config.closeBottomPopout();
                     }
@@ -2535,11 +2536,11 @@ Item {
                                 const targets = appSection.winList.slice();
                                 for (let cIdx = 0; cIdx < targets.length; cIdx++) {
                                     if (targets[cIdx] && targets[cIdx].id) {
-                                        WindowService.closeWindow(targets[cIdx].id);
+                                        WindowPort.closeWindow(targets[cIdx].id);
                                     }
                                 }
                             } else if (appSection.currentApp.id) {
-                                WindowService.closeWindow(appSection.currentApp.id);
+                                WindowPort.closeWindow(appSection.currentApp.id);
                             }
                         }
                         Config.closeBottomPopout();

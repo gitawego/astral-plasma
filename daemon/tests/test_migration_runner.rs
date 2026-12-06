@@ -105,7 +105,9 @@ fn a_failure_names_itself_and_blocks_the_rest() {
         ],
     );
 
-    let err = runner.run_pending(&ctx).expect_err("a failure must propagate");
+    let err = runner
+        .run_pending(&ctx)
+        .expect_err("a failure must propagate");
     assert!(
         err.to_string().contains("001_explodes") && err.to_string().contains("disk on fire"),
         "the error must name the migration and the reason: {err}"
@@ -119,7 +121,11 @@ fn a_failure_names_itself_and_blocks_the_rest() {
         !runner.marker_dir().join("001_explodes").exists(),
         "a failed migration must not be marked complete, or it would never retry"
     );
-    assert_eq!(runner.pending().len(), 2, "both are still pending after the failure");
+    assert_eq!(
+        runner.pending().len(),
+        2,
+        "both are still pending after the failure"
+    );
 }
 
 #[test]
@@ -139,7 +145,10 @@ fn a_marker_records_when_and_what() {
     let marker = std::fs::read_to_string(runner.marker_dir().join("001_marked")).unwrap();
     assert!(marker.contains("001_marked"));
     assert!(marker.contains("completed_at_unix"));
-    assert!(marker.contains("done"), "the message is kept for later diagnosis: {marker}");
+    assert!(
+        marker.contains("done"),
+        "the message is kept for later diagnosis: {marker}"
+    );
 }
 
 #[test]

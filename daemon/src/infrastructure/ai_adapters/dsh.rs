@@ -21,10 +21,7 @@ impl AgentSessionAdapter for DshAdapter {
     }
 
     fn watch_directories(&self, home: &Path) -> Vec<PathBuf> {
-        vec![
-            home.join(".dsh"),
-            home.join(".dsh/sessions"),
-        ]
+        vec![home.join(".dsh"), home.join(".dsh/sessions")]
     }
 
     fn can_handle_file(&self, path: &Path) -> bool {
@@ -32,9 +29,16 @@ impl AgentSessionAdapter for DshAdapter {
         s.contains(".dsh") && (s.ends_with("session.lock") || s.ends_with(".jsonl"))
     }
 
-    fn parse_session_file(&self, _path: &Path, _tail: Option<&str>, _head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        _path: &Path,
+        _tail: Option<&str>,
+        _head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let home = std::env::var("HOME").ok().map(PathBuf::from);
-        let (model, prov) = home.as_deref().and_then(|h| self.read_default_settings(h))
+        let (model, prov) = home
+            .as_deref()
+            .and_then(|h| self.read_default_settings(h))
             .unwrap_or_else(|| ("DSH Agent".to_string(), "dsh".to_string()));
 
         Some(SessionParseResult {
@@ -46,7 +50,12 @@ impl AgentSessionAdapter for DshAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let dsh_sessions = home.join(".dsh/sessions");
         if dsh_sessions.exists() {
@@ -61,7 +70,11 @@ impl AgentSessionAdapter for DshAdapter {
                                     let lock = sp.join("session.lock");
                                     if let Ok(meta) = lock.metadata() {
                                         if let Ok(mtime) = meta.modified() {
-                                            let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                                            let epoch = mtime
+                                                .duration_since(std::time::UNIX_EPOCH)
+                                                .unwrap_or_default()
+                                                .as_millis()
+                                                as u64;
                                             if now.saturating_sub(epoch) < max_age_ms {
                                                 sink.push(ActiveSessionDescriptor {
                                                     path: lock,

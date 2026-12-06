@@ -29,7 +29,9 @@ pub struct KWinWindowRulesAdapter {
 
 impl KWinWindowRulesAdapter {
     pub fn new() -> Self {
-        Self { shortcuts: KWinShortcutsAdapter::new() }
+        Self {
+            shortcuts: KWinShortcutsAdapter::new(),
+        }
     }
 
     fn kwinrules_path(&self) -> PathBuf {
@@ -124,7 +126,11 @@ impl KWinWindowRulesAdapter {
         ini.groups
             .iter()
             .filter(|(group, _)| parse_rule_id(group).is_some())
-            .find(|(_, keys)| keys.get("Description").map(|d| d == description).unwrap_or(false))
+            .find(|(_, keys)| {
+                keys.get("Description")
+                    .map(|d| d == description)
+                    .unwrap_or(false)
+            })
             .map(|(group, _)| group.clone())
     }
 
@@ -144,7 +150,11 @@ impl KWinWindowRulesAdapter {
 
     /// Numeric rule group ids present, ascending.
     fn numeric_rule_ids(ini: &KdeIniFile) -> Vec<String> {
-        let mut ids: Vec<u64> = ini.groups.keys().filter_map(|group| parse_rule_id(group)).collect();
+        let mut ids: Vec<u64> = ini
+            .groups
+            .keys()
+            .filter_map(|group| parse_rule_id(group))
+            .collect();
         ids.sort_unstable();
         ids.into_iter().map(|id| id.to_string()).collect()
     }

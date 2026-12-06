@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
 
 /**
  * Live voice-capture strip shown above the chat composer.
@@ -24,6 +24,12 @@ import "../../../Kernel/components"
  */
 LiquidGlassCard {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     /// Engine-reported state: "idle" | "recording" | "finalizing" | "failed".
     property string state: "idle"
@@ -243,26 +249,26 @@ LiquidGlassCard {
         onTriggered: root.onsetPulse = 0.0
     }
 
-    accentGlint: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+    accentGlint: (colors.primary) ? colors.primary : "#9bcbfb"
     // A resting container inside the composer keeps the specular hairlines and
     // drops the perimeter ring: a second 1px ring drawn inside the composer's
     // ring reads as a box in a box rather than a glass edge (LESSONS.md 9.1).
     showBorder: false
     showShadow: false
     showBottomRim: true
-    padding: (typeof Theme !== "undefined" && Theme.padSmall !== undefined) ? Theme.padSmall : 8
+    padding: (theme.padSmall !== undefined) ? theme.padSmall : 8
     // Concentric curvature is a design-system invariant (DESIGN.md 9.4), so the
     // radius comes from the token with a literal fallback, matching the pattern
     // every other component in this shell uses.
-    radius: (typeof Theme !== "undefined" && Theme.radiusGlassItem) ? Theme.radiusGlassItem : 12
+    radius: (theme.radiusGlassItem) ? theme.radiusGlassItem : 12
 
     // Entrance uses the expressive spatial spring; opacity uses the effects curve.
     opacity: root.visible ? 1.0 : 0.0
     Behavior on opacity {
         NumberAnimation {
-            duration: Theme.animExpressiveDefaultEffects
+            duration: theme.animExpressiveDefaultEffects
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.curveExpressiveDefaultEffects
+            easing.bezierCurve: theme.curveExpressiveDefaultEffects
         }
     }
 
@@ -294,7 +300,7 @@ LiquidGlassCard {
 
     RowLayout {
         anchors.fill: parent
-        spacing: Theme.spaceSmall
+        spacing: theme.spaceSmall
 
         // Status glyph. Recording uses the error tone so the mic state is
         // unmistakable at a glance, matching the send button's stop affordance.
@@ -323,10 +329,10 @@ LiquidGlassCard {
                 // mic here implied dictation was one click away, when in fact
                 // the click produced this explanation instead.
                 visible: !root.isRecording && !root.hasNotice
-                color: Colors.primary
+                color: colors.primary
 
                 Behavior on color {
-                    ColorAnimation { duration: Theme.animExpressiveFastEffects }
+                    ColorAnimation { duration: theme.animExpressiveFastEffects }
                 }
             }
 
@@ -339,7 +345,7 @@ LiquidGlassCard {
                 size: 18
                 visible: root.hasNotice && !root.isRecording
                 iconName: "warning"
-                color: Colors.m3error
+                color: colors.m3error
             }
 
             MaterialIcon {
@@ -349,10 +355,10 @@ LiquidGlassCard {
                 visible: root.isRecording
                 iconName: "graphic_eq"
                 size: 18
-                color: Colors.m3error
+                color: colors.m3error
 
                 Behavior on color {
-                    ColorAnimation { duration: Theme.animExpressiveFastEffects }
+                    ColorAnimation { duration: theme.animExpressiveFastEffects }
                 }
             }
         }
@@ -396,16 +402,16 @@ LiquidGlassCard {
                         // attack brightens lit bars briefly: cadence reads as
                         // motion, loudness as brightness, pauses as rest.
                         color: lit
-                            ? (root.onsetPulse > 0 ? Qt.lighter(Colors.primary, 1.35) : Colors.primary)
-                            : Qt.alpha(Colors.primary, 0.22)
+                            ? (root.onsetPulse > 0 ? Qt.lighter(colors.primary, 1.35) : colors.primary)
+                            : Qt.alpha(colors.primary, 0.22)
 
                         // Growth tracks real audio with an expressive decay so
                         // the meter feels physical without lying about the level.
                         Behavior on color {
                             ColorAnimation {
-                                duration: Theme.animExpressiveFastEffects
+                                duration: theme.animExpressiveFastEffects
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveExpressiveFastEffects
+                                easing.bezierCurve: theme.curveExpressiveFastEffects
                             }
                         }
                     }
@@ -429,8 +435,8 @@ LiquidGlassCard {
                     ? root.partialText
                     : (root.hasWarning ? root.warningMessage : root.noticeText)
                 visible: text.length > 0
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontLabelSmall
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontLabelSmall
                 // A calm fact, not a link: the destination chip beside it is the
                 // affordance, and the warning mark beside it is the severity.
                 // Painting and underlining the whole sentence made a setup gap
@@ -438,8 +444,8 @@ LiquidGlassCard {
                 // it borrows the error tone so it cannot be mistaken for a
                 // transcript, and it never collapses the meter beside it.
                 color: (root.hasWarning && root.partialText.length === 0)
-                    ? Colors.m3error
-                    : Colors.m3onSurface
+                    ? colors.m3error
+                    : colors.m3onSurface
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -450,9 +456,9 @@ LiquidGlassCard {
                 anchors.fill: parent
                 text: root.partialText
                 visible: false
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontLabelSmall
-                color: Colors.m3onSurface
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontLabelSmall
+                color: colors.m3onSurface
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -463,17 +469,17 @@ LiquidGlassCard {
                 text: root.partialText
                 visible: root.partialText.length > 0
                 opacity: 0.0
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontLabelSmall
-                color: Colors.m3onSurface
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontLabelSmall
+                color: colors.m3onSurface
                 elide: Text.ElideRight
                 maximumLineCount: 1
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Theme.animExpressiveDefaultEffects
+                        duration: theme.animExpressiveDefaultEffects
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveDefaultEffects
+                        easing.bezierCurve: theme.curveExpressiveDefaultEffects
                     }
                 }
             }
@@ -490,33 +496,33 @@ LiquidGlassCard {
             Layout.preferredHeight: 20
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: noticeActionRow.implicitWidth + 16
-            radius: (typeof Theme !== "undefined" && Theme.radiusExtraSmall) ? Theme.radiusExtraSmall : 6
-            color: Qt.alpha(Colors.primary, noticeLink.containsMouse ? 0.24 : 0.14)
+            radius: (theme.radiusExtraSmall) ? theme.radiusExtraSmall : 6
+            color: Qt.alpha(colors.primary, noticeLink.containsMouse ? 0.24 : 0.14)
             border.width: 1
-            border.color: Qt.alpha(Colors.primary, noticeLink.containsMouse ? 0.65 : 0.38)
+            border.color: Qt.alpha(colors.primary, noticeLink.containsMouse ? 0.65 : 0.38)
 
-            Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
-            Behavior on border.color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+            Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
+            Behavior on border.color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
             RowLayout {
                 id: noticeActionRow
                 anchors.centerIn: parent
-                spacing: Theme.spaceExtraSmall
+                spacing: theme.spaceExtraSmall
 
                 Text {
                     id: noticeActionText
                     text: "Settings › AI › Voice input"
-                    font.family: Theme.fontMonospace
+                    font.family: theme.fontMonospace
                     font.pixelSize: 10
                     font.weight: Font.Medium
-                    color: Colors.primary
+                    color: colors.primary
                     elide: Text.ElideRight
                 }
 
                 MaterialIcon {
                     iconName: "chevron_right"
                     size: 12
-                    color: Colors.primary
+                    color: colors.primary
                 }
             }
         }
@@ -531,16 +537,16 @@ LiquidGlassCard {
             visible: root.isCapturing
             Layout.alignment: Qt.AlignVCenter
             text: root.stateLabelText
-            font.family: Theme.fontMonospace
+            font.family: theme.fontMonospace
             font.pixelSize: 10
             font.weight: Font.Medium
             // An uncertain reading is tinted with the error tone, because it is
             // the one case where the label is a warning rather than a fact.
             color: root.languageIsUncertain
-                ? Colors.m3error
+                ? colors.m3error
                 : (root.detectedLanguage === "und" || root.detectedLanguage === "")
-                    ? Colors.m3onSurfaceVariant
-                    : Colors.secondary
+                    ? colors.m3onSurfaceVariant
+                    : colors.secondary
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignRight
 
@@ -567,9 +573,9 @@ LiquidGlassCard {
             visible: root.isCapturing
             Layout.alignment: Qt.AlignVCenter
             text: root.elapsedLabel
-            font.family: Theme.fontMonospace
+            font.family: theme.fontMonospace
             font.pixelSize: 10
-            color: Colors.m3onSurfaceVariant
+            color: colors.m3onSurfaceVariant
             horizontalAlignment: Text.AlignRight
         }
 
@@ -586,15 +592,15 @@ LiquidGlassCard {
             // until something clears it, so without an exit it becomes the very
             // wall this was added to avoid.
             visible: root.hasNotice
-            color: dismissMouse.containsMouse ? Colors.glassCardHover : "transparent"
+            color: dismissMouse.containsMouse ? colors.glassCardHover : "transparent"
 
-            Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+            Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
             MaterialIcon {
                 anchors.centerIn: parent
                 iconName: "close"
                 size: 12
-                color: Colors.m3onSurfaceVariant
+                color: colors.m3onSurfaceVariant
             }
 
             MouseArea {

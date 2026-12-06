@@ -57,14 +57,23 @@ pub enum Refusal {
     /// Outside the host's API window.
     Incompatible(CompatIssue),
     /// Not strictly newer than what is installed.
-    NotNewer { installed: String, candidate: String },
+    NotNewer {
+        installed: String,
+        candidate: String,
+    },
     /// Same version, different digest: an artifact's digest is its identity, so a
     /// republish has to bump the version.
     RepublishedArtifact { version: String },
     /// Backwards, and the user did not ask for it.
-    Downgrade { installed: String, candidate: String },
+    Downgrade {
+        installed: String,
+        candidate: String,
+    },
     /// Backwards *and* the target build cannot read the data on disk.
-    WouldCorruptData { recorded: u32, candidate: Option<u32> },
+    WouldCorruptData {
+        recorded: u32,
+        candidate: Option<u32>,
+    },
 }
 
 impl std::fmt::Display for Refusal {
@@ -151,7 +160,11 @@ pub fn decide_install(
                 // Nothing recorded: nothing can be corrupted by reading it again.
                 None => Ok(Admission::Update),
                 Some(recorded) => {
-                    if candidate.data_schema.map(|schema| schema >= recorded).unwrap_or(false) {
+                    if candidate
+                        .data_schema
+                        .map(|schema| schema >= recorded)
+                        .unwrap_or(false)
+                    {
                         Ok(Admission::Update)
                     } else {
                         Err(Refusal::WouldCorruptData {
@@ -206,7 +219,10 @@ impl std::fmt::Display for DisableReason {
                 write!(f, "pinned at this version; {candidate} is available")
             }
             Self::UpdateNotAutomatic { candidate } => {
-                write!(f, "{candidate} is available; this app does not update automatically")
+                write!(
+                    f,
+                    "{candidate} is available; this app does not update automatically"
+                )
             }
             Self::NoCompatibleVersion { issue } => write!(f, "{issue}"),
             Self::OnlyOlderCompatible { candidate } => write!(
@@ -327,7 +343,7 @@ fn issue_for(app: &InstalledApp, host: &HostApi) -> CompatIssue {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::app_compat::{CompatIssue, HostApi};
+    use crate::domain::app_compat::HostApi;
 
     fn host(level: u32, floor: u32) -> HostApi {
         HostApi {
@@ -393,7 +409,8 @@ mod tests {
         let installed = app("1.0.0", 1);
         let mut republished = candidate("1.0.0", 1);
         republished.digest = "sha256:different".to_string();
-        let refusal = decide_install(Some(&installed), &republished, &host(1, 1), false).unwrap_err();
+        let refusal =
+            decide_install(Some(&installed), &republished, &host(1, 1), false).unwrap_err();
         assert_eq!(
             refusal,
             Refusal::RepublishedArtifact {
@@ -405,13 +422,8 @@ mod tests {
     #[test]
     fn a_downgrade_is_opt_in() {
         let installed = app("2.0.0", 1);
-        let refusal = decide_install(
-            Some(&installed),
-            &candidate("1.9.0", 1),
-            &host(1, 1),
-            false,
-        )
-        .unwrap_err();
+        let refusal = decide_install(Some(&installed), &candidate("1.9.0", 1), &host(1, 1), false)
+            .unwrap_err();
         assert!(matches!(refusal, Refusal::Downgrade { .. }));
     }
 
@@ -420,8 +432,7 @@ mod tests {
         let installed = app("2.0.0", 1); // data schema 2
         let mut older = candidate("1.9.0", 1);
         older.data_schema = Some(1);
-        let refusal =
-            decide_install(Some(&installed), &older, &host(1, 1), true).unwrap_err();
+        let refusal = decide_install(Some(&installed), &older, &host(1, 1), true).unwrap_err();
         assert_eq!(
             refusal,
             Refusal::WouldCorruptData {
@@ -444,8 +455,7 @@ mod tests {
 
     #[test]
     fn an_app_for_a_newer_platform_is_refused_with_a_compat_issue() {
-        let refusal =
-            decide_install(None, &candidate("1.0.0", 2), &host(1, 1), false).unwrap_err();
+        let refusal = decide_install(None, &candidate("1.0.0", 2), &host(1, 1), false).unwrap_err();
         assert!(matches!(refusal, Refusal::Incompatible(_)));
         assert!(refusal.to_string().contains("API 2"));
     }

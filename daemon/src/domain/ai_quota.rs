@@ -170,9 +170,21 @@ fn actionable_provider_message(server_message: &str) -> String {
 }
 
 /// Parses the output of `agy --output-format json -p='/quota'` into an `AiProviderQuota`.
-pub fn parse_agy_quota(json_str: &str, active_email: Option<String>) -> Result<AiProviderQuota, String> {
-    let root: serde_json::Value = serde_json::from_str(json_str)
-        .map_err(|e| format!("Invalid JSON from agy: {}", e))?;
+///
+/// Antigravity publishes quota per **model group**: the Gemini group shares one
+/// five-hour and one weekly meter. Anything else in the payload (monthly buckets,
+/// per-model buckets without a `window`, or the Claude/GPT group) is not part of
+/// the Gemini policy and must never be folded into this provider.
+///
+/// The shell reads this through the official `agy` CLI only. Do not add a direct
+/// HTTP fallback here: the Cloud Code endpoints are undocumented and a third-party
+/// client impersonating the Antigravity User-Agent risks account enforcement.
+pub fn parse_agy_quota(
+    json_str: &str,
+    active_email: Option<String>,
+) -> Result<AiProviderQuota, String> {
+    let root: serde_json::Value =
+        serde_json::from_str(json_str).map_err(|e| format!("Invalid JSON from agy: {}", e))?;
 
     let groups = root
         .pointer("/command/data/groups")
@@ -180,104 +192,126 @@ pub fn parse_agy_quota(json_str: &str, active_email: Option<String>) -> Result<A
         .and_then(|g| g.as_array())
         .ok_or_else(|| "Missing groups array in agy quota response".to_string())?;
 
-    let mut windows = Vec::new();
+    let group = groups
+        .iter()
+        .find(|group| is_gemini_group(group))
+        .ok_or_else(|| "Antigravity returned no Gemini model group".to_string())?;
 
-    // Iterate through groups (Gemini group first, then others for any additional windows like monthly)
-    let mut ordered_groups: Vec<&serde_json::Value> = Vec::new();
-    if let Some(g_idx) = groups.iter().position(|g| {
-        g.get("name")
-            .or_else(|| g.get("displayName"))
-            .and_then(|n| n.as_str())
-            .map(|s| s.to_lowercase().contains("gemini"))
-            .unwrap_or(false)
-    }) {
-        ordered_groups.push(&groups[g_idx]);
-        for (i, g) in groups.iter().enumerate() {
-            if i != g_idx {
-                ordered_groups.push(g);
-            }
-        }
-    } else {
-        ordered_groups.extend(groups.iter());
-    }
+    let mut windows: Vec<QuotaWindow> = Vec::new();
 
-    for group in ordered_groups {
-        if let Some(buckets) = group.get("buckets").and_then(|b| b.as_array()) {
-            for b in buckets {
-                let win_label = match b.get("window").and_then(|w| w.as_str()) {
-                    Some("5h") | Some("5-hour") => "5h".to_string(),
-                    Some("weekly") | Some("week") => "weekly".to_string(),
-                    Some("monthly") | Some("month") => "monthly".to_string(),
-                    _ => {
-                        let id = b
-                            .get("id")
-                            .or_else(|| b.get("bucketId"))
-                            .or_else(|| b.get("displayName"))
-                            .or_else(|| b.get("name"))
-                            .and_then(|i| i.as_str())
-                            .unwrap_or("")
-                            .to_lowercase();
-                        if id.contains("5h") || id.contains("5-hour") || id.contains("rolling") {
-                            "5h".to_string()
-                        } else if id.contains("week") {
-                            "weekly".to_string()
-                        } else if id.contains("month") {
-                            "monthly".to_string()
-                        } else {
-                            "quota".to_string()
-                        }
-                    }
-                };
+    if let Some(buckets) = group.get("buckets").and_then(|b| b.as_array()) {
+        for bucket in buckets {
+            // Only the two documented group meters are accepted. A missing `window`
+            // is not guessed from a bucket id: the production per-model payload has
+            // ids like `gemini-3.8-flash-high`, and guessing would turn one model's
+            // allowance into the whole Gemini quota.
+            let label = match bucket.get("window").and_then(|w| w.as_str()) {
+                Some("5h") | Some("5-hour") => "5h",
+                Some("weekly") | Some("week") => "weekly",
+                _ => continue,
+            };
 
-                if windows.iter().any(|w: &QuotaWindow| w.label == win_label) {
-                    continue;
+            // A bucket without a remaining value is unknown, not 100%. Refusing the
+            // bucket keeps a schema change from rendering as a full allowance.
+            let Some(remaining_fraction) = bucket
+                .get("remaining_fraction")
+                .or_else(|| bucket.get("remainingFraction"))
+                .and_then(|f| f.as_f64())
+            else {
+                continue;
+            };
+
+            let remaining_pct = (remaining_fraction * 100.0).clamp(0.0, 100.0);
+            let used_pct = (100.0 - remaining_pct).clamp(0.0, 100.0);
+            let reset_at = bucket
+                .get("reset_time")
+                .or_else(|| bucket.get("resetTime"))
+                .and_then(|r| r.as_str())
+                .map(|s| s.to_string());
+
+            let candidate = QuotaWindow {
+                label: label.to_string(),
+                used_percent: (used_pct * 10.0).round() / 10.0,
+                remaining_percent: (remaining_pct * 10.0).round() / 10.0,
+                reset_at,
+            };
+
+            // Groups share one meter. If the backend ever returns more than one
+            // bucket for the same window, keep the *worst* remaining value rather
+            // than the first one; a quota panel must never overstate availability.
+            if let Some(existing) = windows.iter_mut().find(|w| w.label == label) {
+                if candidate.remaining_percent < existing.remaining_percent {
+                    *existing = candidate;
                 }
-
-                let remaining_fraction = b
-                    .get("remaining_fraction")
-                    .or_else(|| b.get("remainingFraction"))
-                    .and_then(|f| f.as_f64())
-                    .unwrap_or(1.0);
-
-                let remaining_pct = (remaining_fraction * 100.0).clamp(0.0, 100.0);
-                let used_pct = (100.0 - remaining_pct).clamp(0.0, 100.0);
-                let reset_at = b
-                    .get("reset_time")
-                    .or_else(|| b.get("resetTime"))
-                    .and_then(|r| r.as_str())
-                    .map(|s| s.to_string());
-
-                windows.push(QuotaWindow {
-                    label: win_label,
-                    used_percent: (used_pct * 10.0).round() / 10.0,
-                    remaining_percent: (remaining_pct * 10.0).round() / 10.0,
-                    reset_at,
-                });
+            } else {
+                windows.push(candidate);
             }
         }
     }
 
-    // Sort windows: 5h first, then weekly, then monthly
+    if windows.is_empty() {
+        return Err("Antigravity returned no Gemini 5-hour or weekly quota windows".to_string());
+    }
+
     windows.sort_by_key(|w| match w.label.as_str() {
         "5h" => 1,
         "weekly" => 2,
-        "monthly" => 3,
-        _ => 4,
+        _ => 3,
     });
 
     Ok(AiProviderQuota {
         provider_id: "gemini".to_string(),
         display_name: "Google Gemini (Antigravity)".to_string(),
         icon: "spark".to_string(),
-        plan_type: Some("Google AI Pro".to_string()),
+        // The official quota payload does not carry a plan tier. Never invent one:
+        // Free/Plus/Pro/Ultra have different refresh rules, so a guessed badge is
+        // a policy claim the shell cannot support.
+        plan_type: None,
         account_email: active_email.clone(),
         account_name: active_email,
-        is_available: !windows.is_empty(),
+        is_available: true,
         windows,
         accounts: Vec::new(),
         error_message: None,
         cache_stats: None,
     })
+}
+
+/// A Gemini model group is identified by its name, or by the stable ids of its two
+/// documented meters. The id check intentionally accepts only exact `gemini-5h` /
+/// `gemini-weekly` ids, not every `gemini-*` bucket, so a per-model payload cannot
+/// masquerade as a group payload.
+fn is_gemini_group(group: &serde_json::Value) -> bool {
+    let name = group
+        .get("name")
+        .or_else(|| group.get("displayName"))
+        .and_then(|n| n.as_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if name.contains("gemini") {
+        return true;
+    }
+
+    group
+        .get("buckets")
+        .and_then(|b| b.as_array())
+        .map(|buckets| {
+            buckets.iter().any(|bucket| {
+                let id = bucket
+                    .get("id")
+                    .or_else(|| bucket.get("bucketId"))
+                    .and_then(|i| i.as_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                let has_window = bucket
+                    .get("window")
+                    .and_then(|w| w.as_str())
+                    .map(|w| matches!(w, "5h" | "5-hour" | "weekly" | "week"))
+                    .unwrap_or(false);
+                matches!(id.as_str(), "gemini-5h" | "gemini-weekly") && has_window
+            })
+        })
+        .unwrap_or(false)
 }
 
 /// Parses the official OpenCode Go quota endpoint response (`https://opencode.ai/zen/go/v1/usage`).
@@ -292,12 +326,19 @@ pub fn parse_opencode_usage(json_str: &str) -> Result<AiProviderQuota, String> {
 
     let mut windows = Vec::new();
 
-    for (key, label) in [("rolling", "5h"), ("weekly", "weekly"), ("monthly", "monthly")] {
+    for (key, label) in [
+        ("rolling", "5h"),
+        ("weekly", "weekly"),
+        ("monthly", "monthly"),
+    ] {
         if let Some(entry) = usage.get(key) {
             let pct = entry
                 .get("percent")
                 .or_else(|| entry.get("usagePercent"))
-                .and_then(|p| p.as_f64().or_else(|| p.as_str().and_then(|s| s.parse().ok())));
+                .and_then(|p| {
+                    p.as_f64()
+                        .or_else(|| p.as_str().and_then(|s| s.parse().ok()))
+                });
 
             if let Some(used) = pct {
                 let used_clamped = used.clamp(0.0, 100.0);
@@ -343,23 +384,10 @@ pub const AGY_SILENT_AUTH_BUDGET_SECS: u64 = 10;
 /// Hard bound for the passive `agy` quota probe.
 ///
 /// Must stay strictly above [`AGY_SILENT_AUTH_BUDGET_SECS`]: a probe bounded at or
-/// below the CLI's own auth budget is killed before it can answer, and the
-/// orphaned OAuth escalation still opens a browser window afterwards.
+/// below the CLI's own auth budget is killed before it can answer. The child also
+/// runs with `BROWSER=/bin/false` and no display, so an expired refresh token can
+/// never turn a background poll into an interactive OAuth window.
 pub const AGY_PROBE_TIMEOUT_SECS: u64 = 20;
-
-/// Wall-clock budget for the Antigravity token endpoint (`oauth2.googleapis.com/token`).
-///
-/// Measured on this desktop: a cold TLS handshake alone reaches 9.6s and a refresh
-/// POST has taken 60s on a congested link, while a 5s bound failed five consecutive
-/// attempts. A timeout that short is not a hint — it silently leaves every stored
-/// Gemini account holding a dead access token, so the quota panel goes blank for
-/// every account except whichever one happens to refresh during a lucky window.
-pub const GEMINI_HTTP_TIMEOUT_SECS: u64 = 30;
-
-/// Wall-clock budget for the Cloud Code quota calls (`loadCodeAssist` and
-/// `retrieveUserQuotaSummary`). Healthy responses measure 0.6-2.4s; this keeps
-/// roughly 4x headroom without letting one degraded account stall a whole poll.
-pub const GEMINI_QUOTA_TIMEOUT_SECS: u64 = 10;
 
 /// Number of days in a proleptic Gregorian month.
 fn agy_days_in_month(year: i64, month: i64) -> i64 {
@@ -479,19 +507,24 @@ pub fn parse_rfc3339_utc_secs(value: &str) -> Option<i64> {
 
 /// Decides whether the passive `agy` quota probe may run.
 ///
-/// `agy` answers `-p='/quota'` non-interactively only while its stored credential is
-/// usable; an expired or missing token makes it escalate to an interactive OAuth
-/// window in the user's browser. A background quota refresh must never hijack the
-/// desktop like that, so anything other than a present, unexpired access token
-/// fails closed.
-pub fn agy_token_allows_probe(token_json: &str, now_secs: i64) -> bool {
-    let root: serde_json::Value = match serde_json::from_str(token_json) {
-        Ok(v) => v,
-        Err(_) => return false,
-    };
+/// The official CLI refreshes an expired access token itself when a refresh token is
+/// present, so that case is allowed. The probe still fails closed when neither an
+/// unexpired access token nor a refresh token exists: there is nothing the CLI could
+/// use without asking the user to sign in. The probe also runs with the browser and
+/// display disabled, so even a revoked refresh token cannot open an OAuth window.
+pub fn agy_credential_can_probe_value(payload: &serde_json::Value, now_secs: i64) -> bool {
+    let root = payload.get("token").unwrap_or(payload);
+
+    let refresh_token = root
+        .get("refresh_token")
+        .and_then(|t| t.as_str())
+        .unwrap_or("");
+    if !refresh_token.trim().is_empty() {
+        return true;
+    }
 
     let access_token = root
-        .pointer("/token/access_token")
+        .pointer("/access_token")
         .or_else(|| root.get("access_token"))
         .and_then(|t| t.as_str())
         .unwrap_or("");
@@ -499,16 +532,20 @@ pub fn agy_token_allows_probe(token_json: &str, now_secs: i64) -> bool {
         return false;
     }
 
-    let expiry = root
-        .pointer("/token/expiry")
-        .or_else(|| root.get("expiry"))
-        .and_then(|t| t.as_str())
-        .unwrap_or("");
+    let expiry = root.get("expiry").and_then(|t| t.as_str()).unwrap_or("");
 
     match parse_rfc3339_utc_secs(expiry) {
         Some(expires_at) => expires_at > now_secs,
         None => false,
     }
+}
+
+/// String form of [`agy_credential_can_probe_value`], for credential documents read
+/// from the keyring or the CLI token files.
+pub fn agy_credential_can_probe(token_json: &str, now_secs: i64) -> bool {
+    serde_json::from_str::<serde_json::Value>(token_json)
+        .map(|v| agy_credential_can_probe_value(&v, now_secs))
+        .unwrap_or(false)
 }
 
 /// Converts epoch milliseconds to an RFC3339 / ISO-8601 UTC timestamp string without external dependencies.
@@ -535,7 +572,10 @@ pub fn epoch_millis_to_rfc3339(ms: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
 
-    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, hours, mins, s)
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        y, m, d, hours, mins, s
+    )
 }
 
 /// Computes the next monthly reset timestamp in ISO-8601 UTC string format given epoch milliseconds and reset day of the month (1-28).
@@ -592,31 +632,43 @@ pub fn parse_coding_plan_remains(
             });
         }
         if code != 0 {
-            let msg = v.pointer("/base_resp/status_msg")
+            let msg = v
+                .pointer("/base_resp/status_msg")
                 .and_then(|m| m.as_str())
                 .unwrap_or("error");
             return Err(format!("{} error (status {}): {}", display_name, code, msg));
         }
     }
 
-    let remains = v.get("model_remains")
+    let remains = v
+        .get("model_remains")
         .and_then(|m| m.as_array())
         .ok_or_else(|| format!("Missing model_remains in {} response", display_name))?;
 
-    let primary = remains.iter().find(|m| {
-        m.get("model_name").and_then(|n| n.as_str()) == Some("general")
-            && m.get("current_interval_remaining_percent").is_some()
-    }).or_else(|| {
-        remains.iter().find(|m| m.get("current_interval_remaining_percent").is_some())
-    }).or_else(|| remains.first())
-      .ok_or_else(|| format!("No models in {} remains", display_name))?;
+    let primary = remains
+        .iter()
+        .find(|m| {
+            m.get("model_name").and_then(|n| n.as_str()) == Some("general")
+                && m.get("current_interval_remaining_percent").is_some()
+        })
+        .or_else(|| {
+            remains
+                .iter()
+                .find(|m| m.get("current_interval_remaining_percent").is_some())
+        })
+        .or_else(|| remains.first())
+        .ok_or_else(|| format!("No models in {} remains", display_name))?;
 
     let mut windows = Vec::new();
 
-    if let Some(rem) = primary.get("current_interval_remaining_percent").and_then(|r| r.as_f64()) {
+    if let Some(rem) = primary
+        .get("current_interval_remaining_percent")
+        .and_then(|r| r.as_f64())
+    {
         let rem_pct = rem.clamp(0.0, 100.0);
         let used_pct = (100.0 - rem_pct).clamp(0.0, 100.0);
-        let reset_at = primary.get("end_time")
+        let reset_at = primary
+            .get("end_time")
             .and_then(|ms| ms.as_i64())
             .map(epoch_millis_to_rfc3339);
 
@@ -628,10 +680,14 @@ pub fn parse_coding_plan_remains(
         });
     }
 
-    if let Some(rem) = primary.get("current_weekly_remaining_percent").and_then(|r| r.as_f64()) {
+    if let Some(rem) = primary
+        .get("current_weekly_remaining_percent")
+        .and_then(|r| r.as_f64())
+    {
         let rem_pct = rem.clamp(0.0, 100.0);
         let used_pct = (100.0 - rem_pct).clamp(0.0, 100.0);
-        let reset_at = primary.get("weekly_end_time")
+        let reset_at = primary
+            .get("weekly_end_time")
             .and_then(|ms| ms.as_i64())
             .map(epoch_millis_to_rfc3339);
 
@@ -643,10 +699,14 @@ pub fn parse_coding_plan_remains(
         });
     }
 
-    if let Some(rem) = primary.get("current_monthly_remaining_percent").and_then(|r| r.as_f64()) {
+    if let Some(rem) = primary
+        .get("current_monthly_remaining_percent")
+        .and_then(|r| r.as_f64())
+    {
         let rem_pct = rem.clamp(0.0, 100.0);
         let used_pct = (100.0 - rem_pct).clamp(0.0, 100.0);
-        let reset_at = primary.get("monthly_end_time")
+        let reset_at = primary
+            .get("monthly_end_time")
             .and_then(|ms| ms.as_i64())
             .map(epoch_millis_to_rfc3339);
 
@@ -712,9 +772,14 @@ pub fn parse_token_tracker_quotas(
             continue;
         }
 
-        let is_available = p.get("is_available").and_then(|b| b.as_bool()).unwrap_or(true);
+        let is_available = p
+            .get("is_available")
+            .and_then(|b| b.as_bool())
+            .unwrap_or(true);
         let error_msg = if p.get("type").and_then(|t| t.as_str()) == Some("failure") {
-            p.get("message").and_then(|m| m.as_str()).map(|s| s.to_string())
+            p.get("message")
+                .and_then(|m| m.as_str())
+                .map(|s| s.to_string())
         } else {
             None
         };
@@ -722,12 +787,22 @@ pub fn parse_token_tracker_quotas(
         let mut windows = Vec::new();
         if let Some(win_arr) = p.get("windows").and_then(|w| w.as_array()) {
             for w in win_arr {
-                let label = w.get("window_label").and_then(|l| l.as_str()).unwrap_or("window");
+                let label = w
+                    .get("window_label")
+                    .and_then(|l| l.as_str())
+                    .unwrap_or("window");
                 let used = w.get("used").and_then(|u| u.as_f64()).unwrap_or(0.0);
                 let total = w.get("total").and_then(|t| t.as_f64()).unwrap_or(100.0);
-                let used_pct = if total > 0.0 { (used / total) * 100.0 } else { 0.0 };
+                let used_pct = if total > 0.0 {
+                    (used / total) * 100.0
+                } else {
+                    0.0
+                };
                 let rem_pct = (100.0 - used_pct).clamp(0.0, 100.0);
-                let reset_at = w.get("reset_at").and_then(|r| r.as_str()).map(|s| s.to_string());
+                let reset_at = w
+                    .get("reset_at")
+                    .and_then(|r| r.as_str())
+                    .map(|s| s.to_string());
 
                 windows.push(QuotaWindow {
                     label: label.to_string(),
@@ -739,18 +814,47 @@ pub fn parse_token_tracker_quotas(
         }
 
         let mut accounts = Vec::new();
-        let mut active_acc_email = p.get("account_email").and_then(|e| e.as_str()).map(|s| s.to_string());
-        let active_acc_name = p.get("account_name").and_then(|n| n.as_str()).map(|s| s.to_string());
-        let plan_type = p.get("plan_type").and_then(|pt| pt.as_str()).map(|s| s.to_string());
+        let mut active_acc_email = p
+            .get("account_email")
+            .and_then(|e| e.as_str())
+            .map(|s| s.to_string());
+        let active_acc_name = p
+            .get("account_name")
+            .and_then(|n| n.as_str())
+            .map(|s| s.to_string());
+        let plan_type = p
+            .get("plan_type")
+            .and_then(|pt| pt.as_str())
+            .map(|s| s.to_string());
 
         if let Some(acc_arr) = p.get("accounts").and_then(|a| a.as_array()) {
             for a in acc_arr {
-                let id = a.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
-                let label = a.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string();
-                let identity = a.get("identity").and_then(|id| id.as_str()).unwrap_or("").to_string();
-                let is_act = a.get("is_active").and_then(|act| act.as_bool()).unwrap_or(false);
-                let is_agy = a.get("is_antigravity_active").and_then(|act| act.as_bool()).unwrap_or(false);
-                let five_hr = a.get("five_hour_remaining_percent").and_then(|f| f.as_f64());
+                let id = a
+                    .get("id")
+                    .and_then(|i| i.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let label = a
+                    .get("label")
+                    .and_then(|l| l.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let identity = a
+                    .get("identity")
+                    .and_then(|id| id.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let is_act = a
+                    .get("is_active")
+                    .and_then(|act| act.as_bool())
+                    .unwrap_or(false);
+                let is_agy = a
+                    .get("is_antigravity_active")
+                    .and_then(|act| act.as_bool())
+                    .unwrap_or(false);
+                let five_hr = a
+                    .get("five_hour_remaining_percent")
+                    .and_then(|f| f.as_f64());
                 let weekly = a.get("weekly_remaining_percent").and_then(|w| w.as_f64());
 
                 let is_current = if provider_id == "gemini" {
@@ -770,10 +874,23 @@ pub fn parse_token_tracker_quotas(
                 let mut acc_windows = Vec::new();
                 if let Some(w_arr) = a.get("windows").and_then(|w| w.as_array()) {
                     for win in w_arr {
-                        let label = win.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string();
-                        let used_pct = win.get("used_percent").and_then(|u| u.as_f64()).unwrap_or(0.0);
-                        let rem_pct = win.get("remaining_percent").and_then(|r| r.as_f64()).unwrap_or(100.0);
-                        let reset_at = win.get("reset_at").and_then(|r| r.as_str()).map(|s| s.to_string());
+                        let label = win
+                            .get("label")
+                            .and_then(|l| l.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let used_pct = win
+                            .get("used_percent")
+                            .and_then(|u| u.as_f64())
+                            .unwrap_or(0.0);
+                        let rem_pct = win
+                            .get("remaining_percent")
+                            .and_then(|r| r.as_f64())
+                            .unwrap_or(100.0);
+                        let reset_at = win
+                            .get("reset_at")
+                            .and_then(|r| r.as_str())
+                            .map(|s| s.to_string());
                         acc_windows.push(QuotaWindow {
                             label,
                             used_percent: used_pct,
@@ -790,7 +907,10 @@ pub fn parse_token_tracker_quotas(
                     label,
                     identity,
                     is_active: is_current,
-                    plan_type: a.get("plan_type").and_then(|pt| pt.as_str()).map(|s| s.to_string()),
+                    plan_type: a
+                        .get("plan_type")
+                        .and_then(|pt| pt.as_str())
+                        .map(|s| s.to_string()),
                     five_hour_remaining_percent: five_hr,
                     weekly_remaining_percent: weekly,
                     monthly_remaining_percent: None,
@@ -833,7 +953,11 @@ pub fn parse_token_tracker_quotas(
         highest_used_percent: 0.0,
         lowest_remaining_percent: 100.0,
         warning_level: "normal".to_string(),
-        fetched_at: root.get("fetched_at").and_then(|f| f.as_str()).unwrap_or("").to_string(),
+        fetched_at: root
+            .get("fetched_at")
+            .and_then(|f| f.as_str())
+            .unwrap_or("")
+            .to_string(),
         active_gemini_email: active_gemini_email.map(|s| s.to_string()),
         global_cache_stats: None,
     };

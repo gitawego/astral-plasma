@@ -189,10 +189,10 @@ Item {
 
         // Durations come from the motion tokens and stay below the 400 ms CPU
         // sample interval, so a tween always finishes before it is restarted.
-        const durations = src.match(/duration:\s*Theme\.\w+/g) || [];
+        const durations = src.match(/duration:\s*theme\.\w+/g) || [];
         testRoot.assert(
             durations.length >= 5,
-            "metric-driven tweens must take their duration from Theme, found " + durations.length
+            "metric-driven tweens must take their duration from the design tokens, found " + durations.length
         );
         testRoot.assert(
             src.indexOf("duration: 450") < 0,

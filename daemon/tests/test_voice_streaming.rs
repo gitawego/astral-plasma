@@ -1,6 +1,4 @@
-use astral_plasma::domain::voice::{
-    tokenize_for_agreement, LocalAgreement, build_voice_prompt,
-};
+use astral_plasma::domain::voice::{build_voice_prompt, tokenize_for_agreement, LocalAgreement};
 
 #[test]
 fn test_tokenize_for_agreement_english() {
@@ -23,7 +21,7 @@ fn test_tokenize_for_agreement_mixed_code_switch() {
 #[test]
 fn test_local_agreement_commits_common_prefix() {
     let mut la = LocalAgreement::new(2); // require 2 consecutive agreements
-    
+
     // Window 1: tentative hypothesis
     let (committed, partial) = la.feed("hello world");
     assert_eq!(committed, "");
@@ -64,7 +62,11 @@ fn test_build_voice_prompt_with_history_and_vocab() {
         "Everything is running smoothly.".to_string(),
     ];
     let composer = "Please restart the";
-    let vocab = vec!["PipeWire".to_string(), "Wayland".to_string(), "Astral Plasma".to_string()];
+    let vocab = vec![
+        "PipeWire".to_string(),
+        "Wayland".to_string(),
+        "Astral Plasma".to_string(),
+    ];
 
     let prompt = build_voice_prompt(&history, composer, &vocab);
     assert!(prompt.contains("PipeWire"));
@@ -81,10 +83,10 @@ fn test_streaming_decoder_poll_events_emits_commit_and_partial() {
     let (tx_out, rx_out) = std::sync::mpsc::sync_channel::<String>(8);
     drop(rx_in);
 
-    let mut decoder = astral_plasma::infrastructure::whisper_stt_adapter::StreamingDecoder::with_receiver(
-        rx_out,
-        42,
-    );
+    let mut decoder =
+        astral_plasma::infrastructure::whisper_stt_adapter::StreamingDecoder::with_receiver(
+            rx_out, 42,
+        );
 
     let mut emitted = Vec::new();
 
@@ -93,7 +95,12 @@ fn test_streaming_decoder_poll_events_emits_commit_and_partial() {
     decoder.poll_events(&mut |ev| emitted.push(ev));
 
     assert_eq!(emitted.len(), 1);
-    assert_eq!(emitted[0], VoiceEvent::Partial { text: "hello world".to_string() });
+    assert_eq!(
+        emitted[0],
+        VoiceEvent::Partial {
+            text: "hello world".to_string()
+        }
+    );
     emitted.clear();
 
     // Send second hypothesis extending "hello world"
@@ -101,9 +108,19 @@ fn test_streaming_decoder_poll_events_emits_commit_and_partial() {
     decoder.poll_events(&mut |ev| emitted.push(ev));
 
     assert_eq!(emitted.len(), 2);
-    assert_eq!(emitted[0], VoiceEvent::Commit { sentence_id: 42, text: "hello world".to_string() });
-    assert_eq!(emitted[1], VoiceEvent::Partial { text: "how are you".to_string() });
+    assert_eq!(
+        emitted[0],
+        VoiceEvent::Commit {
+            sentence_id: 42,
+            text: "hello world".to_string()
+        }
+    );
+    assert_eq!(
+        emitted[1],
+        VoiceEvent::Partial {
+            text: "how are you".to_string()
+        }
+    );
     assert_eq!(decoder.committed_text, "hello world");
     assert_eq!(decoder.partial_text, "how are you");
 }
-

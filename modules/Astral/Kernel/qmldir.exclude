@@ -1,0 +1,10 @@
+# Kernel internals stay behind their own modules. `Astral.Kernel` is the app-facing
+# surface: design primitives (components, motion) that an embedded app may import
+# without pulling the kernel's Quickshell-dependent singletons. A qmldir eagerly
+# compiles its singleton entries, so registering Theme/Colors/Config/services here
+# breaks every offscreen suite (`qml6` has no Quickshell plugin). Tokens cross as
+# the injected ThemePort instead.
+theme
+config
+services
+Host

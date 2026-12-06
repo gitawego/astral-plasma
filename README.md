@@ -99,6 +99,7 @@ Astral Plasma features a native, liquid-glass AI suite engineered for proactive 
 
 - **AI Quotas & Rate Limits Dashboard (`AiTab`)**:
   - **Rolling Quota Tracking**: Live telemetry tracking for 5-hour rolling limits and weekly quotas with visual progress bars, percentage readouts, and exact countdown timers (*"Resets in 1h 43m"*).
+  - **Official Antigravity Quota Source**: Gemini quota is read only through the Antigravity CLI (`agy /usage`); the quota path never calls Google's internal Cloud Code endpoints or spoofs the Antigravity User-Agent. If `agy` is not signed in, the card reports an actionable unavailable state instead of inventing numbers; sign-in opens the official CLI and the shell never performs its own OAuth exchange. Background polling defaults to 15 minutes.
   - **Prompt Cache Efficiency**: Monitors global token cache hit rates (e.g. 97% cache hit, 1.1B cached tokens saved).
   - **Multi-Account Switching & Privacy Masking**: Switch between multiple Gemini/provider profiles on the fly with built-in privacy masking (`••••••••@gmail.com`) to prevent leaking sensitive email addresses during screencasts and presentations.
   - **Zero-Config Agent Discovery**: Automatically scans and synchronizes credentials from the Desktop Keyring, Pi Agent (`~/.pi/agent`), and OpenCode (`~/.config/opencode`).

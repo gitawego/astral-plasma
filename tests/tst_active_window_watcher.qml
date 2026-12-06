@@ -298,17 +298,17 @@ Item {
         // ---- 6. Source Contract: dock/components/ActiveWindow.qml ----
         const activeWinSrc = readLocalFile("../dock/components/ActiveWindow.qml");
         assert(activeWinSrc.length > 200, "ActiveWindow.qml must be readable");
-        assert(/WindowService\.title/.test(activeWinSrc),
+        assert(/WindowPort\.title/.test(activeWinSrc),
             "ActiveWindow must bind displayTitle to WindowService.title");
-        assert(/WindowService\.materialIcon\s*\|\|\s*"desktop_windows"/.test(activeWinSrc),
+        assert(/WindowPort\.materialIcon\s*\|\|\s*"desktop_windows"/.test(activeWinSrc),
             "ActiveWindow must use WindowService.materialIcon as semantic fallback");
 
         // ---- 7. Source Contract: shell/UnifiedDock.qml ----
         const unifiedDockSrc = readLocalFile("../shell/UnifiedDock.qml");
         assert(unifiedDockSrc.length > 500, "UnifiedDock.qml must be readable");
-        assert(/WindowService\.activeTitle\s*\|\|\s*"Desktop"/.test(unifiedDockSrc),
+        assert(/WindowPort\.activeTitle\s*\|\|\s*"Desktop"/.test(unifiedDockSrc),
             "UnifiedDock must bind windowTitle to WindowService.activeTitle");
-        assert(/WindowService\.activeMaterialIcon\s*\|\|\s*"desktop_windows"/.test(unifiedDockSrc),
+        assert(/WindowPort\.activeMaterialIcon\s*\|\|\s*"desktop_windows"/.test(unifiedDockSrc),
             "UnifiedDock must bind fallback icon to WindowService.activeMaterialIcon");
 
         // ---- 8. Source Contract: daemon/src/application/watch_events.rs ----

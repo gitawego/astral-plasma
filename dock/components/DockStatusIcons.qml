@@ -4,6 +4,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/config"
+import Astral.Kernel.Host 1.0
 
 LiquidGlassCard {
     id: root
@@ -133,7 +134,7 @@ LiquidGlassCard {
 
                 MaterialIcon {
                     anchors.centerIn: parent
-                    text: NetworkService.getIcon()
+                    text: NetworkPort.wifiIcon()
                     size: root.iconSize
                     color: (Config.bottomPopoutVisible && Config.bottomPopoutMode === "network") 
                         ? Colors.textOnPrimary 
@@ -144,7 +145,7 @@ LiquidGlassCard {
                     id: netHover
                     onHoveredChanged: {
                         if (hovered) {
-                            NetworkService.rescan();
+                            NetworkPort.rescan();
                             Config.openBottomPopout("network", netItem.mapToItem(null, 0, netItem.height / 2).y);
                         }
                     }
@@ -154,7 +155,7 @@ LiquidGlassCard {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        NetworkService.rescan();
+                        NetworkPort.rescan();
                         Config.openBottomPopout("network", netItem.mapToItem(null, 0, netItem.height / 2).y);
                     }
                 }
@@ -179,7 +180,7 @@ LiquidGlassCard {
 
                 MaterialIcon {
                     anchors.centerIn: parent
-                    text: BluetoothService.getIcon()
+                    text: NetworkPort.bluetoothIcon()
                     size: root.iconSize
                     color: (Config.bottomPopoutVisible && Config.bottomPopoutMode === "bluetooth") 
                         ? Colors.textOnPrimary 
@@ -199,7 +200,7 @@ LiquidGlassCard {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton) {
-                            BluetoothService.togglePower();
+                            NetworkPort.togglePower();
                         } else {
                             Config.openBottomPopout("bluetooth", btItem.mapToItem(null, 0, btItem.height / 2).y);
                         }
@@ -237,7 +238,7 @@ LiquidGlassCard {
                     id: clipHover
                     onHoveredChanged: {
                         if (hovered) {
-                            if (typeof ClipboardService !== "undefined") ClipboardService.refresh();
+                            if (typeof ClipboardPort !== "undefined") ClipboardPort.refresh();
                             Config.openBottomPopout("clipboard", clipboardItem.mapToItem(null, 0, clipboardItem.height / 2).y);
                         }
                     }
@@ -248,7 +249,7 @@ LiquidGlassCard {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
-                        if (typeof ClipboardService !== "undefined") ClipboardService.refresh();
+                        if (typeof ClipboardPort !== "undefined") ClipboardPort.refresh();
                         Config.openBottomPopout("clipboard", clipboardItem.mapToItem(null, 0, clipboardItem.height / 2).y);
                     }
                 }
@@ -264,7 +265,7 @@ LiquidGlassCard {
             width: implicitWidth
             height: implicitHeight
 
-            readonly property int unreadCount: (typeof NotificationService !== "undefined" && NotificationService) ? NotificationService.unreadCount : 0
+            readonly property int unreadCount: (typeof NotificationPort !== "undefined" && NotificationService) ? NotificationPort.unreadCount : 0
 
             Rectangle {
                 anchors.fill: parent
@@ -378,11 +379,11 @@ LiquidGlassCard {
             // activity are that app's surfaces, so a disabled app shows neither — the
             // declaration decides, not a name in the dock.
             // The shell pushes "the app that owns this dock item is enabled" as a boolean
-            // (`AiTokenService.appEnabled`). The dock does not ask the host itself: a relative
+            // (`AiPort.appEnabled`). The dock does not ask the host itself: a relative
             // import of the Host directory is a second singleton registration with no data
             // (spec C.13), which hid the icon even while the app was enabled.
-            visible: (typeof AiTokenService !== "undefined" && AiTokenService.appEnabled)
-                     && ((typeof AiTokenService !== "undefined" && AiTokenService.shouldShowPill)
+            visible: (typeof AiPort !== "undefined" && AiPort.appEnabled)
+                     && ((typeof AiPort !== "undefined" && AiPort.shouldShowPill)
                          || (typeof AiActivityService !== "undefined" && AiActivityService.isActive))
             implicitWidth: visible ? root.btnSize : 0
             implicitHeight: visible ? root.btnSize : 0
@@ -399,7 +400,7 @@ LiquidGlassCard {
                 radius: Theme.radiusFull
 
                 readonly property bool isPopActive: Config.bottomPopoutVisible && Config.bottomPopoutMode === "ai"
-                readonly property string warn: typeof AiTokenService !== "undefined" ? AiTokenService.warningLevel : "normal"
+                readonly property string warn: typeof AiPort !== "undefined" ? AiPort.warningLevel : "normal"
 
                 color: isPopActive
                     ? (warn === "critical" ? "#E05353" : (warn === "warning" ? "#F59E0B" : Colors.primary))
@@ -445,7 +446,7 @@ LiquidGlassCard {
                     id: aiHover
                     onHoveredChanged: {
                         if (hovered) {
-                            AiTokenService.refresh(false);
+                            AiPort.refresh(false);
                             Config.openBottomPopout("ai", aiItem.mapToItem(null, 0, aiItem.height / 2).y);
                         }
                     }
@@ -457,11 +458,11 @@ LiquidGlassCard {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton) {
-                            if (typeof AiTokenService !== "undefined" && AiTokenService.launchAgent) {
-                                AiTokenService.launchAgent();
+                            if (typeof AiPort !== "undefined" && AiPort.launchAgent) {
+                                AiPort.launchAgent();
                             }
                         } else {
-                            if (typeof AiTokenService !== "undefined") AiTokenService.refresh(false);
+                            if (typeof AiPort !== "undefined") AiPort.refresh(false);
                             Config.openBottomPopout("ai", aiItem.mapToItem(null, 0, aiItem.height / 2).y);
                         }
                     }

@@ -1,4 +1,4 @@
-use astral_plasma::domain::voice::{VoiceEvent, build_polish_prompt, parse_polished_text};
+use astral_plasma::domain::voice::{build_polish_prompt, parse_polished_text, VoiceEvent};
 
 #[test]
 fn test_build_polish_prompt() {
@@ -46,4 +46,3 @@ fn test_voice_polisher_empty_models_returns_none_fast() {
     assert!(start.elapsed() < std::time::Duration::from_millis(1500));
     let _ = res;
 }
-

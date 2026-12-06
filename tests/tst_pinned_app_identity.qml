@@ -243,7 +243,7 @@ Item {
         assert(wsSrc.indexOf("canonicalAppId") !== -1,
             "WindowService must expose canonicalAppId");
         const dockSrc = readLocalFile("../shell/UnifiedDock.qml");
-        assert(dockSrc.indexOf("WindowService.canonicalAppId") !== -1,
+        assert(dockSrc.indexOf("WindowPort.canonicalAppId") !== -1,
             "UnifiedDock must resolve pins through WindowService.canonicalAppId");
         const portsSrc = readLocalFile("../daemon/src/domain/ports.rs");
         assert(portsSrc.indexOf("wm_class") !== -1,

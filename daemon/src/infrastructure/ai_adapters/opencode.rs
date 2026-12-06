@@ -32,17 +32,30 @@ impl AgentSessionAdapter for OpenCodeAdapter {
         s.contains("opencode.db")
     }
 
-    fn parse_session_file(&self, _path: &Path, _tail: Option<&str>, _head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        _path: &Path,
+        _tail: Option<&str>,
+        _head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let home = std::env::var("HOME").ok().map(PathBuf::from)?;
         self.query_external_store(&home)
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let db_path = home.join(".local/share/opencode/opencode.db");
         if let Ok(meta) = db_path.metadata() {
             if let Ok(mtime) = meta.modified() {
-                let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                let epoch = mtime
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
                 if now.saturating_sub(epoch) < max_age_ms {
                     sink.push(ActiveSessionDescriptor {
                         path: db_path,
@@ -179,7 +192,10 @@ fn query_opencode_sqlite(db_path: &Path) -> Option<(String, u64, u64)> {
     let model_id = if raw_model.starts_with('{') {
         serde_json::from_str::<serde_json::Value>(raw_model)
             .ok()
-            .and_then(|v| v.get("id").and_then(|id| id.as_str().map(|s| s.to_string())))
+            .and_then(|v| {
+                v.get("id")
+                    .and_then(|id| id.as_str().map(|s| s.to_string()))
+            })
             .unwrap_or_else(|| raw_model.to_string())
     } else {
         raw_model.to_string()

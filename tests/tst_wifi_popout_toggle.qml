@@ -126,7 +126,7 @@ Item {
         const wifiToggleStart = popoutSource.indexOf("id: wifiToggleItem");
         assert(wifiToggleStart >= 0, "FusedBottomPopout must render the Wi-Fi toggle");
         const wifiToggleBlock = popoutSource.substring(wifiToggleStart, wifiToggleStart + 400);
-        assert(wifiToggleBlock.indexOf("iconColor: NetworkService.wifiEnabled") >= 0
+        assert(wifiToggleBlock.indexOf("iconColor: NetworkPort.wifiEnabled") >= 0
                 && wifiToggleBlock.indexOf("Colors.primary") >= 0
                 && wifiToggleBlock.indexOf("Colors.textOnSurfaceVariant") >= 0,
             "the Wi-Fi toggle's icon colour comes from the live state and the theme tokens");
@@ -135,9 +135,9 @@ Item {
         assert(popoutSource.indexOf("ActionToggleItem") !== -1 || popoutSource.indexOf("wifiToggle") !== -1,
             "FusedBottomPopout must have dedicated Wi-Fi toggle component");
 
-        // Must connect toggle to NetworkService.toggleWifi()
-        assert(/onToggled:\s*NetworkService\.toggleWifi\(\)/.test(popoutSource),
-            "Wi-Fi toggle must trigger NetworkService.toggleWifi()");
+        // Must connect toggle to NetworkPort.toggleWifi()
+        assert(/onToggled:\s*NetworkPort\.toggleWifi\(\)/.test(popoutSource),
+            "Wi-Fi toggle must trigger NetworkPort.toggleWifi()");
 
         console.log("PASS: Wi-Fi Toggle vs Name Click Separation Unit Tests");
         Qt.exit(0);

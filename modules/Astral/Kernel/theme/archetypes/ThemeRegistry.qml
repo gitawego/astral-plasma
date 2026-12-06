@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import "../../config"
+import "../../Host"
 
 Singleton {
     id: root
@@ -21,8 +21,8 @@ Singleton {
 
     // Active archetype name (reactively bound to Config)
     readonly property string activeArchetypeName: {
-        if (typeof Config !== "undefined" && Config.themeArchetype) {
-            return Config.themeArchetype;
+        if (typeof KernelSettings !== "undefined" && KernelSettings.themeArchetype) {
+            return KernelSettings.themeArchetype;
         }
         return "liquid_glass";
     }

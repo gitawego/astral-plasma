@@ -85,10 +85,13 @@ Item {
             const path = "../" + artConsumers[i];
             const src = readLocalFile(path);
             assert(src.length > 0, artConsumers[i] + " must be readable");
-            assert(src.indexOf("sourceSize.width: Theme.mediaArtPreviewEdge") !== -1,
-                   artConsumers[i] + " must decode album art at Theme.mediaArtPreviewEdge (width)");
-            assert(src.indexOf("sourceSize.height: Theme.mediaArtPreviewEdge") !== -1,
-                   artConsumers[i] + " must decode album art at Theme.mediaArtPreviewEdge (height)");
+            // Dashboard reads the injected port; the other surfaces still read the
+            // kernel singleton until their own token migration.
+            const prefix = artConsumers[i].indexOf("Apps/Dashboard") >= 0 ? "theme." : "Theme.";
+            assert(src.indexOf("sourceSize.width: " + prefix + "mediaArtPreviewEdge") !== -1,
+                   artConsumers[i] + " must decode album art at " + prefix + "mediaArtPreviewEdge (width)");
+            assert(src.indexOf("sourceSize.height: " + prefix + "mediaArtPreviewEdge") !== -1,
+                   artConsumers[i] + " must decode album art at " + prefix + "mediaArtPreviewEdge (height)");
             // A private number here would be a second size for the same URL, i.e. a
             // second decode of the same cover - the cost this budget exists to remove.
             assert(!/sourceSize\.(width|height)\s*:\s*[0-9]/.test(src),

@@ -64,7 +64,10 @@ impl AdapterRegistry {
 
     /// Finds the first adapter that handles the given file path.
     pub fn find_adapter_for_path(&self, path: &Path) -> Option<&dyn AgentSessionAdapter> {
-        self.adapters.iter().find(|ad| ad.can_handle_file(path)).map(|b| b.as_ref())
+        self.adapters
+            .iter()
+            .find(|ad| ad.can_handle_file(path))
+            .map(|b| b.as_ref())
     }
 
     /// Queries the external store of the adapter that owns `path`.
@@ -131,7 +134,11 @@ impl AdapterRegistry {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    let resolved_prov = if prov.is_empty() { "agent".to_string() } else { prov };
+                    let resolved_prov = if prov.is_empty() {
+                        "agent".to_string()
+                    } else {
+                        prov
+                    };
                     let is_completed = self.check_turn_completed(tail_str, &path_hint);
                     let tokens = extract_tokens_from_tail(tail_str);
                     return Some(SessionParseResult {
@@ -153,8 +160,15 @@ impl AdapterRegistry {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    let resolved_prov = if prov.is_empty() { "agent".to_string() } else { prov };
-                    let is_completed = tail.as_deref().map(|t| self.check_turn_completed(t, &path_hint)).unwrap_or(true);
+                    let resolved_prov = if prov.is_empty() {
+                        "agent".to_string()
+                    } else {
+                        prov
+                    };
+                    let is_completed = tail
+                        .as_deref()
+                        .map(|t| self.check_turn_completed(t, &path_hint))
+                        .unwrap_or(true);
                     let tokens = tail.as_deref().and_then(extract_tokens_from_tail);
                     return Some(SessionParseResult {
                         model_id: m,
@@ -171,9 +185,17 @@ impl AdapterRegistry {
     }
 
     /// Parses model, tool source, tokens, and turn completion status.
-    pub fn parse_model_tokens_and_status(&self, path: &Path) -> Option<(String, String, Option<u64>, bool)> {
+    pub fn parse_model_tokens_and_status(
+        &self,
+        path: &Path,
+    ) -> Option<(String, String, Option<u64>, bool)> {
         let res = self.parse_file(path)?;
-        Some((res.model_id, res.tool_source, res.tokens, res.is_turn_completed))
+        Some((
+            res.model_id,
+            res.tool_source,
+            res.tokens,
+            res.is_turn_completed,
+        ))
     }
 
     /// Parses model identity from a raw tail string and path hint.
@@ -195,7 +217,11 @@ impl AdapterRegistry {
                 continue;
             }
             if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                let resolved_prov = if prov.is_empty() { "agent".to_string() } else { prov };
+                let resolved_prov = if prov.is_empty() {
+                    "agent".to_string()
+                } else {
+                    prov
+                };
                 return Some((m, resolved_prov));
             }
         }
@@ -204,7 +230,11 @@ impl AdapterRegistry {
     }
 
     /// Discovers active session files across all registered adapters within the max age window.
-    pub fn scan_all_active_files(&self, home: &Path, max_age_ms: u64) -> Vec<ActiveSessionDescriptor> {
+    pub fn scan_all_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+    ) -> Vec<ActiveSessionDescriptor> {
         let mut results = Vec::new();
         for ad in &self.adapters {
             ad.scan_active_files(home, max_age_ms, &mut results);
@@ -226,7 +256,10 @@ impl AdapterRegistry {
         for path in candidates {
             if let Ok(meta) = path.metadata() {
                 if let Ok(mtime) = meta.modified() {
-                    let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                    let epoch = mtime
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64;
                     if epoch > latest_mtime {
                         latest_mtime = epoch;
                         latest_size = meta.len();
@@ -333,7 +366,8 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
     }
 
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
-        let direct_model = v.get("model")
+        let direct_model = v
+            .get("model")
             .or_else(|| v.get("modelId"))
             .or_else(|| v.get("model_id"))
             .or_else(|| v.get("modelName"))
@@ -341,51 +375,70 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
             .and_then(|s| s.as_str());
 
         let msg = v.get("message");
-        let msg_model = msg.and_then(|m| {
-            m.get("model")
-                .or_else(|| m.get("modelId"))
-                .or_else(|| m.get("model_id"))
-                .or_else(|| m.get("modelName"))
-                .or_else(|| m.get("model_name"))
-        }).and_then(|s| s.as_str());
+        let msg_model = msg
+            .and_then(|m| {
+                m.get("model")
+                    .or_else(|| m.get("modelId"))
+                    .or_else(|| m.get("model_id"))
+                    .or_else(|| m.get("modelName"))
+                    .or_else(|| m.get("model_name"))
+            })
+            .and_then(|s| s.as_str());
 
         let resp = v.get("response");
-        let resp_model = resp.and_then(|r| {
-            r.get("model")
-                .or_else(|| r.get("modelId"))
-                .or_else(|| r.get("model_id"))
-                .or_else(|| r.get("modelName"))
-                .or_else(|| r.get("model_name"))
-        }).and_then(|s| s.as_str());
+        let resp_model = resp
+            .and_then(|r| {
+                r.get("model")
+                    .or_else(|| r.get("modelId"))
+                    .or_else(|| r.get("model_id"))
+                    .or_else(|| r.get("modelName"))
+                    .or_else(|| r.get("model_name"))
+            })
+            .and_then(|s| s.as_str());
 
         let req = v.get("request");
-        let req_model = req.and_then(|r| {
-            r.get("model")
-                .or_else(|| r.get("modelId"))
-                .or_else(|| r.get("model_id"))
-                .or_else(|| r.get("modelName"))
-                .or_else(|| r.get("model_name"))
-        }).and_then(|s| s.as_str());
+        let req_model = req
+            .and_then(|r| {
+                r.get("model")
+                    .or_else(|| r.get("modelId"))
+                    .or_else(|| r.get("model_id"))
+                    .or_else(|| r.get("modelName"))
+                    .or_else(|| r.get("model_name"))
+            })
+            .and_then(|s| s.as_str());
 
         let payload = v.get("payload");
-        let payload_model = payload.and_then(|p| {
-            p.get("model")
-                .or_else(|| p.get("modelId"))
-                .or_else(|| p.get("model_id"))
-                .or_else(|| p.get("settings").and_then(|s| s.get("model")))
-                .or_else(|| p.get("collaboration_mode").and_then(|c| c.get("settings")).and_then(|s| s.get("model")))
-        }).and_then(|s| s.as_str());
+        let payload_model = payload
+            .and_then(|p| {
+                p.get("model")
+                    .or_else(|| p.get("modelId"))
+                    .or_else(|| p.get("model_id"))
+                    .or_else(|| p.get("settings").and_then(|s| s.get("model")))
+                    .or_else(|| {
+                        p.get("collaboration_mode")
+                            .and_then(|c| c.get("settings"))
+                            .and_then(|s| s.get("model"))
+                    })
+            })
+            .and_then(|s| s.as_str());
 
         let ctx = v.get("context");
-        let ctx_model = ctx.and_then(|c| {
-            c.get("model")
-                .or_else(|| c.get("modelId"))
-                .or_else(|| c.get("model_id"))
-                .or_else(|| c.get("modelName"))
-                .or_else(|| c.get("model_name"))
-        }).and_then(|s| s.as_str());
+        let ctx_model = ctx
+            .and_then(|c| {
+                c.get("model")
+                    .or_else(|| c.get("modelId"))
+                    .or_else(|| c.get("model_id"))
+                    .or_else(|| c.get("modelName"))
+                    .or_else(|| c.get("model_name"))
+            })
+            .and_then(|s| s.as_str());
 
-        let raw_m = direct_model.or(msg_model).or(resp_model).or(req_model).or(payload_model).or(ctx_model)?;
+        let raw_m = direct_model
+            .or(msg_model)
+            .or(resp_model)
+            .or(req_model)
+            .or(payload_model)
+            .or(ctx_model)?;
         let model = if let Some((prefix, rest)) = raw_m.split_once('/') {
             if prefix.len() == 36 && prefix.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
                 rest
@@ -396,7 +449,8 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
             raw_m
         };
 
-        let prov = v.get("provider")
+        let prov = v
+            .get("provider")
             .or_else(|| msg.and_then(|m| m.get("provider")))
             .or_else(|| resp.and_then(|r| r.get("providerId").or_else(|| r.get("provider"))))
             .or_else(|| req.and_then(|r| r.get("providerId").or_else(|| r.get("provider"))))
@@ -410,7 +464,13 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
     }
 
     // Fallback: fast substring extraction if line is partially truncated
-    for key in &["\"modelId\":", "\"model_id\":", "\"model\":", "\"modelName\":", "\"model_name\":"] {
+    for key in &[
+        "\"modelId\":",
+        "\"model_id\":",
+        "\"model\":",
+        "\"modelName\":",
+        "\"model_name\":",
+    ] {
         if let Some(pos) = line.rfind(key) {
             let rem = &line[pos + key.len()..];
             let trimmed_rem = rem.trim_start();
@@ -419,7 +479,9 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
                 if let Some(quote_end) = inner.find('"') {
                     let raw_m = &inner[..quote_end];
                     let model = if let Some((prefix, rest)) = raw_m.split_once('/') {
-                        if prefix.len() == 36 && prefix.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+                        if prefix.len() == 36
+                            && prefix.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+                        {
                             rest
                         } else {
                             raw_m
@@ -440,22 +502,29 @@ pub fn extract_model_from_json_line(line: &str) -> Option<(String, String)> {
 
 pub fn extract_tokens_from_json_line(line: &str) -> Option<u64> {
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
-        if let Some(usage) = v.get("usage")
+        if let Some(usage) = v
+            .get("usage")
             .or_else(|| v.get("message").and_then(|m| m.get("usage")))
             .or_else(|| v.get("response").and_then(|r| r.get("usage")))
         {
-            if let Some(tot) = usage.get("totalTokens").or_else(|| usage.get("total_tokens")).and_then(|t| t.as_u64()) {
+            if let Some(tot) = usage
+                .get("totalTokens")
+                .or_else(|| usage.get("total_tokens"))
+                .and_then(|t| t.as_u64())
+            {
                 if tot > 0 {
                     return Some(tot);
                 }
             }
-            let input = usage.get("input")
+            let input = usage
+                .get("input")
                 .or_else(|| usage.get("input_tokens"))
                 .or_else(|| usage.get("inputTokens"))
                 .or_else(|| usage.get("prompt_tokens"))
                 .and_then(|t| t.as_u64())
                 .unwrap_or(0);
-            let output = usage.get("output")
+            let output = usage
+                .get("output")
                 .or_else(|| usage.get("output_tokens"))
                 .or_else(|| usage.get("outputTokens"))
                 .or_else(|| usage.get("completion_tokens"))
@@ -467,12 +536,20 @@ pub fn extract_tokens_from_json_line(line: &str) -> Option<u64> {
         }
         if let Some(payload) = v.get("payload") {
             if let Some(info) = payload.get("info") {
-                if let Some(last_tok) = info.get("last_token_usage").and_then(|u| u.get("total_tokens")).and_then(|t| t.as_u64()) {
+                if let Some(last_tok) = info
+                    .get("last_token_usage")
+                    .and_then(|u| u.get("total_tokens"))
+                    .and_then(|t| t.as_u64())
+                {
                     if last_tok > 0 {
                         return Some(last_tok);
                     }
                 }
-                if let Some(tot) = info.get("total_token_usage").and_then(|u| u.get("total_tokens")).and_then(|t| t.as_u64()) {
+                if let Some(tot) = info
+                    .get("total_token_usage")
+                    .and_then(|u| u.get("total_tokens"))
+                    .and_then(|t| t.as_u64())
+                {
                     if tot > 0 {
                         return Some(tot);
                     }
@@ -493,7 +570,12 @@ pub fn extract_tokens_from_tail(tail: &str) -> Option<u64> {
             return Some(tok);
         }
     }
-    let last_len = tail.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.len()).unwrap_or(0);
+    let last_len = tail
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(|l| l.len())
+        .unwrap_or(0);
     if last_len > 60 {
         Some(((last_len / 4) as u64).min(4096))
     } else {

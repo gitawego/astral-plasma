@@ -24,7 +24,10 @@ fn appkit_dir() -> PathBuf {
 fn recorded_surface() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/appkit-surface.txt");
     std::fs::read_to_string(&path).unwrap_or_else(|error| {
-        panic!("the recorded surface is missing at {}: {error}", path.display())
+        panic!(
+            "the recorded surface is missing at {}: {error}",
+            path.display()
+        )
     })
 }
 
@@ -73,8 +76,18 @@ fn every_recorded_member_belongs_to_a_shipped_type() {
         .filter(|member| member.kind == "type")
         .map(|member| member.name.as_str())
         .collect();
-    for expected in ["AppApi", "AppPalette", "AppWindow", "Colors", "Motion", "Theme"] {
-        assert!(types.contains(&expected), "{expected}.qml is missing from the SDK");
+    for expected in [
+        "AppApi",
+        "AppPalette",
+        "AppWindow",
+        "Colors",
+        "Motion",
+        "Theme",
+    ] {
+        assert!(
+            types.contains(&expected),
+            "{expected}.qml is missing from the SDK"
+        );
     }
     for member in &surface.members {
         assert!(
@@ -89,7 +102,10 @@ fn every_recorded_member_belongs_to_a_shipped_type() {
 #[test]
 fn the_level_history_covers_every_supported_level() {
     let levels: Vec<u32> = API_LEVEL_HISTORY.iter().map(|(level, _)| *level).collect();
-    assert!(levels.contains(&APP_API_LEVEL), "the current level needs a release");
+    assert!(
+        levels.contains(&APP_API_LEVEL),
+        "the current level needs a release"
+    );
     assert!(levels.contains(&APP_API_FLOOR), "the floor needs a release");
     for level in APP_API_FLOOR..=APP_API_LEVEL {
         assert!(levels.contains(&level), "level {level} has no release");

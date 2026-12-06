@@ -93,8 +93,10 @@ fn test_new_and_removed_gid_change_sig() {
 #[test]
 fn test_small_speed_changes_are_exact_stall_visible() {
     assert_ne!(speed_bucket(0), speed_bucket(1024));
-    assert_eq!(snapshot_sig(&snap_with(vec![task("g", 5, 10, 0)], 0)),
-               snapshot_sig(&snap_with(vec![task("g", 5, 10, 1024)], 0)));
+    assert_eq!(
+        snapshot_sig(&snap_with(vec![task("g", 5, 10, 0)], 0)),
+        snapshot_sig(&snap_with(vec![task("g", 5, 10, 1024)], 0))
+    );
 }
 
 #[test]
@@ -159,7 +161,10 @@ fn the_engine_is_started_the_moment_it_appears() {
     // Installed while the shell was running (the settings page's install flow, or
     // a package manager): the engine has to be started, or the tab is present and
     // its list can never fill.
-    assert!(should_start_engine(Some(false), true), "the engine appearing must start it");
+    assert!(
+        should_start_engine(Some(false), true),
+        "the engine appearing must start it"
+    );
 
     // The other direction needs no action: a vanished engine is reported, and a
     // failed start is not retried on every tick (the next `add`/`ensure` tries).

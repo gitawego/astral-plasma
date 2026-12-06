@@ -4,6 +4,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/config"
+import Astral.Kernel.Host 1.0
 
 Card {
     id: root
@@ -37,9 +38,9 @@ Card {
             }
 
             PillButton {
-                label: NetworkService.wifiEnabled ? "On" : "Off"
-                active: NetworkService.wifiEnabled
-                onClicked: NetworkService.toggleWifi()
+                label: NetworkPort.wifiEnabled ? "On" : "Off"
+                active: NetworkPort.wifiEnabled
+                onClicked: NetworkPort.toggleWifi()
             }
         }
 
@@ -49,7 +50,7 @@ Card {
             height: 44
             radius: Theme.radiusMedium
             color: Colors.primaryContainer
-            visible: NetworkService.connected && NetworkService.activeSsid !== ""
+            visible: NetworkPort.connected && NetworkPort.activeSsid !== ""
 
             RowLayout {
                 anchors.fill: parent
@@ -64,14 +65,14 @@ Card {
                 Column {
                     Layout.fillWidth: true
                     Text {
-                        text: NetworkService.activeSsid
+                        text: NetworkPort.activeSsid
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBodyMedium
                         font.weight: Font.DemiBold
                         color: Colors.m3onPrimaryContainer
                     }
                     Text {
-                        text: "Connected • " + NetworkService.signalStrength + "%"
+                        text: "Connected • " + NetworkPort.signalStrength + "%"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontLabelSmall
                         color: Colors.m3onPrimaryContainer
@@ -85,7 +86,7 @@ Card {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: NetworkService.scannedNetworks
+            model: NetworkPort.scannedNetworks
 
             delegate: Rectangle {
                 width: ListView.view.width
@@ -129,7 +130,7 @@ Card {
             Layout.fillWidth: true
             label: "Rescan"
             iconText: "search"
-            onClicked: NetworkService.rescan()
+            onClicked: NetworkPort.rescan()
         }
     }
 }

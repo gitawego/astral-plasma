@@ -78,7 +78,7 @@ Item {
         // The dock cannot ask the host itself: a relative import of `Host` is a second singleton
         // registration with no data (C.13), which is exactly what hid the icon while the app was
         // enabled. It reads a boolean the shell pushes, and the shell owns the declaration check.
-        assert(dock.indexOf("AiTokenService.appEnabled") >= 0,
+        assert(dock.indexOf("AiPort.appEnabled") >= 0,
             "the dock item reads the pushed flag");
         assert(dock.indexOf("Kernel/Host") === -1, "and never imports the host itself");
         assert(shell.indexOf('AppStates.integrationEnabled("dockItem", "ai")') >= 0,

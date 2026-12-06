@@ -1,5 +1,5 @@
 import QtQuick
-import "../theme"
+import "../tokens"
 
 // FusedPanel is the legacy entry point: the fused panel geometry plus the
 // original progress Behavior. FusedEdgePanel itself is geometry-only so the

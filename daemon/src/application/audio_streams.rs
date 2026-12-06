@@ -32,7 +32,10 @@ pub fn parse_audible_streams(output: &str) -> Vec<AudioStream> {
     let mut corked = false;
     let mut muted = false;
 
-    let flush = |stream: &mut Option<AudioStream>, corked: &mut bool, muted: &mut bool, out: &mut Vec<AudioStream>| {
+    let flush = |stream: &mut Option<AudioStream>,
+                 corked: &mut bool,
+                 muted: &mut bool,
+                 out: &mut Vec<AudioStream>| {
         if let Some(stream) = stream.take() {
             if !*corked && !*muted && (!stream.name.is_empty() || !stream.binary.is_empty()) {
                 out.push(stream);
@@ -94,7 +97,9 @@ pub fn audible_streams() -> DynResult<Vec<AudioStream>> {
         )
         .into());
     }
-    Ok(parse_audible_streams(&String::from_utf8_lossy(&output.stdout)))
+    Ok(parse_audible_streams(&String::from_utf8_lossy(
+        &output.stdout,
+    )))
 }
 
 /// Whether a stream belongs to the given player identity or bus name.
@@ -103,10 +108,7 @@ pub fn audible_streams() -> DynResult<Vec<AudioStream>> {
 /// "Microsoft Edge" matches `msedge` and "NetEase Cloud Music (Wine)" matches
 /// "NetEase Cloud Music" without any per-application table.
 pub fn stream_matches_player(stream: &AudioStream, identity: &str, bus_name: &str) -> bool {
-    let candidates = [
-        normalize(&stream.name),
-        normalize(&stream.binary),
-    ];
+    let candidates = [normalize(&stream.name), normalize(&stream.binary)];
     let players = [normalize(identity), normalize(bus_name)];
 
     for candidate in candidates.iter().filter(|c| c.len() >= 3) {

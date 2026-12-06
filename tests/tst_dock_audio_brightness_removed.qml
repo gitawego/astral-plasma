@@ -81,7 +81,7 @@ Item {
         const fusedCode = codeOnly(fusedSrc);
 
         // 1. The right rail is the surviving home for volume + brightness.
-        assert(railSrc.indexOf("PipewireAudio.setVolume(") >= 0,
+        assert(railSrc.indexOf("AudioPort.setVolume(") >= 0,
             "RightEdgeControl must still drive the real PipeWire sink");
         assert(railSrc.indexOf("BrightnessService.setBrightness(") >= 0,
             "RightEdgeControl must still drive the real display backlight");

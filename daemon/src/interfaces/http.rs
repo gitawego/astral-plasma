@@ -159,9 +159,7 @@ pub async fn read_request(stream: &mut TcpStream) -> DynResult<String> {
         .lines()
         .any(|line| line.trim().eq_ignore_ascii_case("expect: 100-continue"))
     {
-        stream
-            .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
-            .await?;
+        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n").await?;
         stream.flush().await?;
     }
     let length = content_length(&header_text)

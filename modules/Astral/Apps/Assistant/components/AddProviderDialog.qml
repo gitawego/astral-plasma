@@ -1,10 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     signal closed()
 
@@ -22,9 +28,9 @@ Rectangle {
         width: Math.min(parent.width - 40, 380)
         implicitHeight: dialogCol.implicitHeight + 32
         radius: 16
-        color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
+        color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.90) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
         border.width: 1
-        border.color: Colors.glassBorderSpecular
+        border.color: colors.glassBorderSpecular
 
         MouseArea {
             anchors.fill: parent
@@ -39,10 +45,10 @@ Rectangle {
 
             Text {
                 text: "Add AI Provider"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontTitleSmall
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontTitleSmall
                 font.weight: Font.Bold
-                color: Colors.m3onSurface
+                color: colors.m3onSurface
             }
 
             // Provider Type Selector
@@ -52,9 +58,9 @@ Rectangle {
 
                 Text {
                     text: "Provider Type"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 RowLayout {
@@ -65,18 +71,18 @@ Rectangle {
                             implicitHeight: 28
                             implicitWidth: typeTxt.implicitWidth + 16
                             radius: 6
-                            color: typeMouse.containsMouse ? Colors.glassCardHover : (root.selectedType === modelData ? Colors.m3primaryContainer : Colors.glassCard)
+                            color: typeMouse.containsMouse ? colors.glassCardHover : (root.selectedType === modelData ? colors.m3primaryContainer : colors.glassCard)
                             border.width: 1
-                            border.color: root.selectedType === modelData ? Colors.primary : Colors.glassBorderSpecular
+                            border.color: root.selectedType === modelData ? colors.primary : colors.glassBorderSpecular
 
                             Text {
                                 id: typeTxt
                                 anchors.centerIn: parent
                                 text: modelData
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 font.weight: root.selectedType === modelData ? Font.Bold : Font.Normal
-                                color: root.selectedType === modelData ? Colors.m3onPrimaryContainer : Colors.m3onSurface
+                                color: root.selectedType === modelData ? colors.m3onPrimaryContainer : colors.m3onSurface
                             }
 
                             MouseArea {
@@ -110,27 +116,27 @@ Rectangle {
 
                 Text {
                     text: "Base URL Endpoint"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     height: 32
                     radius: 6
-                    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
+                    color: (colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
                     border.width: 1
-                    border.color: Colors.glassBorderSpecular
+                    border.color: colors.glassBorderSpecular
 
                     TextInput {
                         id: endpointInput
                         anchors.fill: parent
                         anchors.margins: 6
                         text: "http://localhost:11434/v1"
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 11
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                     }
                 }
             }
@@ -142,27 +148,27 @@ Rectangle {
 
                 Text {
                     text: "API Key (optional for Ollama)"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     height: 32
                     radius: 6
-                    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
+                    color: (colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
                     border.width: 1
-                    border.color: Colors.glassBorderSpecular
+                    border.color: colors.glassBorderSpecular
 
                     TextInput {
                         id: keyInput
                         anchors.fill: parent
                         anchors.margins: 6
                         echoMode: TextInput.Password
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 11
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                     }
                 }
             }
@@ -174,27 +180,27 @@ Rectangle {
 
                 Text {
                     text: "Model Identifier"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     height: 32
                     radius: 6
-                    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
+                    color: (colors.isDarkMode) ? Qt.rgba(0.06, 0.07, 0.10, 0.60) : Qt.rgba(0.92, 0.93, 0.96, 0.60)
                     border.width: 1
-                    border.color: Colors.glassBorderSpecular
+                    border.color: colors.glassBorderSpecular
 
                     TextInput {
                         id: modelInput
                         anchors.fill: parent
                         anchors.margins: 6
                         text: "llama3.2"
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 11
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                     }
                 }
             }
@@ -211,16 +217,16 @@ Rectangle {
                     radius: 15
                     scale: cancelMouse.pressed ? 0.94 : (cancelMouse.containsMouse ? 1.04 : 1.0)
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                    color: cancelMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                    color: cancelMouse.containsMouse ? colors.glassCardHover : "transparent"
                     border.width: 1
-                    border.color: cancelMouse.containsMouse ? Colors.primary : Colors.glassBorderSpecular
+                    border.color: cancelMouse.containsMouse ? colors.primary : colors.glassBorderSpecular
 
                     Text {
                         anchors.centerIn: parent
                         text: "Cancel"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 12
-                        color: Colors.m3onSurface
+                        color: colors.m3onSurface
                     }
 
                     MouseArea {
@@ -238,9 +244,9 @@ Rectangle {
                     radius: 15
                     scale: saveMouse.pressed ? 0.94 : (saveMouse.containsMouse ? 1.04 : 1.0)
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                    color: saveMouse.containsMouse ? Qt.alpha(Colors.primary, 0.32) : Qt.alpha(Colors.primary, 0.18)
+                    color: saveMouse.containsMouse ? Qt.alpha(colors.primary, 0.32) : Qt.alpha(colors.primary, 0.18)
                     border.width: 1
-                    border.color: Colors.primary
+                    border.color: colors.primary
 
                     Behavior on color { ColorAnimation { duration: 150 } }
                     Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -248,10 +254,10 @@ Rectangle {
                     Text {
                         anchors.centerIn: parent
                         text: "Save"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
-                        color: Colors.primary
+                        color: colors.primary
                     }
 
                     MouseArea {

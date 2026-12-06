@@ -1,10 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     property var toolProposal: null
     signal approved()
@@ -13,9 +19,9 @@ Rectangle {
     implicitWidth: 380
     implicitHeight: col.implicitHeight + 20
     radius: 12
-    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : Colors.glassCard
+    color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : colors.glassCard
     border.width: 1
-    border.color: (toolProposal && toolProposal.requires_sudo) ? Qt.alpha(Colors.m3error, 0.60) : Qt.alpha(Colors.primary, 0.50)
+    border.color: (toolProposal && toolProposal.requires_sudo) ? Qt.alpha(colors.m3error, 0.60) : Qt.alpha(colors.primary, 0.50)
 
     readonly property string detectedImagePath: {
         if (!toolProposal) return "";
@@ -48,17 +54,17 @@ Rectangle {
             MaterialIcon {
                 iconName: root.isImageRead ? "image" : ((toolProposal && toolProposal.requires_sudo) ? "lock" : "terminal")
                 size: 16
-                color: (toolProposal && toolProposal.requires_sudo) ? Colors.m3error : Colors.primary
+                color: (toolProposal && toolProposal.requires_sudo) ? colors.m3error : colors.primary
             }
 
             Text {
                 text: root.isImageRead
                     ? "AI Inspecting Image"
                     : ((toolProposal && toolProposal.requires_sudo) ? "Elevated Action Required (Sudo)" : "Command Execution Request")
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 12
                 font.weight: Font.Bold
-                color: (toolProposal && toolProposal.requires_sudo) ? Colors.m3error : Colors.primary
+                color: (toolProposal && toolProposal.requires_sudo) ? colors.m3error : colors.primary
             }
 
             Item { Layout.fillWidth: true }
@@ -73,9 +79,9 @@ Rectangle {
                     id: labelTxt
                     anchors.centerIn: parent
                     text: root.isImageRead ? "VISION" : ((toolProposal && toolProposal.tool_name) ? toolProposal.tool_name.toUpperCase() : "BASH")
-                    font.family: Theme.fontMonospace
+                    font.family: theme.fontMonospace
                     font.pixelSize: 10
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
             }
         }
@@ -86,9 +92,9 @@ Rectangle {
             implicitHeight: Math.min(180, Math.max(100, previewImg.implicitHeight))
             radius: 8
             visible: root.isImageRead
-            color: Colors.isDarkMode ? Qt.rgba(0.06, 0.07, 0.10, 0.70) : Qt.rgba(0.94, 0.95, 0.98, 0.75)
+            color: colors.isDarkMode ? Qt.rgba(0.06, 0.07, 0.10, 0.70) : Qt.rgba(0.94, 0.95, 0.98, 0.75)
             border.width: 1
-            border.color: Colors.glassBorderSpecular
+            border.color: colors.glassBorderSpecular
             clip: true
 
             Image {
@@ -107,18 +113,18 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.max(34, cmdText.implicitHeight + 12)
             radius: 6
-            color: Colors.isDarkMode ? Qt.rgba(0.04, 0.05, 0.08, 0.60) : Qt.rgba(0.92, 0.94, 0.98, 0.60)
+            color: colors.isDarkMode ? Qt.rgba(0.04, 0.05, 0.08, 0.60) : Qt.rgba(0.92, 0.94, 0.98, 0.60)
             border.width: 1
-            border.color: Colors.glassBorderSpecular
+            border.color: colors.glassBorderSpecular
 
             Text {
                 id: cmdText
                 anchors.fill: parent
                 anchors.margins: 6
                 text: toolProposal ? toolProposal.command : ""
-                font.family: Theme.fontMonospace
+                font.family: theme.fontMonospace
                 font.pixelSize: 11
-                color: Colors.m3onSurface
+                color: colors.m3onSurface
                 wrapMode: Text.WrapAnywhere
             }
         }
@@ -137,17 +143,17 @@ Rectangle {
                 radius: 14
                 scale: denyMouse.pressed ? 0.94 : (denyMouse.containsMouse ? 1.04 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: denyMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.18) : "transparent"
+                color: denyMouse.containsMouse ? Qt.alpha(colors.m3error, 0.18) : "transparent"
                 border.width: 1
-                border.color: denyMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.40) : Colors.glassBorderSpecular
+                border.color: denyMouse.containsMouse ? Qt.alpha(colors.m3error, 0.40) : colors.glassBorderSpecular
 
                 Text {
                     anchors.centerIn: parent
                     text: "Deny"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
                     font.weight: Font.Medium
-                    color: Colors.m3error
+                    color: colors.m3error
                 }
 
                 MouseArea {
@@ -169,11 +175,11 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
                 color: isSudo 
-                    ? (approveMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.32) : Qt.alpha(Colors.m3error, 0.20))
-                    : (approveMouse.containsMouse ? Qt.alpha(Colors.primary, 0.32) : Qt.alpha(Colors.primary, 0.18))
+                    ? (approveMouse.containsMouse ? Qt.alpha(colors.m3error, 0.32) : Qt.alpha(colors.m3error, 0.20))
+                    : (approveMouse.containsMouse ? Qt.alpha(colors.primary, 0.32) : Qt.alpha(colors.primary, 0.18))
 
                 border.width: 1
-                border.color: isSudo ? Colors.m3error : Colors.primary
+                border.color: isSudo ? colors.m3error : colors.primary
 
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -181,10 +187,10 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: parent.isSudo ? "Run Sudo" : "Approve"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
-                    color: parent.isSudo ? Colors.m3error : Colors.primary
+                    color: parent.isSudo ? colors.m3error : colors.primary
                 }
 
                 MouseArea {

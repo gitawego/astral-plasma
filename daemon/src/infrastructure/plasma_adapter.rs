@@ -186,7 +186,9 @@ impl PlasmaAdapter {
             thread::sleep(Duration::from_millis(100));
         }
 
-        let _ = Command::new("pkill").args(["-9", "-x", "plasmashell"]).status();
+        let _ = Command::new("pkill")
+            .args(["-9", "-x", "plasmashell"])
+            .status();
         thread::sleep(Duration::from_millis(150));
     }
 
@@ -223,7 +225,11 @@ impl PlasmaAdapter {
 
     fn plasmashell_dbus_ready() -> bool {
         Command::new("qdbus6")
-            .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.color"])
+            .args([
+                "org.kde.plasmashell",
+                "/PlasmaShell",
+                "org.kde.PlasmaShell.color",
+            ])
             .output()
             .map(|output| output.status.success())
             .unwrap_or(false)
@@ -262,7 +268,6 @@ impl PlasmaAdapter {
     }
 }
 
-
 impl PlasmaControlPort for PlasmaAdapter {
     fn query_panels(&self) -> DynResult<Vec<PlasmaPanelInfo>> {
         if branding::test_mode() {
@@ -284,7 +289,12 @@ impl PlasmaControlPort for PlasmaAdapter {
         "#;
 
         let output = Command::new("qdbus6")
-            .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", script])
+            .args([
+                "org.kde.plasmashell",
+                "/PlasmaShell",
+                "org.kde.PlasmaShell.evaluateScript",
+                script,
+            ])
             .output()?;
 
         if !output.status.success() {
@@ -341,7 +351,11 @@ impl PlasmaControlPort for PlasmaAdapter {
 
         // Dump current layout JS via DBus for 100% fidelity layout restoration
         if let Ok(output) = Command::new("qdbus6")
-            .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.dumpCurrentLayoutJS"])
+            .args([
+                "org.kde.plasmashell",
+                "/PlasmaShell",
+                "org.kde.PlasmaShell.dumpCurrentLayoutJS",
+            ])
             .output()
         {
             if output.status.success() && !output.stdout.is_empty() {
@@ -403,14 +417,22 @@ impl PlasmaControlPort for PlasmaAdapter {
         let mut count = 0;
         for attempt in 0..10 {
             let output = Command::new("qdbus6")
-                .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", &script])
+                .args([
+                    "org.kde.plasmashell",
+                    "/PlasmaShell",
+                    "org.kde.PlasmaShell.evaluateScript",
+                    &script,
+                ])
                 .output();
 
             if let Ok(out) = output {
                 if out.status.success() {
                     let text = String::from_utf8_lossy(&out.stdout);
                     if let Some(pos) = text.find("HIDDEN:") {
-                        let num_str: String = text[pos + 7..].chars().take_while(|c| c.is_ascii_digit()).collect();
+                        let num_str: String = text[pos + 7..]
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect();
                         if let Ok(n) = num_str.parse::<u32>() {
                             count = n;
                             break;
@@ -506,7 +528,12 @@ impl PlasmaControlPort for PlasmaAdapter {
                     }
                 "#;
                 let _ = Command::new("qdbus6")
-                    .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", unhide_script])
+                    .args([
+                        "org.kde.plasmashell",
+                        "/PlasmaShell",
+                        "org.kde.PlasmaShell.evaluateScript",
+                        unhide_script,
+                    ])
                     .output();
 
                 let panels = self.restore_panels(&backed_layout);

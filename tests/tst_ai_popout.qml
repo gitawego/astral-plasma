@@ -44,8 +44,7 @@ Item {
                 ],
                 windows: [
                     { label: "5h", used_percent: 88.0, remaining_percent: 12.0, reset_at: "in 1 hour" },
-                    { label: "weekly", used_percent: 20.0, remaining_percent: 80.0, reset_at: "in 6 days" },
-                    { label: "monthly", used_percent: 10.0, remaining_percent: 90.0, reset_at: "in 25 days" }
+                    { label: "weekly", used_percent: 20.0, remaining_percent: 80.0, reset_at: "in 6 days" }
                 ]
             },
             {
@@ -104,10 +103,30 @@ Item {
         assert(aiSection.selectedAccount.identity === "secondary@gmail.com", "Selected account must now be secondary@gmail.com");
         assert(aiSection.activeAccount.identity === "gitawego@gmail.com", "Active account must remain gitawego@gmail.com");
 
-        // 4. Monthly quota window check
-        assert(aiSection.currentWindows.length === 3, "Expected 3 quota windows for Gemini (5h, weekly, monthly)");
-        assert(aiSection.currentWindows[2].label === "monthly", "3rd window must be monthly");
-        assert(aiSection.currentWindows[2].remaining_percent === 90.0, "Monthly remaining percent must be 90.0");
+        // 4. Antigravity has exactly two Gemini meters: 5h and weekly.
+        // An inactive account is a preview, not a switch, so it must not inherit
+        // the active account's windows.
+        assert(aiSection.currentWindows.length === 0,
+            "A selected inactive account must not borrow the active account's quota");
+        assert(aiSection.selectedAccountHasNoQuota === true,
+            "An inactive account with no quota read must show the switch hint");
+        assert(aiSection.selectedAccountHintItem.visible === true,
+            "The switch hint must be visible for an unread inactive account");
+
+        aiSection.selectedAccountIdentity = "gitawego@gmail.com";
+        assert(aiSection.selectedAccount.identity === "gitawego@gmail.com", "Selected active account must resolve");
+        assert(aiSection.currentWindows.length === 2, "Expected 2 quota windows for Gemini (5h, weekly)");
+        assert(aiSection.currentWindows[0].label === "5h", "1st Gemini window must be 5h");
+        assert(aiSection.currentWindows[1].label === "weekly", "2nd Gemini window must be weekly");
+        assert(aiSection.currentWindows.every(w => w.label !== "monthly"),
+            "Antigravity has no Gemini monthly meter and the UI must not invent one");
+        assert(aiSection.isPayAsYouGo === false, "A healthy Gemini provider is not pay-as-you-go");
+
+        // A weekly-only (Free/AI Plus) account must still render its one meter.
+        assert(aiSection.accountQuotaText({ weekly_remaining_percent: 73.0 }) === "wk 73%",
+            "A weekly-only account must not disappear because the 5h field is null");
+        assert(aiSection.hasAccountQuota({ weekly_remaining_percent: 73.0 }) === true,
+            "A weekly-only account has a usable quota line");
 
         // 5. Switch active provider to OpenCode
         aiSection.activeProviderIndex = 1;
@@ -127,11 +146,15 @@ Item {
 
         assert(aiSection.providerErrorBanner !== null && aiSection.providerErrorBanner !== undefined, "AiTokensSection must define a providerErrorBanner");
         assert(aiSection.providerErrorBanner.visible === true, "Provider error banner must be visible for a failed provider");
+        assert(aiSection.isPayAsYouGo === false,
+            "A failed provider must never claim 'no quota window restrictions'");
+        assert(aiSection.payAsYouGoItem.visible === false,
+            "The pay-as-you-go row must be hidden while the provider is failing");
 
         // 6c. The header must not claim health while a provider needs a sign-in
         aiSection.testWarningLevel = "normal";
         assert(aiSection.providerErrorCount === 1, "Exactly one provider must be counted as failed, got " + aiSection.providerErrorCount);
-        assert(aiSection.statusText === "Sign-in required", "Header must report sign-in required, got: " + aiSection.statusText);
+        assert(aiSection.statusText === "1 provider needs attention", "Header must report the failing provider count, got: " + aiSection.statusText);
         assert(Qt.colorEqual(aiSection.statusColor, "#F59E0B"), "Sign-in state must use the attention colour, got: " + aiSection.statusColor);
 
         // 7. Test critical warning tier
@@ -152,9 +175,9 @@ Item {
 
         // 8c. The header reports the failing provider set, regardless of which tab is selected
         aiSection.testWarningLevel = "normal";
-        assert(aiSection.statusText === "Sign-in required", "Other providers still failed, so the header must stay honest, got: " + aiSection.statusText);
+        assert(aiSection.statusText === "1 provider needs attention", "Other providers still failed, so the header must stay honest, got: " + aiSection.statusText);
         aiSection.activeProviderIndex = 2;
-        assert(aiSection.statusText === "Sign-in required", "Header must not depend on the selected tab");
+        assert(aiSection.statusText === "1 provider needs attention", "Header must not depend on the selected tab");
         aiSection.activeProviderIndex = 0;
 
         // 9. Provider brand icon URL resolution & asset availability
@@ -192,7 +215,7 @@ Item {
 
         // 10. Account row tabular column alignment & Manage button verification
         const aiSecSrc = readLocalFile("../dock/popouts/AiTokensSection.qml");
-        assert(aiSecSrc.indexOf("Layout.preferredWidth: 82") !== -1, "Quota percentages must have fixed preferredWidth 82 for tabular alignment");
+        assert(aiSecSrc.indexOf("Layout.preferredWidth: 116") !== -1, "Quota percentages must have fixed preferredWidth 116 for tabular alignment");
         assert(aiSecSrc.indexOf("horizontalAlignment: Text.AlignRight") !== -1, "Quota percentages must be right aligned");
         assert(aiSecSrc.indexOf("Layout.preferredWidth: 46") !== -1, "Action buttons must be housed in fixed 46px container");
         assert(aiSecSrc.indexOf("Manage in Settings button") !== -1, "AiTokensSection must have manage button directing to settings panel");

@@ -50,7 +50,10 @@ pub async fn run_cli() -> DynResult<()> {
             run_self_contained_app().await?;
         }
         "serve" | "server" => {
-            let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or_else(api_port);
+            let port = args
+                .get(2)
+                .and_then(|p| p.parse().ok())
+                .unwrap_or_else(api_port);
             run_api_server(port).await?;
         }
         "extract" => {
@@ -77,11 +80,16 @@ pub async fn run_cli() -> DynResult<()> {
             while i < args.len() {
                 match args[i].as_str() {
                     "--method" => {
-                        method = InstallMethod::parse(args.get(i + 1).map(String::as_str).unwrap_or(""))?;
+                        method = InstallMethod::parse(
+                            args.get(i + 1).map(String::as_str).unwrap_or(""),
+                        )?;
                         i += 2;
                     }
                     "--channel" => {
-                        channel = args.get(i + 1).cloned().unwrap_or_else(|| "stable".to_string());
+                        channel = args
+                            .get(i + 1)
+                            .cloned()
+                            .unwrap_or_else(|| "stable".to_string());
                         i += 2;
                     }
                     "--package" => {
@@ -144,7 +152,8 @@ pub async fn run_cli() -> DynResult<()> {
                         install_service: args.iter().any(|a| a == "--service"),
                         force: args.iter().any(|a| a == "--force"),
                     };
-                    let status = install_appimage(std::path::Path::new(&payload), &paths, &options)?;
+                    let status =
+                        install_appimage(std::path::Path::new(&payload), &paths, &options)?;
                     println!("{}", serde_json::to_string(&status)?);
                 }
                 "uninstall" => {
@@ -226,9 +235,8 @@ pub async fn run_cli() -> DynResult<()> {
 
                     // The shell is asked to exit; the supervisor swaps the
                     // binary and restarts it with the desktop claim intact.
-                    let outcome = service.apply(|| {
-                        crate::application::shell_lifecycle::quit_running_shell()
-                    })?;
+                    let outcome = service
+                        .apply(|| crate::application::shell_lifecycle::quit_running_shell())?;
                     println!("{}", serde_json::to_string(&outcome)?);
                     if !outcome.restart_requested {
                         eprintln!(
@@ -248,9 +256,8 @@ pub async fn run_cli() -> DynResult<()> {
                         eprintln!("Nothing was changed. Re-run with --yes to revert.");
                         std::process::exit(2);
                     }
-                    let outcome = service.revert(|| {
-                        crate::application::shell_lifecycle::quit_running_shell()
-                    })?;
+                    let outcome = service
+                        .revert(|| crate::application::shell_lifecycle::quit_running_shell())?;
                     println!("{}", serde_json::to_string(&outcome)?);
                 }
                 "seen" => {
@@ -299,7 +306,10 @@ pub async fn run_cli() -> DynResult<()> {
             let paths = UninstallPaths::for_user();
 
             if !confirmed {
-                eprintln!("[{}] This removes Astral Plasma from this machine:", branding::APP_NAME);
+                eprintln!(
+                    "[{}] This removes Astral Plasma from this machine:",
+                    branding::APP_NAME
+                );
                 for path in [
                     &paths.data_dir,
                     &paths.state_dir,
@@ -360,7 +370,11 @@ pub async fn run_cli() -> DynResult<()> {
                     if let Some(message) = &entry.message {
                         eprintln!("[{}] {message}", crate::domain::branding::APP_NAME);
                     } else {
-                        eprintln!("[{}] Applied migration {}", crate::domain::branding::APP_NAME, entry.name);
+                        eprintln!(
+                            "[{}] Applied migration {}",
+                            crate::domain::branding::APP_NAME,
+                            entry.name
+                        );
                     }
                 }
                 if completed.is_empty() {
@@ -374,21 +388,19 @@ pub async fn run_cli() -> DynResult<()> {
             match sub {
                 "disable" => {
                     let target = args.get(3).map(|s| s.as_str()).unwrap_or("all");
-                    let pid = args.get(4)
-                        .and_then(|p| p.parse::<u32>().ok())
-                        .or_else(|| {
-                            #[cfg(unix)]
-                            {
-                                let ppid = unsafe { libc::getppid() as u32 };
-                                if ppid > 1 {
-                                    Some(ppid)
-                                } else {
-                                    None
-                                }
+                    let pid = args.get(4).and_then(|p| p.parse::<u32>().ok()).or_else(|| {
+                        #[cfg(unix)]
+                        {
+                            let ppid = unsafe { libc::getppid() as u32 };
+                            if ppid > 1 {
+                                Some(ppid)
+                            } else {
+                                None
                             }
-                            #[cfg(not(unix))]
-                            None
-                        });
+                        }
+                        #[cfg(not(unix))]
+                        None
+                    });
                     // A claim a previous boot left behind belongs to nobody: hand
                     // it back before this session takes the desktop, or the user
                     // is left with dead Meta keys and a hidden panel that no shell
@@ -409,14 +421,18 @@ pub async fn run_cli() -> DynResult<()> {
                             crate::domain::desktop_integration::HandBack::Panels => "panels",
                         })
                         .collect::<Vec<_>>();
-                    println!(r#"{{"success":true,"released":{}}}"#, serde_json::to_string(&released)?);
+                    println!(
+                        r#"{{"success":true,"released":{}}}"#,
+                        serde_json::to_string(&released)?
+                    );
                 }
                 "restore" => {
                     let restored = plasma.restore()?;
                     // Always restore shortcuts and blur as well when restoring Plasma,
                     // so the full KDE desktop session and keyboard shortcuts are restored.
                     use crate::domain::ports::ShortcutControlPort;
-                    let shortcut_port = crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new();
+                    let shortcut_port =
+                        crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new();
                     let _ = shortcut_port.restore_relevant_shortcuts();
                     if !branding::test_mode() {
                         let _ = crate::infrastructure::kwin_blur::KWinBlurAdapter::new().restore();
@@ -545,19 +561,28 @@ pub async fn run_cli() -> DynResult<()> {
             match (sub, action) {
                 ("desktop", "install") => {
                     let changed = dsh_web_desktop::ensure(host, width, height)?;
-                    println!("{}", serde_json::json!({"success": true, "changed": changed}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"success": true, "changed": changed})
+                    );
                 }
                 ("desktop", "remove") => {
                     let removed = dsh_web_desktop::remove()?;
-                    println!("{}", serde_json::json!({"success": true, "removed": removed}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"success": true, "removed": removed})
+                    );
                 }
                 ("desktop", "status") => {
-                    println!("{}", serde_json::json!({
-                        "installed": dsh_web_desktop::is_installed(),
-                        "desktop_file": dsh_web_desktop::desktop_path().display().to_string(),
-                        "icon_file": dsh_web_desktop::icon_path().display().to_string(),
-                        "app_ids": dsh_web_desktop::wayland_app_ids(host),
-                    }));
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "installed": dsh_web_desktop::is_installed(),
+                            "desktop_file": dsh_web_desktop::desktop_path().display().to_string(),
+                            "icon_file": dsh_web_desktop::icon_path().display().to_string(),
+                            "app_ids": dsh_web_desktop::wayland_app_ids(host),
+                        })
+                    );
                 }
                 _ => {
                     eprintln!("Usage: astral-plasma dsh-web desktop [install|remove|status]");
@@ -571,7 +596,7 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "clipboard" => {
             use crate::infrastructure::clipboard_adapter::{
-                read_clipboard, set_clipboard, clear_clipboard,
+                clear_clipboard, read_clipboard, set_clipboard,
             };
             let sub = args.get(2).map(|s| s.as_str()).unwrap_or("read");
             match sub {
@@ -596,7 +621,9 @@ pub async fn run_cli() -> DynResult<()> {
                     println!(r#"{{"success":{}}}"#, ok);
                 }
                 _ => {
-                    eprintln!("Usage: astral-plasma clipboard <read|set|clear> [content] [--image]");
+                    eprintln!(
+                        "Usage: astral-plasma clipboard <read|set|clear> [content] [--image]"
+                    );
                     std::process::exit(2);
                 }
             }
@@ -623,7 +650,9 @@ pub async fn run_cli() -> DynResult<()> {
                     adapter.safely_remove(target)?;
                     println!(r#"{{"success":true}}"#);
                 }
-                _ => eprintln!("Usage: astral-plasma device <list|match|mount-open|eject> [target]"),
+                _ => {
+                    eprintln!("Usage: astral-plasma device <list|match|mount-open|eject> [target]")
+                }
             }
         }
         "visualizer" | "audio-vis" => {
@@ -633,8 +662,8 @@ pub async fn run_cli() -> DynResult<()> {
             let sub = args.get(2).map(|s| s.as_str()).unwrap_or("toggle");
             match sub {
                 "network" => {
-                    use crate::infrastructure::sys_settings::SystemNetworkAdapter;
                     use crate::application::settings_service::NetworkControlUseCase;
+                    use crate::infrastructure::sys_settings::SystemNetworkAdapter;
                     use std::sync::Arc;
                     let adapter = Arc::new(SystemNetworkAdapter::new());
                     let use_case = NetworkControlUseCase::new(adapter);
@@ -686,8 +715,8 @@ pub async fn run_cli() -> DynResult<()> {
                     }
                 }
                 "bluetooth" => {
-                    use crate::infrastructure::sys_settings::SystemBluetoothAdapter;
                     use crate::application::settings_service::BluetoothControlUseCase;
+                    use crate::infrastructure::sys_settings::SystemBluetoothAdapter;
                     use std::sync::Arc;
                     let adapter = Arc::new(SystemBluetoothAdapter::new());
                     let use_case = BluetoothControlUseCase::new(adapter);
@@ -718,8 +747,8 @@ pub async fn run_cli() -> DynResult<()> {
                     }
                 }
                 "audio" => {
-                    use crate::infrastructure::sys_settings::SystemAudioAdapter;
                     use crate::application::settings_service::AudioControlUseCase;
+                    use crate::infrastructure::sys_settings::SystemAudioAdapter;
                     use std::sync::Arc;
                     let adapter = Arc::new(SystemAudioAdapter::new());
                     let use_case = AudioControlUseCase::new(adapter);
@@ -850,19 +879,23 @@ pub async fn run_cli() -> DynResult<()> {
                 // path Config.qml must store (the copy, or the original when
                 // the source is missing/unreadable).
                 "import-image" => {
-                    let base_dir = args
-                        .get(5)
-                        .map(|s| s.as_str().to_string())
-                        .unwrap_or_else(|| {
-                            branding::config_home()
-                                .join(branding::DATA_DIR)
-                                .to_string_lossy()
-                                .to_string()
-                        });
-                    match (args.get(3).map(|s| s.as_str()), args.get(4).map(|s| s.as_str())) {
+                    let base_dir =
+                        args.get(5)
+                            .map(|s| s.as_str().to_string())
+                            .unwrap_or_else(|| {
+                                branding::config_home()
+                                    .join(branding::DATA_DIR)
+                                    .to_string_lossy()
+                                    .to_string()
+                            });
+                    match (
+                        args.get(3).map(|s| s.as_str()),
+                        args.get(4).map(|s| s.as_str()),
+                    ) {
                         (Some(src), Some(kind)) => {
-                            match crate::infrastructure::avatar_fs::import_image(src, kind, &base_dir)
-                            {
+                            match crate::infrastructure::avatar_fs::import_image(
+                                src, kind, &base_dir,
+                            ) {
                                 Ok(stored) => println!(
                                     "{}",
                                     serde_json::json!({ "success": true, "stored": stored })
@@ -881,23 +914,28 @@ pub async fn run_cli() -> DynResult<()> {
                 // the setting is reset or its extension changed. Refuses any
                 // path this feature did not generate.
                 "forget-image" => {
-                    let base_dir = args
-                        .get(4)
-                        .map(|s| s.as_str().to_string())
-                        .unwrap_or_else(|| {
-                            branding::config_home()
-                                .join(branding::DATA_DIR)
-                                .to_string_lossy()
-                                .to_string()
-                        });
+                    let base_dir =
+                        args.get(4)
+                            .map(|s| s.as_str().to_string())
+                            .unwrap_or_else(|| {
+                                branding::config_home()
+                                    .join(branding::DATA_DIR)
+                                    .to_string_lossy()
+                                    .to_string()
+                            });
                     match args.get(3).map(|s| s.as_str()) {
                         Some(path) => {
                             let removed =
                                 crate::infrastructure::avatar_fs::forget_import(path, &base_dir);
-                            println!("{}", serde_json::json!({ "success": true, "removed": removed }));
+                            println!(
+                                "{}",
+                                serde_json::json!({ "success": true, "removed": removed })
+                            );
                         }
                         None => {
-                            eprintln!("Usage: astral-plasma config forget-image <path> [config_dir]");
+                            eprintln!(
+                                "Usage: astral-plasma config forget-image <path> [config_dir]"
+                            );
                         }
                     }
                 }
@@ -916,12 +954,18 @@ pub async fn run_cli() -> DynResult<()> {
                 "snapshot" => {
                     let mode = args.get(3).map(|s| s.as_str()).unwrap_or("meta-space");
                     use_case.snapshot(mode)?;
-                    println!(r#"{{"success":true,"action":"snapshot","mode":"{}"}}"#, mode);
+                    println!(
+                        r#"{{"success":true,"action":"snapshot","mode":"{}"}}"#,
+                        mode
+                    );
                 }
                 "backup" | "bind" => {
                     let mode = args.get(3).map(|s| s.as_str()).unwrap_or("meta-space");
                     use_case.backup_and_bind(mode)?;
-                    println!(r#"{{"success":true,"action":"backup_and_bind","mode":"{}"}}"#, mode);
+                    println!(
+                        r#"{{"success":true,"action":"backup_and_bind","mode":"{}"}}"#,
+                        mode
+                    );
                 }
                 "restore" => {
                     let restored = use_case.restore()?;
@@ -961,7 +1005,9 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "activate" => {
             if args.len() >= 3 {
-                let win_ctrl = WindowControlUseCase::new(crate::infrastructure::desktop_factory::create_window_manager_port());
+                let win_ctrl = WindowControlUseCase::new(
+                    crate::infrastructure::desktop_factory::create_window_manager_port(),
+                );
                 win_ctrl.activate(&args[2])?;
             }
         }
@@ -985,7 +1031,9 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "close" => {
             if args.len() >= 3 {
-                let win_ctrl = WindowControlUseCase::new(crate::infrastructure::desktop_factory::create_window_manager_port());
+                let win_ctrl = WindowControlUseCase::new(
+                    crate::infrastructure::desktop_factory::create_window_manager_port(),
+                );
                 win_ctrl.close(&args[2])?;
             }
         }
@@ -1060,9 +1108,17 @@ pub async fn run_cli() -> DynResult<()> {
             }
         }
         "session" => {
-            let session_port = crate::infrastructure::desktop_factory::create_desktop_session_port();
-            let coordinator = crate::application::desktop_session_coordinator::DesktopSessionCoordinator::new(session_port);
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "snapshot" };
+            let session_port =
+                crate::infrastructure::desktop_factory::create_desktop_session_port();
+            let coordinator =
+                crate::application::desktop_session_coordinator::DesktopSessionCoordinator::new(
+                    session_port,
+                );
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "snapshot"
+            };
             match sub {
                 "snapshot" => {
                     let json = coordinator.get_snapshot_json()?;
@@ -1079,8 +1135,14 @@ pub async fn run_cli() -> DynResult<()> {
             }
         }
         "workspaces" => {
-            let ws_ctrl = WorkspaceControlUseCase::new(crate::infrastructure::desktop_factory::create_workspace_port());
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "query" };
+            let ws_ctrl = WorkspaceControlUseCase::new(
+                crate::infrastructure::desktop_factory::create_workspace_port(),
+            );
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "query"
+            };
             match sub {
                 "query" => {
                     let json = ws_ctrl.query_json()?;
@@ -1104,7 +1166,11 @@ pub async fn run_cli() -> DynResult<()> {
                     }
                 }
                 "create" => {
-                    let name = if args.len() >= 4 { Some(args[3].as_str()) } else { None };
+                    let name = if args.len() >= 4 {
+                        Some(args[3].as_str())
+                    } else {
+                        None
+                    };
                     ws_ctrl.create_desktop(name)?;
                 }
                 "remove" => {
@@ -1130,7 +1196,11 @@ pub async fn run_cli() -> DynResult<()> {
             }
         }
         "omarchy" => {
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "status" };
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "status"
+            };
             let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
             let target_dir = std::path::PathBuf::from(home)
                 .join(".config")
@@ -1138,7 +1208,8 @@ pub async fn run_cli() -> DynResult<()> {
                 .join("plugins")
                 .join("org.astralplasma.omarchy");
 
-            let source_dir = crate::application::shell_lifecycle::shell_config_dir().join("omarchy");
+            let source_dir =
+                crate::application::shell_lifecycle::shell_config_dir().join("omarchy");
 
             match sub {
                 "install" => {
@@ -1157,12 +1228,18 @@ pub async fn run_cli() -> DynResult<()> {
                     if !copied {
                         crate::infrastructure::embedded_bundle::OMARCHY_DIR.extract(&target_dir)?;
                     }
-                    println!("Installed Astral Plasma Omarchy plugin to {}", target_dir.display());
+                    println!(
+                        "Installed Astral Plasma Omarchy plugin to {}",
+                        target_dir.display()
+                    );
                 }
                 "remove" | "uninstall" => {
                     if target_dir.exists() {
                         std::fs::remove_dir_all(&target_dir)?;
-                        println!("Removed Astral Plasma Omarchy plugin from {}", target_dir.display());
+                        println!(
+                            "Removed Astral Plasma Omarchy plugin from {}",
+                            target_dir.display()
+                        );
                     } else {
                         println!("Astral Plasma Omarchy plugin not installed");
                     }
@@ -1177,16 +1254,26 @@ pub async fn run_cli() -> DynResult<()> {
                     println!("{}", payload);
                 }
                 _ => {
-                    eprintln!("Unknown omarchy command: {}. Available: install, remove, status", sub);
+                    eprintln!(
+                        "Unknown omarchy command: {}. Available: install, remove, status",
+                        sub
+                    );
                 }
             }
         }
         "crash" => {
             use crate::infrastructure::crash_monitor::CrashMonitor;
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "recent" };
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "recent"
+            };
             match sub {
                 "recent" | "list" => {
-                    let limit = args.get(3).and_then(|s| s.parse::<usize>().ok()).unwrap_or(5);
+                    let limit = args
+                        .get(3)
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .unwrap_or(5);
                     let crashes = CrashMonitor::scan_recent_crashes(limit);
                     let json = serde_json::to_string_pretty(&crashes)?;
                     println!("{}", json);
@@ -1217,7 +1304,11 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "tool" | "tools" => {
             use crate::application::agent_tools::AgentToolsUseCase;
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "manifest" };
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "manifest"
+            };
             let tool_args: Vec<String> = args.iter().skip(3).cloned().collect();
             match AgentToolsUseCase::execute_tool(sub, &tool_args) {
                 Ok(val) => {
@@ -1232,8 +1323,15 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "skill" => {
             use crate::application::skill_service::SkillService;
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "status" };
-            let skill_name = args.get(3).map(|s| s.as_str()).unwrap_or("astral-desktop-tools");
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "status"
+            };
+            let skill_name = args
+                .get(3)
+                .map(|s| s.as_str())
+                .unwrap_or("astral-desktop-tools");
             match sub {
                 "list" => {
                     let list = SkillService::list_skills();
@@ -1252,7 +1350,9 @@ pub async fn run_cli() -> DynResult<()> {
                     println!("{}", serde_json::to_string_pretty(&status)?);
                 }
                 _ => {
-                    eprintln!("Usage: astral-plasma skill <status|install|uninstall|list> [skill_name]");
+                    eprintln!(
+                        "Usage: astral-plasma skill <status|install|uninstall|list> [skill_name]"
+                    );
                     std::process::exit(1);
                 }
             }
@@ -1275,18 +1375,16 @@ pub async fn run_cli() -> DynResult<()> {
         // with `cap_perfmon=ep` answers this command for the unprivileged
         // daemon. It prints counters, never a percentage: the caller owns the
         // previous sample, so the delta window stays the caller's tick.
-        "gpu-pmu-counters" => {
-            match crate::infrastructure::gpu_pmu_probe::counters_state_line() {
-                Some(state) => print!("{}", state),
-                None => {
-                    eprintln!(
-                        "No GPU perf counter available: this binary needs CAP_PERFMON \
+        "gpu-pmu-counters" => match crate::infrastructure::gpu_pmu_probe::counters_state_line() {
+            Some(state) => print!("{}", state),
+            None => {
+                eprintln!(
+                    "No GPU perf counter available: this binary needs CAP_PERFMON \
                          (sudo setcap cap_perfmon=ep <path>, or `make gpu-pmu-perms`)"
-                    );
-                    std::process::exit(2);
-                }
+                );
+                std::process::exit(2);
             }
-        }
+        },
         "downloads" => {
             use crate::application::download_service::{Aria2DownloadsPort, DownloadsUseCase};
             use crate::domain::downloads::{clamp_split, EngineSettings, NewDownloadOptions};
@@ -1331,10 +1429,14 @@ pub async fn run_cli() -> DynResult<()> {
                 i += 1;
             }
             let resolved_dir = opt_dir.clone().unwrap_or_else(|| {
-                crate::domain::branding::home_dir().join("Downloads").to_string_lossy().to_string()
+                crate::domain::branding::home_dir()
+                    .join("Downloads")
+                    .to_string_lossy()
+                    .to_string()
             });
             let engine = EngineSettings::clamped(
-                opt_max_concurrent.unwrap_or(crate::domain::downloads::DEFAULT_CONCURRENT_DOWNLOADS),
+                opt_max_concurrent
+                    .unwrap_or(crate::domain::downloads::DEFAULT_CONCURRENT_DOWNLOADS),
                 opt_limit_kbps.unwrap_or(0),
                 &resolved_dir,
             );
@@ -1351,7 +1453,8 @@ pub async fn run_cli() -> DynResult<()> {
                     let _ = use_case.ensure_running();
                     let snap = use_case.snapshot()?;
                     println!("{}", serde_json::to_string(&snap)?);
-                }                "ensure" => {
+                }
+                "ensure" => {
                     let started = use_case.ensure_running()?;
                     println!(r#"{{"success":true,"started":{}}}"#, started);
                 }
@@ -1377,7 +1480,10 @@ pub async fn run_cli() -> DynResult<()> {
                         ..Default::default()
                     };
                     let gids = use_case.add_urls(&input, opts)?;
-                    println!("{}", serde_json::to_string(&serde_json::json!({"gids": gids}))?);
+                    println!(
+                        "{}",
+                        serde_json::to_string(&serde_json::json!({"gids": gids}))?
+                    );
                 }
                 "pause" | "resume" | "cancel" | "remove" | "retry" => {
                     let gid = positional.first().map(|s| s.as_str()).unwrap_or("");
@@ -1389,7 +1495,9 @@ pub async fn run_cli() -> DynResult<()> {
                         "pause" => use_case.pause(gid)?,
                         "resume" => use_case.resume(gid)?,
                         "cancel" => use_case.cancel(gid, false)?,
-                        "remove" => { use_case.remove_result(gid)?; }
+                        "remove" => {
+                            use_case.remove_result(gid)?;
+                        }
                         _ => {
                             let new_gid = use_case.retry(gid)?;
                             println!(r#"{{"success":true,"gid":"{}"}}"#, new_gid);
@@ -1412,7 +1520,11 @@ pub async fn run_cli() -> DynResult<()> {
                         std::process::exit(2);
                     }
                     use_case.set_parts(gid, clamp_split(parts))?;
-                    println!(r#"{{"success":true,"gid":"{}","parts":{}}}"#, gid, clamp_split(parts));
+                    println!(
+                        r#"{{"success":true,"gid":"{}","parts":{}}}"#,
+                        gid,
+                        clamp_split(parts)
+                    );
                 }
                 "cancel-delete" => {
                     let gid = positional.first().map(|s| s.as_str()).unwrap_or("");
@@ -1445,34 +1557,54 @@ pub async fn run_cli() -> DynResult<()> {
         "ai" => {
             use crate::application::ai_quota_service::AiQuotaUseCase;
             let ai_service = AiQuotaUseCase::default();
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "status" };
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "status"
+            };
             match sub {
                 "status" | "quota" => {
-                    let warning_thr = args.get(3).and_then(|s| s.parse::<f64>().ok()).unwrap_or(80.0);
-                    let critical_thr = args.get(4).and_then(|s| s.parse::<f64>().ok()).unwrap_or(95.0);
+                    let warning_thr = args
+                        .get(3)
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .unwrap_or(80.0);
+                    let critical_thr = args
+                        .get(4)
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .unwrap_or(95.0);
                     let snapshot = ai_service.get_status(warning_thr, critical_thr, false)?;
                     println!("{}", serde_json::to_string(&snapshot)?);
                 }
                 "activity" => {
-                    let activity_use_case = crate::application::ai_activity_service::AiActivityUseCase::default();
+                    let activity_use_case =
+                        crate::application::ai_activity_service::AiActivityUseCase::default();
                     let state = activity_use_case.query_current_state();
-                    println!("{}", serde_json::to_string(&serde_json::json!({
-                        "agent": state.identity.tool_source,
-                        "model": state.identity.model_id,
-                        "display_name": state.identity.display_name,
-                        "brand_color": state.identity.brand_color,
-                        "brand_icon": state.identity.brand_icon,
-                        "is_active": state.is_active,
-                        "intensity": state.intensity,
-                        "request_rate": state.request_rate_rpm,
-                        "token_rate": state.token_rate_tpm,
-                        "recent_tokens": state.recent_tokens,
-                        "active_agents": state.active_agents,
-                    }))?);
+                    println!(
+                        "{}",
+                        serde_json::to_string(&serde_json::json!({
+                            "agent": state.identity.tool_source,
+                            "model": state.identity.model_id,
+                            "display_name": state.identity.display_name,
+                            "brand_color": state.identity.brand_color,
+                            "brand_icon": state.identity.brand_icon,
+                            "is_active": state.is_active,
+                            "intensity": state.intensity,
+                            "request_rate": state.request_rate_rpm,
+                            "token_rate": state.token_rate_tpm,
+                            "recent_tokens": state.recent_tokens,
+                            "active_agents": state.active_agents,
+                        }))?
+                    );
                 }
                 "refresh" => {
-                    let warning_thr = args.get(3).and_then(|s| s.parse::<f64>().ok()).unwrap_or(80.0);
-                    let critical_thr = args.get(4).and_then(|s| s.parse::<f64>().ok()).unwrap_or(95.0);
+                    let warning_thr = args
+                        .get(3)
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .unwrap_or(80.0);
+                    let critical_thr = args
+                        .get(4)
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .unwrap_or(95.0);
                     let snapshot = ai_service.get_status(warning_thr, critical_thr, true)?;
                     println!("{}", serde_json::to_string(&snapshot)?);
                 }
@@ -1480,7 +1612,8 @@ pub async fn run_cli() -> DynResult<()> {
                     if args.len() >= 5 {
                         let provider = &args[3];
                         let account_target = &args[4];
-                        let switched = ai_service.switch_provider_account(provider, account_target)?;
+                        let switched =
+                            ai_service.switch_provider_account(provider, account_target)?;
                         println!(
                             r#"{{"success":true,"provider":"{}","account":"{}"}}"#,
                             provider, switched
@@ -1491,24 +1624,26 @@ pub async fn run_cli() -> DynResult<()> {
                     }
                 }
                 "login" => {
-                    let provider = args.get(3).map(|s| s.as_str()).unwrap_or("gemini");
-                    let email_hint = args.get(4).map(|s| s.as_str());
-                    if provider == "gemini" {
-                        let res = ai_service.login_gemini_oauth(email_hint)?;
-                        println!("{}", res);
-                    } else {
-                        eprintln!("Interactive OAuth login is only supported for 'gemini'");
-                        std::process::exit(1);
-                    }
+                    // Sign-in belongs to the official Antigravity client. The shell
+                    // must not perform its own OAuth exchange with Antigravity's
+                    // client credentials.
+                    eprintln!("Gemini sign-in is handled by the official Antigravity CLI.");
+                    eprintln!("Run `agy` in a terminal, complete sign-in, then run `astral-plasma ai refresh`.");
+                    std::process::exit(1);
                 }
                 "remove-account" | "remove" => {
                     if args.len() >= 5 {
                         let provider = &args[3];
                         let target = &args[4];
                         let res = ai_service.remove_account(provider, target)?;
-                        println!(r#"{{"success":true,"provider":"{}","removed":"{}"}}"#, provider, res);
+                        println!(
+                            r#"{{"success":true,"provider":"{}","removed":"{}"}}"#,
+                            provider, res
+                        );
                     } else {
-                        eprintln!("Usage: astral-plasma ai remove-account <provider> <id_or_email>");
+                        eprintln!(
+                            "Usage: astral-plasma ai remove-account <provider> <id_or_email>"
+                        );
                         std::process::exit(1);
                     }
                 }
@@ -1542,7 +1677,10 @@ pub async fn run_cli() -> DynResult<()> {
                         .find(|arg| !arg.starts_with("--"))
                         .map(String::as_str);
                     let id = ai_service.add_account(provider, &credential, label, false)?;
-                    println!(r#"{{"success":true,"provider":"{}","account_id":"{}"}}"#, provider, id);
+                    println!(
+                        r#"{{"success":true,"provider":"{}","account_id":"{}"}}"#,
+                        provider, id
+                    );
                 }
                 "list-accounts" | "accounts" => {
                     let provider = args.get(3).map(|s| s.as_str());
@@ -1557,7 +1695,11 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "tray" => {
             use crate::domain::ports::TrayPort;
-            let sub = if args.len() >= 3 { args[2].as_str() } else { "query" };
+            let sub = if args.len() >= 3 {
+                args[2].as_str()
+            } else {
+                "query"
+            };
             match sub {
                 "menu" => {
                     if args.len() >= 5 {
@@ -1592,11 +1734,21 @@ pub async fn run_cli() -> DynResult<()> {
                         let svc = &args[3];
                         let path = &args[4];
                         let (mut x, mut y) = (
-                            if args.len() >= 6 { args[5].clone() } else { "0".to_string() },
-                            if args.len() >= 7 { args[6].clone() } else { "0".to_string() },
+                            if args.len() >= 6 {
+                                args[5].clone()
+                            } else {
+                                "0".to_string()
+                            },
+                            if args.len() >= 7 {
+                                args[6].clone()
+                            } else {
+                                "0".to_string()
+                            },
                         );
                         if x == "0" && y == "0" {
-                            if let Some((cx, cy)) = crate::infrastructure::x11_input::get_cursor_position() {
+                            if let Some((cx, cy)) =
+                                crate::infrastructure::x11_input::get_cursor_position()
+                            {
                                 x = cx.to_string();
                                 y = cy.to_string();
                             }
@@ -1606,13 +1758,25 @@ pub async fn run_cli() -> DynResult<()> {
                             .args([svc, path, "org.kde.StatusNotifierItem.Activate", &x, &y])
                             .output()
                         {
-                            if out.status.success() && !String::from_utf8_lossy(&out.stderr).contains("Error") {
+                            if out.status.success()
+                                && !String::from_utf8_lossy(&out.stderr).contains("Error")
+                            {
                                 ok = true;
                             }
                         }
                         if !ok {
                             let _ = std::process::Command::new("busctl")
-                                .args(["--user", "call", svc, path, "org.kde.StatusNotifierItem", "Activate", "ii", &x, &y])
+                                .args([
+                                    "--user",
+                                    "call",
+                                    svc,
+                                    path,
+                                    "org.kde.StatusNotifierItem",
+                                    "Activate",
+                                    "ii",
+                                    &x,
+                                    &y,
+                                ])
                                 .output();
                         }
                     } else {
@@ -1624,11 +1788,21 @@ pub async fn run_cli() -> DynResult<()> {
                         let svc = &args[3];
                         let path = &args[4];
                         let (mut x, mut y) = (
-                            if args.len() >= 6 { args[5].clone() } else { "0".to_string() },
-                            if args.len() >= 7 { args[6].clone() } else { "0".to_string() },
+                            if args.len() >= 6 {
+                                args[5].clone()
+                            } else {
+                                "0".to_string()
+                            },
+                            if args.len() >= 7 {
+                                args[6].clone()
+                            } else {
+                                "0".to_string()
+                            },
                         );
                         if x == "0" && y == "0" {
-                            if let Some((cx, cy)) = crate::infrastructure::x11_input::get_cursor_position() {
+                            if let Some((cx, cy)) =
+                                crate::infrastructure::x11_input::get_cursor_position()
+                            {
                                 x = cx.to_string();
                                 y = cy.to_string();
                             }
@@ -1638,17 +1812,31 @@ pub async fn run_cli() -> DynResult<()> {
                             .args([svc, path, "org.kde.StatusNotifierItem.ContextMenu", &x, &y])
                             .output()
                         {
-                            if out.status.success() && !String::from_utf8_lossy(&out.stderr).contains("Error") {
+                            if out.status.success()
+                                && !String::from_utf8_lossy(&out.stderr).contains("Error")
+                            {
                                 ok = true;
                             }
                         }
                         if !ok {
                             let _ = std::process::Command::new("busctl")
-                                .args(["--user", "call", svc, path, "org.kde.StatusNotifierItem", "ContextMenu", "ii", &x, &y])
+                                .args([
+                                    "--user",
+                                    "call",
+                                    svc,
+                                    path,
+                                    "org.kde.StatusNotifierItem",
+                                    "ContextMenu",
+                                    "ii",
+                                    &x,
+                                    &y,
+                                ])
                                 .output();
                         }
                     } else {
-                        eprintln!("Usage: astral-plasma tray context-menu <service> <path> [x] [y]");
+                        eprintln!(
+                            "Usage: astral-plasma tray context-menu <service> <path> [x] [y]"
+                        );
                     }
                 }
                 "query" | "list" => {
@@ -1663,9 +1851,11 @@ pub async fn run_cli() -> DynResult<()> {
             }
         }
         "wallpaper" => {
-            use crate::infrastructure::fs_wallpaper::FsWallpaperAdapter;
-            use crate::application::wallpaper_service::{ListWallpapersUseCase, SetWallpaperUseCase, GeneratePaletteUseCase};
+            use crate::application::wallpaper_service::{
+                GeneratePaletteUseCase, ListWallpapersUseCase, SetWallpaperUseCase,
+            };
             use crate::domain::wallpaper::WallpaperFilter;
+            use crate::infrastructure::fs_wallpaper::FsWallpaperAdapter;
             use std::sync::Arc;
 
             let adapter = Arc::new(FsWallpaperAdapter::new());
@@ -1675,12 +1865,17 @@ pub async fn run_cli() -> DynResult<()> {
                     let query = args.get(4).cloned();
                     let use_case = ListWallpapersUseCase::new(adapter);
                     let list = match args.get(3).map(|s| s.as_str()) {
-                        Some(dir) if !dir.is_empty() => {
-                            use_case.execute(Path::new(dir), WallpaperFilter { query, ..Default::default() })?
-                        }
-                        _ => {
-                            use_case.execute_library(WallpaperFilter { query, ..Default::default() })?
-                        }
+                        Some(dir) if !dir.is_empty() => use_case.execute(
+                            Path::new(dir),
+                            WallpaperFilter {
+                                query,
+                                ..Default::default()
+                            },
+                        )?,
+                        _ => use_case.execute_library(WallpaperFilter {
+                            query,
+                            ..Default::default()
+                        })?,
                     };
                     println!("{}", serde_json::to_string(&list)?);
                 }
@@ -1698,7 +1893,10 @@ pub async fn run_cli() -> DynResult<()> {
 
                     let raw = args.iter().skip(3).any(|arg| arg == "--raw");
                     let reconciled = adapter.reconcile_active_wallpaper()?;
-                    println!("{}", ActiveWallpaperUseCase::format(reconciled.as_deref(), raw));
+                    println!(
+                        "{}",
+                        ActiveWallpaperUseCase::format(reconciled.as_deref(), raw)
+                    );
                 }
                 "set" => {
                     if let Some(target) = args.get(3) {
@@ -1737,18 +1935,29 @@ pub async fn run_cli() -> DynResult<()> {
             } else {
                 let script_file = branding::tmp_file("focus_restore.js");
                 if let Err(e) = std::fs::write(&script_file, get_focus_restore_script()) {
-                    eprintln!("focus restore: cannot write script to {}: {e}", script_file.display());
+                    eprintln!(
+                        "focus restore: cannot write script to {}: {e}",
+                        script_file.display()
+                    );
                 } else {
                     let out = Command::new("qdbus6")
-                        .args(["org.kde.KWin", "/Scripting",
-                               "org.kde.kwin.Scripting.loadScript", &script_file.to_string_lossy()])
+                        .args([
+                            "org.kde.KWin",
+                            "/Scripting",
+                            "org.kde.kwin.Scripting.loadScript",
+                            &script_file.to_string_lossy(),
+                        ])
                         .output();
                     if let Ok(o) = out {
                         let num = String::from_utf8_lossy(&o.stdout).trim().to_string();
                         if !num.is_empty() {
                             let path = format!("/Scripting/Script{num}");
-                            let _ = Command::new("qdbus6").args(["org.kde.KWin", &path, "org.kde.kwin.Script.run"]).output();
-                            let _ = Command::new("qdbus6").args(["org.kde.KWin", &path, "org.kde.kwin.Script.stop"]).output();
+                            let _ = Command::new("qdbus6")
+                                .args(["org.kde.KWin", &path, "org.kde.kwin.Script.run"])
+                                .output();
+                            let _ = Command::new("qdbus6")
+                                .args(["org.kde.KWin", &path, "org.kde.kwin.Script.stop"])
+                                .output();
                         }
                     }
                 }
@@ -1799,7 +2008,10 @@ pub async fn run_cli() -> DynResult<()> {
                 "fidelity" => {
                     // Map the shell's 0.0..1.0 blurStrength preference (glass
                     // fidelity) onto KWin's inverted 1..10 scale.
-                    let pref = args.get(3).and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
+                    let pref = args
+                        .get(3)
+                        .and_then(|v| v.parse::<f64>().ok())
+                        .unwrap_or(1.0);
                     let settings = BlurSettings::from_normalized(pref);
                     adapter.apply(&settings)?;
                     let res = serde_json::json!({
@@ -1816,8 +2028,8 @@ pub async fn run_cli() -> DynResult<()> {
         }
         "preview" | "preview-batch" => {
             let cmd = args[1].as_str();
-            let is_batch = (cmd == "preview-batch")
-                || (args.get(2).map(|s| s.as_str()) == Some("batch"));
+            let is_batch =
+                (cmd == "preview-batch") || (args.get(2).map(|s| s.as_str()) == Some("batch"));
 
             if is_batch {
                 let (width_idx, ids_start) = if cmd == "preview-batch" {
@@ -1825,13 +2037,18 @@ pub async fn run_cli() -> DynResult<()> {
                 } else {
                     (3, 4)
                 };
-                let width: u32 = args.get(width_idx).and_then(|w| w.parse().ok()).unwrap_or(480);
+                let width: u32 = args
+                    .get(width_idx)
+                    .and_then(|w| w.parse().ok())
+                    .unwrap_or(480);
                 let window_ids: Vec<String> = args.iter().skip(ids_start).cloned().collect();
 
                 // 1. Emit any existing cached previews first for 0ms frame-0 rendering
                 for wid in &window_ids {
                     let clean = wid.trim_matches(|c| c == '{' || c == '}');
-                    if let Some(cached) = crate::infrastructure::preview_capture::get_existing_preview(clean) {
+                    if let Some(cached) =
+                        crate::infrastructure::preview_capture::get_existing_preview(clean)
+                    {
                         println!("cached:{}:{}", clean, cached);
                     }
                 }
@@ -1842,7 +2059,12 @@ pub async fn run_cli() -> DynResult<()> {
                 tokio::time::sleep(tokio::time::Duration::from_millis(250)).await;
 
                 // 3. Perform parallel batch capture
-                if let Err(e) = crate::infrastructure::preview_capture::capture_windows_batch(&window_ids, width).await {
+                if let Err(e) = crate::infrastructure::preview_capture::capture_windows_batch(
+                    &window_ids,
+                    width,
+                )
+                .await
+                {
                     eprintln!("Batch preview capture failed: {}", e);
                     std::process::exit(1);
                 }
@@ -1851,7 +2073,9 @@ pub async fn run_cli() -> DynResult<()> {
                 let width: u32 = args.get(3).and_then(|w| w.parse().ok()).unwrap_or(320);
                 let slot = args.get(4).map(|s| s.as_str());
 
-                match crate::infrastructure::preview_capture::capture_window(win_id, width, slot).await {
+                match crate::infrastructure::preview_capture::capture_window(win_id, width, slot)
+                    .await
+                {
                     Ok(path) => {
                         println!("{}", path);
                     }
@@ -1889,7 +2113,10 @@ pub async fn run_cli() -> DynResult<()> {
                         }
                         i += 1;
                     }
-                    let svc = VoiceService::new(VoiceService::adapter_for_engine(&settings.engine), settings);
+                    let svc = VoiceService::new(
+                        VoiceService::adapter_for_engine(&settings.engine),
+                        settings,
+                    );
                     println!("{}", serde_json::to_string(&svc.status())?);
                 }
                 "engines" => {
@@ -1983,9 +2210,11 @@ pub async fn run_cli() -> DynResult<()> {
                     let stdin = std::io::stdin();
                     let stdout = std::io::stdout();
                     match language.as_deref() {
-                        Some(tag) => svc.run_control_loop_with_language(stdin, stdout, tag, |w, event| {
-                            write_event(w, event).map(|_| ())
-                        })?,
+                        Some(tag) => {
+                            svc.run_control_loop_with_language(stdin, stdout, tag, |w, event| {
+                                write_event(w, event).map(|_| ())
+                            })?
+                        }
                         None => svc.run_control_loop(stdin, stdout, |w, event| {
                             write_event(w, event).map(|_| ())
                         })?,
@@ -2028,7 +2257,10 @@ pub async fn run_cli() -> DynResult<()> {
                     // session protocol to its /inference endpoint, so repeat
                     // utterances skip the ~543 ms model reload entirely.
                     let socket = args.get(3).cloned().unwrap_or_default();
-                    let idle_secs = args.get(4).and_then(|s| s.parse::<u64>().ok()).unwrap_or(60);
+                    let idle_secs = args
+                        .get(4)
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .unwrap_or(60);
                     crate::infrastructure::voice_server::serve(socket, idle_secs)?;
                 }
                 "mic-check" => {
@@ -2062,20 +2294,37 @@ pub async fn run_cli() -> DynResult<()> {
                         "set" => {
                             let mut key = String::new();
                             use std::io::Read;
-                            std::io::stdin().read_to_string(&mut key).unwrap_or_default();
+                            std::io::stdin()
+                                .read_to_string(&mut key)
+                                .unwrap_or_default();
                             match cloud::store_key(&key) {
                                 Ok(()) => println!("{}", serde_json::json!({"success": true})),
-                                Err(e) => println!("{}", serde_json::json!({"success": false, "error": e.to_string()})),
+                                Err(e) => println!(
+                                    "{}",
+                                    serde_json::json!({"success": false, "error": e.to_string()})
+                                ),
                             }
                         }
                         "clear" => match cloud::clear_key() {
-                            Ok(removed) => println!("{}", serde_json::json!({"success": true, "removed": removed})),
-                            Err(e) => println!("{}", serde_json::json!({"success": false, "error": e.to_string()})),
+                            Ok(removed) => println!(
+                                "{}",
+                                serde_json::json!({"success": true, "removed": removed})
+                            ),
+                            Err(e) => println!(
+                                "{}",
+                                serde_json::json!({"success": false, "error": e.to_string()})
+                            ),
                         },
                         "test" => match cloud::test_key() {
                             Ok(true) => println!("{}", serde_json::json!({"success": true})),
-                            Ok(false) => println!("{}", serde_json::json!({"success": false, "error": "no response"})),
-                            Err(e) => println!("{}", serde_json::json!({"success": false, "error": e.to_string()})),
+                            Ok(false) => println!(
+                                "{}",
+                                serde_json::json!({"success": false, "error": "no response"})
+                            ),
+                            Err(e) => println!(
+                                "{}",
+                                serde_json::json!({"success": false, "error": e.to_string()})
+                            ),
                         },
                         _ => println!(
                             "{}",
@@ -2125,8 +2374,12 @@ pub async fn run_cli() -> DynResult<()> {
                     for item in &items {
                         let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
                         let file = item.get("file").and_then(|v| v.as_str()).unwrap_or("");
-                        let lang = item.get("language").and_then(|v| v.as_str()).unwrap_or("auto");
-                        let reference = item.get("reference").and_then(|v| v.as_str()).unwrap_or("");
+                        let lang = item
+                            .get("language")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("auto");
+                        let reference =
+                            item.get("reference").and_then(|v| v.as_str()).unwrap_or("");
 
                         let audio_path = parent_dir.join(file);
                         let start = std::time::Instant::now();
@@ -2162,8 +2415,16 @@ pub async fn run_cli() -> DynResult<()> {
                         }
                     }
 
-                    let avg_wer = if count > 0 { total_wer / count as f32 } else { 0.0 };
-                    let avg_cer = if count > 0 { total_cer / count as f32 } else { 0.0 };
+                    let avg_wer = if count > 0 {
+                        total_wer / count as f32
+                    } else {
+                        0.0
+                    };
+                    let avg_cer = if count > 0 {
+                        total_cer / count as f32
+                    } else {
+                        0.0
+                    };
                     let total_elapsed_ms = bench_start.elapsed().as_millis() as u64;
 
                     let summary = serde_json::json!({
@@ -2287,7 +2548,10 @@ pub async fn run_cli() -> DynResult<()> {
                     println!(r#"{{"success":true,"synced":{}}}"#, linked);
                 }
                 "crashes" => {
-                    let limit = args.get(3).and_then(|s| s.parse::<usize>().ok()).unwrap_or(5);
+                    let limit = args
+                        .get(3)
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .unwrap_or(5);
                     let crashes = assistant_svc.get_recent_crashes(limit);
                     println!("{}", serde_json::to_string(&crashes)?);
                 }
@@ -2320,7 +2584,8 @@ pub async fn run_cli() -> DynResult<()> {
                 "exec" => {
                     if let Some(cmd) = args.get(3) {
                         let sudo = args.iter().skip(4).any(|a| a == "--sudo");
-                        let (stdout, stderr, code) = assistant_svc.execute_command(cmd, sudo).await?;
+                        let (stdout, stderr, code) =
+                            assistant_svc.execute_command(cmd, sudo).await?;
                         let res = serde_json::json!({
                             "stdout": stdout,
                             "stderr": stderr,
@@ -2389,7 +2654,9 @@ pub async fn run_cli() -> DynResult<()> {
                         }
                     });
 
-                    let turn_result = assistant_svc.stream_turn(&prompt, harness, provider, model, tx).await;
+                    let turn_result = assistant_svc
+                        .stream_turn(&prompt, harness, provider, model, tx)
+                        .await;
                     let _ = printer.await;
                     turn_result?;
                 }
@@ -2417,10 +2684,7 @@ fn voice_language_flag(args: &[String]) -> Option<String> {
     while i < args.len() {
         let a = &args[i];
         if a == "--lang" {
-            return args
-                .get(i + 1)
-                .filter(|v| !v.trim().is_empty())
-                .cloned();
+            return args.get(i + 1).filter(|v| !v.trim().is_empty()).cloned();
         }
         if let Some(value) = a.strip_prefix("--lang=") {
             return if value.trim().is_empty() {
@@ -2440,13 +2704,19 @@ fn print_usage() {
     eprintln!("  run                     - Run full self-contained Astral Plasma desktop shell");
     eprintln!("  serve [--port <port>]   - Run native REST & Unix socket API server");
     eprintln!("  extract [target_dir]    - Extract embedded QML theme bundle");
-    eprintln!("  install [--method ...]  - Install this binary and its bundle into the managed layout");
-    eprintln!("  appimage <cmd>          - AppImage install/status/uninstall (payload, login session)");
+    eprintln!(
+        "  install [--method ...]  - Install this binary and its bundle into the managed layout"
+    );
+    eprintln!(
+        "  appimage <cmd>          - AppImage install/status/uninstall (payload, login session)"
+    );
     eprintln!("  migrate [--pending]     - Run one-time repairs for existing installs");
     eprintln!("  update <status|check|apply|seen> - Check for, stage and apply a release");
     eprintln!("  changelog [--json] [--since <version>] - Release notes compiled into this build");
     eprintln!("  uninstall [--yes] [--purge] - Remove this install (settings kept unless --purge)");
-    eprintln!("  plasma <cmd>            - Plasma panels management: disable, restore, status, watchdog");
+    eprintln!(
+        "  plasma <cmd>            - Plasma panels management: disable, restore, status, watchdog"
+    );
     eprintln!("  systemd <cmd>           - User-directed systemd service management: status, install, remove");
     eprintln!("  settings [toggle|open|close] - Control Settings GUI window via IPC");
     eprintln!("  config write <path> <json> - Atomic configuration file persistence");
@@ -2465,11 +2735,15 @@ fn print_usage() {
     eprintln!("  workspaces <cmd>        - Virtual desktops: query, switch, ensure");
     eprintln!("  preview <window_id>     - Capture live window thumbnail");
     eprintln!("  desktop <install|cleanup> - Manage KWin authorization desktop entries");
-    eprintln!("  shortcuts <cmd>         - Granular shortcut management: backup, bind, restore, status");
+    eprintln!(
+        "  shortcuts <cmd>         - Granular shortcut management: backup, bind, restore, status"
+    );
     eprintln!("  tray <cmd>              - System tray operations");
     eprintln!("  skills <cmd>            - Agent skills: search, install, enable/disable, doctor, mcp (http/stdio)");
     eprintln!("  omarchy <install|remove|status> - Manage hosted Omarchy plugin package");
-    eprintln!("  doctor [--json]         - Diagnose and report versions of all system dependencies");
+    eprintln!(
+        "  doctor [--json]         - Diagnose and report versions of all system dependencies"
+    );
 }
 
 /// Hand back any desktop claim a previous boot left behind.
@@ -2500,7 +2774,9 @@ async fn run_self_contained_app() -> DynResult<()> {
         &bundled_apps_dir(),
     );
     // 0. Guard against running standalone Quickshell root beside omarchy-shell
-    if crate::infrastructure::desktop_factory::detect_profile() == crate::infrastructure::desktop_factory::EnvironmentProfile::Omarchy {
+    if crate::infrastructure::desktop_factory::detect_profile()
+        == crate::infrastructure::desktop_factory::EnvironmentProfile::Omarchy
+    {
         let has_override = std::env::var("ASTRAL_STANDALONE_OVERRIDE").is_ok();
         if !has_override {
             eprintln!("[{}] Detected Omarchy host session. Astral Plasma integrates as a plugin under Omarchy.", branding::APP_NAME);
@@ -2539,9 +2815,14 @@ async fn run_self_contained_app() -> DynResult<()> {
         pkg_dir
     };
 
-    println!("[{}] Starting desktop shell using package at: {}", branding::APP_NAME, theme_dir.display());
+    println!(
+        "[{}] Starting desktop shell using package at: {}",
+        branding::APP_NAME,
+        theme_dir.display()
+    );
 
-    let is_kwin = crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::KWin;
+    let is_kwin = crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::KWin;
 
     // 3. Start API server in background task (the watch daemon also does this when the shell
     // is launched directly; `if_needed` makes the two paths cooperate).
@@ -2586,7 +2867,9 @@ async fn run_self_contained_app() -> DynResult<()> {
             .unwrap_or(false);
 
     if is_kwin && !inherited_claim {
-        let _ = crate::infrastructure::preview_capture::install_desktop_entry_with_notification(None, None);
+        let _ = crate::infrastructure::preview_capture::install_desktop_entry_with_notification(
+            None, None,
+        );
         // A previous boot's claim comes back before this session takes one.
         release_previous_boot_claim();
         let plasma = PlasmaControlUseCase::new(PlasmaAdapter::new());
@@ -2625,7 +2908,9 @@ async fn run_self_contained_app() -> DynResult<()> {
                     branding::APP_NAME,
                     request.target_version
                 );
-                exec_run(&crate::application::restart::exec_target(&paths.live_binary))?;
+                exec_run(&crate::application::restart::exec_target(
+                    &paths.live_binary,
+                ))?;
             }
             match install_staged(Path::new(&request.staged_binary), &paths.live_binary) {
                 Ok(previous) => {
@@ -2643,11 +2928,16 @@ async fn run_self_contained_app() -> DynResult<()> {
                         request.target_version,
                         previous.display()
                     );
-                    exec_run(&crate::application::restart::exec_target(&paths.live_binary))?;
+                    exec_run(&crate::application::restart::exec_target(
+                        &paths.live_binary,
+                    ))?;
                 }
                 Err(err) => {
                     RestartRequest::clear(&paths.restart_path);
-                    eprintln!("[{}] Could not apply the staged update: {err}", branding::APP_NAME);
+                    eprintln!(
+                        "[{}] Could not apply the staged update: {err}",
+                        branding::APP_NAME
+                    );
                     let mut state = UpdateState::load(&paths.state_path);
                     state.record_error(format!("staged update not applied: {err}"));
                     let _ = state.save(&paths.state_path);
@@ -2684,7 +2974,8 @@ async fn run_self_contained_app() -> DynResult<()> {
             if has_previous(&paths.live_binary) {
                 let mut state = UpdateState::load(&paths.state_path);
                 state.failed_starts = state.failed_starts.saturating_add(1);
-                let reason = "the restarted shell did not answer IPC after two attempts".to_string();
+                let reason =
+                    "the restarted shell did not answer IPC after two attempts".to_string();
                 // Name the release that failed, then put its record back with
                 // its binary: a version claim that no longer matches the file on
                 // disk would make the next update compare against a lie.
@@ -2706,7 +2997,9 @@ async fn run_self_contained_app() -> DynResult<()> {
                         let _ = previous.write(&paths.record_path);
                     }
                     eprintln!("[{}] Rolled back: {reason}", branding::APP_NAME);
-                    exec_run(&crate::application::restart::exec_target(&paths.live_binary))?;
+                    exec_run(&crate::application::restart::exec_target(
+                        &paths.live_binary,
+                    ))?;
                 }
             }
             break;
@@ -2721,7 +3014,10 @@ async fn run_self_contained_app() -> DynResult<()> {
 
     // 6. On exit, restore original Plasma panels cleanly (only under KDE), restore shortcuts, and clean up authorization entry
     if is_kwin {
-        println!("[{}] Quickshell stopped. Restoring original KDE Plasma panels...", branding::APP_NAME);
+        println!(
+            "[{}] Quickshell stopped. Restoring original KDE Plasma panels...",
+            branding::APP_NAME
+        );
         let plasma = PlasmaControlUseCase::new(PlasmaAdapter::new());
         let _ = plasma.restore();
         let shortcuts = crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new();
@@ -2761,7 +3057,10 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
         "list" | "installed" => {
             // First-boot semantics: every bundled app is installed. Idempotent, and the
             // user's own state (version, pin, grants) always wins.
-            if let Ok(outcome) = crate::application::preinstalled::reconcile_preinstalled(&data_dir, &bundled_apps_dir()) {
+            if let Ok(outcome) = crate::application::preinstalled::reconcile_preinstalled(
+                &data_dir,
+                &bundled_apps_dir(),
+            ) {
                 for (id, reason) in &outcome.skipped {
                     eprintln!("skipped bundled app {id}: {reason}");
                 }
@@ -2784,7 +3083,12 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                         std::fs::read_to_string(apps_root.join(&entry.id).join("manifest.json"))
                             .ok()
                             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-                            .and_then(|value| value.get("name").and_then(|n| n.as_str()).map(str::to_string))
+                            .and_then(|value| {
+                                value
+                                    .get("name")
+                                    .and_then(|n| n.as_str())
+                                    .map(str::to_string)
+                            })
                             .unwrap_or_else(|| entry.id.clone())
                     } else {
                         entry.name.clone()
@@ -2877,20 +3181,28 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 .and_then(|name| Template::parse(name))
                 .unwrap_or(Template::Surface);
             let target = match args.iter().position(|arg| arg == "--dir") {
-                Some(index) => std::path::PathBuf::from(
-                    args.get(index + 1).cloned().unwrap_or_default(),
-                ),
+                Some(index) => {
+                    std::path::PathBuf::from(args.get(index + 1).cloned().unwrap_or_default())
+                }
                 None => std::path::PathBuf::from(id.rsplit('.').next().unwrap_or(id)),
             };
 
             let created = create_app(id, template, &target)?;
-            println!("Created {} ({}, {})", created.manifest.id, created.manifest.name, template.name());
+            println!(
+                "Created {} ({}, {})",
+                created.manifest.id,
+                created.manifest.name,
+                template.name()
+            );
             println!("  {}", target.join("manifest.json").display());
             println!("  {}", target.join("shell.qml").display());
             println!("  {}", target.join("README.md").display());
             println!();
             println!("Next:");
-            println!("  astral app dev {}   # run it (needs the sandbox, P6)", target.display());
+            println!(
+                "  astral app dev {}   # run it (needs the sandbox, P6)",
+                target.display()
+            );
             println!("  astral app test {}", target.display());
             println!("  astral app pack {}", target.display());
         }
@@ -2945,7 +3257,9 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                     allow_downgrade,
                 )?
             } else {
-                use crate::application::app_catalog_service::{install_from_catalog, load, CatalogSource};
+                use crate::application::app_catalog_service::{
+                    install_from_catalog, load, CatalogSource,
+                };
 
                 let catalog_path = catalog_arg(args).ok_or_else(|| {
                     format!(
@@ -2965,7 +3279,10 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                     allow_downgrade,
                 )?
             };
-            println!("{} {} ({})", installed.outcome, installed.id, installed.version);
+            println!(
+                "{} {} ({})",
+                installed.outcome, installed.id, installed.version
+            );
             println!("  payload {}", installed.payload.display());
             println!("  digest sha256:{}", installed.digest);
             println!("  {} file(s)", installed.files);
@@ -3024,7 +3341,8 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 Box::new(|method: &str, _params: &serde_json::Value| match method {
                     // The window list comes from the daemon's own session port.
                     "session.windows" => {
-                        let port = crate::infrastructure::desktop_factory::create_window_manager_port();
+                        let port =
+                            crate::infrastructure::desktop_factory::create_window_manager_port();
                         match port.query_windows() {
                             Ok((windows, _active)) => Some(serde_json::json!(windows)),
                             Err(_) => None,
@@ -3056,7 +3374,11 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 &sdk_package_dir(),
                 &runtime_dir,
                 &socket,
-                if dbus_proxy.is_some() { Some(&dbus_socket) } else { None },
+                if dbus_proxy.is_some() {
+                    Some(&dbus_socket)
+                } else {
+                    None
+                },
                 id,
                 &host,
                 &token,
@@ -3082,7 +3404,8 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 Box::new(|method: &str, _params: &serde_json::Value| match method {
                     // The window list comes from the daemon's own session port.
                     "session.windows" => {
-                        let port = crate::infrastructure::desktop_factory::create_window_manager_port();
+                        let port =
+                            crate::infrastructure::desktop_factory::create_window_manager_port();
                         match port.query_windows() {
                             Ok((windows, _active)) => Some(serde_json::json!(windows)),
                             Err(_) => None,
@@ -3168,24 +3491,27 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
             };
             let inspection = inspect(&path)?;
             let manifest = &inspection.manifest;
-            println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-                "id": manifest.id,
-                "name": manifest.name,
-                "version": manifest.version,
-                "kernelApi": manifest.kernel_api,
-                "minQuickshell": manifest.min_quickshell,
-                "trust": manifest.trust,
-                "runtime": manifest.runtime,
-                "publisher": manifest.publisher.name,
-                "size": inspection.size,
-                "nativeFiles": inspection.has_native_files,
-                "permissions": manifest.permissions,
-                "dbusNames": manifest.requires.dbus_names,
-                "summaries": manifest.permissions
-                    .iter()
-                    .map(|permission| permission_summary(permission))
-                    .collect::<Vec<_>>(),
-            }))?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "id": manifest.id,
+                    "name": manifest.name,
+                    "version": manifest.version,
+                    "kernelApi": manifest.kernel_api,
+                    "minQuickshell": manifest.min_quickshell,
+                    "trust": manifest.trust,
+                    "runtime": manifest.runtime,
+                    "publisher": manifest.publisher.name,
+                    "size": inspection.size,
+                    "nativeFiles": inspection.has_native_files,
+                    "permissions": manifest.permissions,
+                    "dbusNames": manifest.requires.dbus_names,
+                    "summaries": manifest.permissions
+                        .iter()
+                        .map(|permission| permission_summary(permission))
+                        .collect::<Vec<_>>(),
+                }))?
+            );
         }
         "publish" => {
             use crate::application::app_publish::{entry_json, publish};
@@ -3209,11 +3535,18 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 url_base.as_deref(),
             )?;
 
-            println!("{}", serde_json::to_string_pretty(&entry_json(&published.entry))?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&entry_json(&published.entry))?
+            );
             if let Some(path) = &published.catalog_path {
                 println!(
                     "{} {}",
-                    if published.replaced { "replaced in" } else { "added to" },
+                    if published.replaced {
+                        "replaced in"
+                    } else {
+                        "added to"
+                    },
                     path.display()
                 );
             } else {
@@ -3229,7 +3562,11 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 for problem in &problems {
                     eprintln!("{problem}");
                 }
-                return Err(format!("{} lint problem(s); fix them before running", problems.len()).into());
+                return Err(format!(
+                    "{} lint problem(s); fix them before running",
+                    problems.len()
+                )
+                .into());
             }
 
             let sandboxed = args.iter().any(|arg| arg == "--sandbox");
@@ -3241,10 +3578,20 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 return Ok(());
             }
             if sandboxed && which_binary("bwrap").is_none() {
-                return Err("--sandbox needs bubblewrap (bwrap); install it or drop the flag".into());
+                return Err(
+                    "--sandbox needs bubblewrap (bwrap); install it or drop the flag".into(),
+                );
             }
 
-            println!("Running {} ({})", dir.display(), if sandboxed { "sandboxed" } else { "unsandboxed dev" });
+            println!(
+                "Running {} ({})",
+                dir.display(),
+                if sandboxed {
+                    "sandboxed"
+                } else {
+                    "unsandboxed dev"
+                }
+            );
             println!("  {}", command.join(" "));
             let status = std::process::Command::new(&command[0])
                 .args(&command[1..])
@@ -3262,7 +3609,9 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                 for problem in &problems {
                     eprintln!("{problem}");
                 }
-                return Err(format!("{} lint problem(s); not running suites", problems.len()).into());
+                return Err(
+                    format!("{} lint problem(s); not running suites", problems.len()).into(),
+                );
             }
             // Suites that live beside the app's siblings in the repo's tests/ directory are
             // declared in the manifest, so one app can be tested on its own without moving
@@ -3296,7 +3645,9 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
                     .into_iter()
                     .find(|path| path.is_file())
                     .or(root_candidate)
-                    .ok_or_else(|| format!("{}: declared suite '{suite}' does not exist", dir.display()))?;
+                    .ok_or_else(|| {
+                        format!("{}: declared suite '{suite}' does not exist", dir.display())
+                    })?;
                 if !suites.contains(&resolved) {
                     suites.push(resolved);
                 }
@@ -3354,9 +3705,18 @@ async fn run_app_command(args: &[String]) -> DynResult<()> {
             let changed = crate::application::app_service::set_enabled(&mut registry, id, enabled)?;
             if changed {
                 crate::application::app_service::write_registry(&data_dir, &registry)?;
+                crate::application::app_install::sync_native_desktop_entry(
+                    &data_dir,
+                    &data_dir.join("apps"),
+                    id,
+                    enabled,
+                )?;
                 println!("{} {}", if enabled { "Enabled" } else { "Disabled" }, id);
             } else {
-                println!("{id} is already {}", if enabled { "enabled" } else { "disabled" });
+                println!(
+                    "{id} is already {}",
+                    if enabled { "enabled" } else { "disabled" }
+                );
             }
         }
         other => {
@@ -3392,30 +3752,58 @@ fn dev_command(dir: &std::path::Path, sandboxed: bool) -> DynResult<Vec<String>>
         "--unshare-all",
         "--die-with-parent",
         "--new-session",
-        "--ro-bind", "/usr", "/usr",
-        "--ro-bind", "/lib", "/lib",
-        "--ro-bind", "/lib64", "/lib64",
-        "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
-        "--ro-bind", "/etc/fonts", "/etc/fonts",
+        "--ro-bind",
+        "/usr",
+        "/usr",
+        "--ro-bind",
+        "/lib",
+        "/lib",
+        "--ro-bind",
+        "/lib64",
+        "/lib64",
+        "--ro-bind-try",
+        "/etc/ld.so.cache",
+        "/etc/ld.so.cache",
+        "--ro-bind",
+        "/etc/fonts",
+        "/etc/fonts",
         // Without the shared font cache the sandbox rebuilds it: 569 ms instead of
         // 121 ms of startup (spec C.2).
-        "--ro-bind-try", "/var/cache/fontconfig", "/var/cache/fontconfig",
-        "--ro-bind-try", "/etc/xdg", "/etc/xdg",
+        "--ro-bind-try",
+        "/var/cache/fontconfig",
+        "/var/cache/fontconfig",
+        "--ro-bind-try",
+        "/etc/xdg",
+        "/etc/xdg",
         // Without /sys, EGL falls back to software (spec C.2).
-        "--ro-bind-try", "/sys", "/sys",
-        "--dev", "/dev",
-        "--dev-bind-try", "/dev/dri", "/dev/dri",
-        "--ro-bind-try", "/dev/dri", "/dev/dri",
-        "--proc", "/proc",
-        "--tmpfs", "/dev/shm",
-        "--tmpfs", "/tmp",
-        "--dir", "/run/astral",
+        "--ro-bind-try",
+        "/sys",
+        "/sys",
+        "--dev",
+        "/dev",
+        "--dev-bind-try",
+        "/dev/dri",
+        "/dev/dri",
+        "--ro-bind-try",
+        "/dev/dri",
+        "/dev/dri",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/dev/shm",
+        "--tmpfs",
+        "/tmp",
+        "--dir",
+        "/run/astral",
     ]
     .iter()
     .map(|arg| arg.to_string())
     .collect();
 
-    let socket = format!("{runtime}/{}", std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".to_string()));
+    let socket = format!(
+        "{runtime}/{}",
+        std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".to_string())
+    );
     command.push("--ro-bind".into());
     command.push(socket);
     command.push("/run/astral/wayland".into());
@@ -3711,7 +4099,12 @@ fn skills_context(args: &[String]) -> crate::application::skill_manager::SkillCo
 
     let targets = skills_flag(args, "--target");
     let copy_targets: Vec<String> = skills_flag(args, "--copy-target")
-        .map(|list| list.split(',').map(|id| id.trim().to_string()).filter(|id| !id.is_empty()).collect())
+        .map(|list| {
+            list.split(',')
+                .map(|id| id.trim().to_string())
+                .filter(|id| !id.is_empty())
+                .collect()
+        })
         .unwrap_or_default();
     let ssh_key = skills_flag(args, "--ssh-key").map(std::path::PathBuf::from);
     SkillContext::new(SkillPaths::from_env(), now_ms())
@@ -3733,9 +4126,21 @@ fn skills_flag(args: &[String], name: &str) -> Option<String> {
 
 /// Flags whose value must not be mistaken for a positional argument.
 const SKILLS_VALUE_FLAGS: [&str; 15] = [
-    "--source", "--skill", "--target", "--scope", "--ref", "--subpath",
-    "--ssh-key", "--host", "--label", "--token", "--limit", "--copy-target",
-    "--port", "--transport", "--agent",
+    "--source",
+    "--skill",
+    "--target",
+    "--scope",
+    "--ref",
+    "--subpath",
+    "--ssh-key",
+    "--host",
+    "--label",
+    "--token",
+    "--limit",
+    "--copy-target",
+    "--port",
+    "--transport",
+    "--agent",
 ];
 
 /// The positional arguments from `start` onwards, with flag *values* skipped.
@@ -3788,10 +4193,12 @@ fn skills_selector(
     use crate::domain::skill_install::Selector;
 
     if let Some(source_id) = explicit {
-        let skill = skills_positional(args, 3).ok_or("which skill? pass <skill> or --source <id>")?;
+        let skill =
+            skills_positional(args, 3).ok_or("which skill? pass <skill> or --source <id>")?;
         return Ok(Selector::Skill { source_id, skill });
     }
-    let target = skills_positional(args, 3).ok_or("usage: skills <enable|disable|remove> <skill>[@source] | --source <id>")?;
+    let target = skills_positional(args, 3)
+        .ok_or("usage: skills <enable|disable|remove> <skill>[@source] | --source <id>")?;
     let (skill, source) = match target.split_once('@') {
         Some((skill, source)) => (skill.to_string(), Some(source.to_string())),
         None => (target, None),
@@ -3803,7 +4210,12 @@ fn skills_selector(
     let matches: Vec<String> = ledger
         .sources
         .iter()
-        .filter(|source| ledger.skills_of(&source.id).iter().any(|id| id.as_str() == skill))
+        .filter(|source| {
+            ledger
+                .skills_of(&source.id)
+                .iter()
+                .any(|id| id.as_str() == skill)
+        })
         .map(|source| source.id.clone())
         .collect();
     match matches.len() {
@@ -3838,7 +4250,8 @@ fn run_mcp_uninstall(
 ) -> DynResult<()> {
     let agent = skills_flag(args, "--agent").unwrap_or_else(|| "all".to_string());
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let report = crate::application::mcp_status::uninstall(&ctx.home, &cwd, api_port(), Some(&agent));
+    let report =
+        crate::application::mcp_status::uninstall(&ctx.home, &cwd, api_port(), Some(&agent));
     if is_json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
@@ -3995,7 +4408,11 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
             } else {
                 println!("{} ({})", inspection.source, inspection.id);
                 if let Some(sha) = &inspection.sha {
-                    println!("  commit {} on {}", &sha[..sha.len().min(12)], inspection.ref_name.clone().unwrap_or_default());
+                    println!(
+                        "  commit {} on {}",
+                        &sha[..sha.len().min(12)],
+                        inspection.ref_name.clone().unwrap_or_default()
+                    );
                 }
                 println!("  {} skill(s)", inspection.skills.len());
                 for skill in &inspection.skills {
@@ -4011,7 +4428,8 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
         }
         "source" | "sources" => match skills_positional(args, 3).as_deref() {
             Some("add") => {
-                let input = skills_positional(args, 4).ok_or("usage: skills source add <path|url> [--ref R] [--subpath P]")?;
+                let input = skills_positional(args, 4)
+                    .ok_or("usage: skills source add <path|url> [--ref R] [--subpath P]")?;
                 let source = manager::add_source(
                     &ctx,
                     &input,
@@ -4024,7 +4442,10 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
                     println!("{}", serde_json::to_string_pretty(&source)?);
                 } else {
                     println!("Added source {} ({})", source.id, source.spec.display());
-                    println!("Install its skills with: astral-plasma skills install {} --accept", source.id);
+                    println!(
+                        "Install its skills with: astral-plasma skills install {} --accept",
+                        source.id
+                    );
                 }
             }
             Some("remove") | Some("rm") => {
@@ -4039,7 +4460,15 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
                 let mut ledger = ledger;
                 let removed = ledger.remove_source(&id);
                 crate::infrastructure::skill_fs::write_ledger(&ctx.paths.ledger, &ledger)?;
-                println!("{} {}", if removed { "Removed" } else { "No such source:" }, id);
+                println!(
+                    "{} {}",
+                    if removed {
+                        "Removed"
+                    } else {
+                        "No such source:"
+                    },
+                    id
+                );
             }
             Some("refresh") => {
                 let id = skills_positional(args, 4).ok_or("usage: skills source refresh <id>")?;
@@ -4047,7 +4476,12 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
                 if is_json {
                     println!("{}", serde_json::to_string_pretty(&report)?);
                 } else {
-                    println!("Refreshed {}: {} changed, {} unchanged", id, report.changed.len(), report.unchanged.len());
+                    println!(
+                        "Refreshed {}: {} changed, {} unchanged",
+                        id,
+                        report.changed.len(),
+                        report.unchanged.len()
+                    );
                 }
             }
             _ => {
@@ -4069,7 +4503,8 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
             }
         },
         "install" | "add" | "i" => {
-            let source = skills_positional(args, 3).ok_or("usage: skills install <source> [--skill NAME] [--accept]")?;
+            let source = skills_positional(args, 3)
+                .ok_or("usage: skills install <source> [--skill NAME] [--accept]")?;
             let only: Vec<String> = args
                 .windows(2)
                 .filter(|window| window[0] == "--skill" || window[0] == "-s")
@@ -4103,9 +4538,15 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
         }
         "enable" | "disable" => {
             let explicit = skills_flag(args, "--source");
-            let selector = if let Some(source_id) = explicit.clone().filter(|_| args.iter().any(|arg| arg == "--all" || arg == "--repo")) {
+            let selector = if let Some(source_id) = explicit
+                .clone()
+                .filter(|_| args.iter().any(|arg| arg == "--all" || arg == "--repo"))
+            {
                 crate::domain::skill_install::Selector::Source { source_id }
-            } else if let Some(source_id) = explicit.clone().filter(|_| skills_positional(args, 3).is_none()) {
+            } else if let Some(source_id) = explicit
+                .clone()
+                .filter(|_| skills_positional(args, 3).is_none())
+            {
                 crate::domain::skill_install::Selector::Source { source_id }
             } else {
                 skills_selector(&ctx, args, explicit)?
@@ -4113,11 +4554,14 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
             let enabled = sub == "enable";
             let report = manager::set_enabled(&ctx, &selector, enabled)?;
             if is_json {
-                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-                    "state": if enabled { "enabled" } else { "disabled" },
-                    "linksChanged": report.created + report.replaced + report.removed,
-                    "conflicts": report.conflicts.iter().map(|c| format!("{}: {}", c.link.display(), c.detail)).collect::<Vec<_>>(),
-                }))?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "state": if enabled { "enabled" } else { "disabled" },
+                        "linksChanged": report.created + report.replaced + report.removed,
+                        "conflicts": report.conflicts.iter().map(|c| format!("{}: {}", c.link.display(), c.detail)).collect::<Vec<_>>(),
+                    }))?
+                );
             } else {
                 println!(
                     "{}: {} link(s) {}",
@@ -4132,20 +4576,33 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
         }
         "remove" | "rm" | "uninstall" => {
             let explicit = skills_flag(args, "--source");
-            let selector = match (&explicit, args.iter().any(|arg| arg == "--all" || arg == "--repo")) {
-                (Some(source_id), true) => crate::domain::skill_install::Selector::Source { source_id: source_id.clone() },
+            let selector = match (
+                &explicit,
+                args.iter().any(|arg| arg == "--all" || arg == "--repo"),
+            ) {
+                (Some(source_id), true) => crate::domain::skill_install::Selector::Source {
+                    source_id: source_id.clone(),
+                },
                 (Some(source_id), false) => match skills_positional(args, 3) {
-                    Some(skill) => crate::domain::skill_install::Selector::Skill { source_id: source_id.clone(), skill },
-                    None => crate::domain::skill_install::Selector::Source { source_id: source_id.clone() },
+                    Some(skill) => crate::domain::skill_install::Selector::Skill {
+                        source_id: source_id.clone(),
+                        skill,
+                    },
+                    None => crate::domain::skill_install::Selector::Source {
+                        source_id: source_id.clone(),
+                    },
                 },
                 (None, _) => skills_selector(&ctx, args, None)?,
             };
             let report = manager::remove(&ctx, &selector, args.iter().any(|arg| arg == "--purge"))?;
             if is_json {
-                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-                    "removed": report.removed,
-                    "conflicts": report.conflicts.iter().map(|c| format!("{}: {}", c.link.display(), c.detail)).collect::<Vec<_>>(),
-                }))?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "removed": report.removed,
+                        "conflicts": report.conflicts.iter().map(|c| format!("{}: {}", c.link.display(), c.detail)).collect::<Vec<_>>(),
+                    }))?
+                );
             } else {
                 println!("Removed {} link(s)", report.removed);
                 for conflict in &report.conflicts {
@@ -4157,7 +4614,11 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
             let ledger = crate::infrastructure::skill_fs::read_ledger(&ctx.paths.ledger)?;
             let ids: Vec<String> = match skills_flag(args, "--source") {
                 Some(id) => vec![id],
-                None => ledger.sources.iter().map(|source| source.id.clone()).collect(),
+                None => ledger
+                    .sources
+                    .iter()
+                    .map(|source| source.id.clone())
+                    .collect(),
             };
             if ids.is_empty() {
                 println!("Nothing to update.");
@@ -4205,46 +4666,8 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
         }
         "trash" => match skills_positional(args, 3).as_deref() {
             Some("restore") => {
-                let name = skills_positional(args, 4).ok_or("usage: skills trash restore <name>")?;
-                let item = crate::infrastructure::skill_fs::trash_restore(&ctx.paths, &name)?;
-                println!("Restored {} to {}", item.name, item.original.display());
-            }
-            _ => {
-                let items = crate::infrastructure::skill_fs::trash_list(&ctx.paths)?;
-                if is_json {
-                    println!("{}", serde_json::to_string_pretty(&items)?);
-                } else if items.is_empty() {
-                    println!("The trash is empty.");
-                } else {
-                    for item in &items {
-                        println!("{:<28} <- {}", item.name, item.original.display());
-                    }
-                    println!("\nRestore with: astral-plasma skills trash restore <name>");
-                }
-            }
-        },
-        "rollback" => {
-            let id = skills_flag(args, "--source")
-                .or_else(|| skills_positional(args, 3))
-                .ok_or("usage: skills rollback --source <id>")?;
-            let report = manager::rollback(&ctx, &id)?;
-            if is_json {
-                println!("{}", serde_json::to_string_pretty(&report)?);
-            } else {
-                println!(
-                    "Rolled back {}: {} skill(s) restored ({} link(s))",
-                    id,
-                    report.changed.len(),
-                    report.created + report.replaced
-                );
-                for conflict in &report.conflicts {
-                    eprintln!("conflict {conflict}");
-                }
-            }
-        }
-        "trash" => match skills_positional(args, 3).as_deref() {
-            Some("restore") => {
-                let name = skills_positional(args, 4).ok_or("usage: skills trash restore <name>")?;
+                let name =
+                    skills_positional(args, 4).ok_or("usage: skills trash restore <name>")?;
                 let item = crate::infrastructure::skill_fs::trash_restore(&ctx.paths, &name)?;
                 println!("Restored {} to {}", item.name, item.original.display());
             }
@@ -4284,7 +4707,12 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
                     println!("Nothing to adopt.");
                 } else {
                     for entry in &report.adopted {
-                        println!("{:<8} {:<24} {}", if apply { "adopted" } else { "would" }, entry.skill, entry.link);
+                        println!(
+                            "{:<8} {:<24} {}",
+                            if apply { "adopted" } else { "would" },
+                            entry.skill,
+                            entry.link
+                        );
                     }
                     if !apply {
                         println!("\nRe-run with --apply to record them (nothing is rewritten either way).");
@@ -4301,7 +4729,10 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
                 if args.iter().any(|arg| arg == "--token-stdin") {
                     std::io::stdin().read_to_string(&mut token)?;
                 } else {
-                    return Err("pass --token-stdin (a token on the command line would be visible in `ps`)".into());
+                    return Err(
+                        "pass --token-stdin (a token on the command line would be visible in `ps`)"
+                            .into(),
+                    );
                 }
                 crate::infrastructure::skill_secrets::store_token(&host, &label, token.trim())?;
                 println!("Stored a token for {host} in the keyring");
@@ -4319,17 +4750,30 @@ async fn run_skills_command(args: &[String]) -> DynResult<()> {
             Some("forget") => {
                 let host = skills_flag(args, "--host").unwrap_or_else(|| "github.com".to_string());
                 let removed = crate::infrastructure::skill_secrets::forget_token(&host)?;
-                println!("{} {}", if removed { "Forgot" } else { "Nothing stored for" }, host);
+                println!(
+                    "{} {}",
+                    if removed {
+                        "Forgot"
+                    } else {
+                        "Nothing stored for"
+                    },
+                    host
+                );
             }
             Some("test") => {
                 let host = skills_flag(args, "--host").unwrap_or_else(|| "github.com".to_string());
                 match crate::infrastructure::skill_secrets::resolve_token(&host) {
                     Some(credential) => println!("ok · token from {}", credential.source.label()),
-                    None => println!("no token for {host}; private repos will use git's own credentials"),
+                    None => println!(
+                        "no token for {host}; private repos will use git's own credentials"
+                    ),
                 }
             }
             _ => {
-                return Err("usage: skills auth <add --token-stdin|list|test|forget> [--host github.com]".into());
+                return Err(
+                    "usage: skills auth <add --token-stdin|list|test|forget> [--host github.com]"
+                        .into(),
+                );
             }
         },
         _ => {

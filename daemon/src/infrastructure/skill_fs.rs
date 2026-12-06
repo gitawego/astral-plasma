@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::ports::DynResult;
-use crate::domain::skill_install::{Conflict, ConflictKind, FsProbe, LedgerOp, LinkOp, Plan, Probe};
+use crate::domain::skill_install::{
+    Conflict, ConflictKind, FsProbe, LedgerOp, LinkOp, Plan, Probe,
+};
 use crate::domain::skill_ledger::Ledger;
 
 /// The real filesystem, as the planner sees it.
@@ -90,7 +92,9 @@ impl SkillPaths {
     /// `~/.local/state/skills`, which is somebody else's directory and — worse — not the path the
     /// shell watches, so the page never noticed a change made by the CLI.
     pub fn from_env() -> Self {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/"));
         let data = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".local/share"));
@@ -187,7 +191,11 @@ pub fn apply(paths: &SkillPaths, plan: &Plan, now_ms: u64) -> DynResult<Applied>
                 atomic_symlink(link, target)?;
                 report.created += 1;
             }
-            LinkOp::Replace { link, target, expected } => {
+            LinkOp::Replace {
+                link,
+                target,
+                expected,
+            } => {
                 ensure_ours(link, expected)?;
                 atomic_symlink(link, target)?;
                 report.replaced += 1;
@@ -243,7 +251,9 @@ pub fn recover(paths: &SkillPaths) -> DynResult<usize> {
         if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
             continue;
         }
-        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
         let Ok(journal) = serde_json::from_slice::<Journal>(&bytes) else {
             // An unreadable journal is moved aside rather than blocking every later command.
             let _ = std::fs::rename(&path, path.with_extension("json.broken"));
@@ -434,8 +444,15 @@ pub fn describe_plan(plan: &Plan) -> String {
     for line in plan.describe() {
         let _ = writeln!(text, "{line}");
     }
-    if plan.conflicts.iter().any(|c| c.kind == ConflictKind::MissingContent) {
-        let _ = writeln!(text, "note: missing content is never repaired automatically");
+    if plan
+        .conflicts
+        .iter()
+        .any(|c| c.kind == ConflictKind::MissingContent)
+    {
+        let _ = writeln!(
+            text,
+            "note: missing content is never repaired automatically"
+        );
     }
     text
 }
@@ -443,10 +460,10 @@ pub fn describe_plan(plan: &Plan) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::skill_install::{DesiredSkill, plan_install};
     use crate::domain::skill::SkillMeta;
+    use crate::domain::skill_install::{plan_install, DesiredSkill};
     use crate::domain::skill_ledger::{LinkRecord, LinkState, Origin};
-    use crate::domain::skill_targets::{Scope, target_by_id};
+    use crate::domain::skill_targets::{target_by_id, Scope};
 
     struct Fixture {
         dir: tempfile::TempDir,
@@ -493,7 +510,9 @@ mod tests {
                     sha: "a".repeat(40),
                     path: content,
                 },
-                scope: Scope::Project { root: root.to_path_buf() },
+                scope: Scope::Project {
+                    root: root.to_path_buf(),
+                },
             };
             let targets = vec![
                 target_by_id("codex").unwrap().clone(),
@@ -516,7 +535,12 @@ mod tests {
         let claude = root.join(".claude/skills/alpha");
         assert!(canonical.is_symlink());
         assert!(claude.is_symlink());
-        assert_eq!(std::fs::read_to_string(canonical.join("SKILL.md")).unwrap().contains("alpha"), true);
+        assert_eq!(
+            std::fs::read_to_string(canonical.join("SKILL.md"))
+                .unwrap()
+                .contains("alpha"),
+            true
+        );
         assert_eq!(
             std::fs::read_link(&claude).unwrap().to_string_lossy(),
             "../../.agents/skills/alpha",
@@ -524,10 +548,18 @@ mod tests {
         );
         let ledger = read_ledger(&fixture.paths.ledger).unwrap();
         assert_eq!(ledger.links.len(), 2);
-        assert_eq!(ledger.state_of("owner-repo", &crate::domain::skill::SkillId::parse("alpha").unwrap()),
-            Some(LinkState::Linked));
+        assert_eq!(
+            ledger.state_of(
+                "owner-repo",
+                &crate::domain::skill::SkillId::parse("alpha").unwrap()
+            ),
+            Some(LinkState::Linked)
+        );
         // The journal is gone once the transaction completed.
-        assert_eq!(std::fs::read_dir(&fixture.paths.journal).unwrap().count(), 0);
+        assert_eq!(
+            std::fs::read_dir(&fixture.paths.journal).unwrap().count(),
+            0
+        );
     }
 
     #[test]
@@ -551,7 +583,10 @@ mod tests {
         std::os::unix::fs::symlink("/tmp/elsewhere", &claude).unwrap();
 
         let error = ensure_ours(&claude, "../../.agents/skills/alpha").unwrap_err();
-        assert!(error.to_string().contains("refusing to touch"), "got: {error}");
+        assert!(
+            error.to_string().contains("refusing to touch"),
+            "got: {error}"
+        );
         assert!(claude.is_symlink(), "and the link is still there");
     }
 
@@ -578,7 +613,10 @@ mod tests {
         assert!(root.join(".claude/skills/alpha").is_symlink());
         let ledger = read_ledger(&fixture.paths.ledger).unwrap();
         assert_eq!(ledger.links.len(), 2);
-        assert_eq!(std::fs::read_dir(&fixture.paths.journal).unwrap().count(), 0);
+        assert_eq!(
+            std::fs::read_dir(&fixture.paths.journal).unwrap().count(),
+            0
+        );
     }
 
     #[test]
@@ -591,7 +629,9 @@ mod tests {
             target_id: "codex".to_string(),
             source_id: "s".to_string(),
             skill: crate::domain::skill::SkillId::parse("a").unwrap(),
-            origin: Origin::Local { path: PathBuf::from("/p") },
+            origin: Origin::Local {
+                path: PathBuf::from("/p"),
+            },
             scope: Scope::Global,
             state: LinkState::Linked,
             hash: "h".to_string(),
@@ -601,7 +641,10 @@ mod tests {
         assert_eq!(read_ledger(&fixture.paths.ledger).unwrap(), ledger);
         assert!(!fixture.paths.ledger.with_extension("json.tmp").exists());
         // A missing ledger reads as empty rather than failing.
-        assert_eq!(read_ledger(&fixture.paths.ledger.with_file_name("nope.json")).unwrap(), Ledger::default());
+        assert_eq!(
+            read_ledger(&fixture.paths.ledger.with_file_name("nope.json")).unwrap(),
+            Ledger::default()
+        );
     }
 
     #[test]
@@ -616,10 +659,18 @@ mod tests {
         let removed = gc_store(&fixture.paths, &ledger).unwrap();
         assert_eq!(removed.len(), 1, "one subtree goes: {removed:?}");
         assert!(!orphan.exists(), "the orphan content is gone");
-        assert!(fixture.paths.store.join("gh/owner/repo@main/alpha").exists(),
-            "referenced content survives");
-        assert!(fixture.paths.store.join("gh/owner").is_dir(),
-            "and so does the shared parent of referenced content");
+        assert!(
+            fixture
+                .paths
+                .store
+                .join("gh/owner/repo@main/alpha")
+                .exists(),
+            "referenced content survives"
+        );
+        assert!(
+            fixture.paths.store.join("gh/owner").is_dir(),
+            "and so does the shared parent of referenced content"
+        );
     }
 
     #[test]
@@ -631,7 +682,11 @@ mod tests {
         move_to_trash(&fixture.paths, "tx", &target).unwrap();
         assert!(!target.exists());
         let trashed = fixture.paths.trash.join("tx/alpha/SKILL.md");
-        assert!(trashed.is_file(), "the old copy is recoverable at {}", trashed.display());
+        assert!(
+            trashed.is_file(),
+            "the old copy is recoverable at {}",
+            trashed.display()
+        );
     }
 
     #[test]
@@ -643,7 +698,10 @@ mod tests {
         std::fs::write(source.join("scripts/run.sh"), "echo hi").unwrap();
         let destination = fixture.dir.path().join("destination");
         copy_tree(&source, &destination).unwrap();
-        assert_eq!(std::fs::read_to_string(destination.join("scripts/run.sh")).unwrap(), "echo hi");
+        assert_eq!(
+            std::fs::read_to_string(destination.join("scripts/run.sh")).unwrap(),
+            "echo hi"
+        );
     }
 
     #[test]
@@ -655,7 +713,10 @@ mod tests {
             Probe::Symlink { dangling, .. } => assert!(dangling),
             other => panic!("expected a dangling symlink, got {other:?}"),
         }
-        assert_eq!(RealFs.probe(&fixture.dir.path().join("missing")), Probe::Missing);
+        assert_eq!(
+            RealFs.probe(&fixture.dir.path().join("missing")),
+            Probe::Missing
+        );
     }
 }
 
@@ -677,8 +738,12 @@ pub fn trash_list(paths: &SkillPaths) -> DynResult<Vec<TrashItem>> {
     dirs.sort();
     for dir in dirs {
         let manifest = dir.join(".astral-trash.json");
-        let Ok(bytes) = std::fs::read(&manifest) else { continue };
-        let Ok(parsed) = serde_json::from_slice::<Vec<TrashItem>>(&bytes) else { continue };
+        let Ok(bytes) = std::fs::read(&manifest) else {
+            continue;
+        };
+        let Ok(parsed) = serde_json::from_slice::<Vec<TrashItem>>(&bytes) else {
+            continue;
+        };
         for item in parsed {
             if dir.join(&item.name).exists() {
                 items.push(item);
@@ -741,8 +806,14 @@ mod trash_tests {
 
         let restored = trash_restore(&paths, "alpha").unwrap();
         assert_eq!(restored.original, original);
-        assert!(original.join("SKILL.md").is_file(), "the content is back in place");
-        assert!(trash_list(&paths).unwrap().is_empty(), "and it is no longer in the trash");
+        assert!(
+            original.join("SKILL.md").is_file(),
+            "the content is back in place"
+        );
+        assert!(
+            trash_list(&paths).unwrap().is_empty(),
+            "and it is no longer in the trash"
+        );
     }
 
     #[test]
@@ -758,7 +829,10 @@ mod trash_tests {
 
         let error = trash_restore(&paths, "alpha").unwrap_err();
         assert!(error.to_string().contains("occupied"), "got: {error}");
-        assert_eq!(std::fs::read_to_string(original.join("SKILL.md")).unwrap(), "two");
+        assert_eq!(
+            std::fs::read_to_string(original.join("SKILL.md")).unwrap(),
+            "two"
+        );
     }
 
     #[test]

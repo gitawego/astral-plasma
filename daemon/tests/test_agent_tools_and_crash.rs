@@ -1,5 +1,5 @@
-use std::process::Command;
 use serde_json::Value;
+use std::process::Command;
 
 fn get_bin_path() -> String {
     if let Ok(exe) = std::env::var("CARGO_BIN_EXE_astral-plasma") {
@@ -30,11 +30,20 @@ fn test_agent_tools_manifest() {
     let tools = val["tools"].as_array().unwrap();
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert!(names.contains(&"windows"), "Must contain windows tool");
-    assert!(names.contains(&"workspaces"), "Must contain workspaces tool");
+    assert!(
+        names.contains(&"workspaces"),
+        "Must contain workspaces tool"
+    );
     assert!(names.contains(&"metrics"), "Must contain metrics tool");
     assert!(names.contains(&"notify"), "Must contain notify tool");
-    assert!(names.contains(&"crash_recent"), "Must contain crash_recent tool");
-    assert!(names.contains(&"crash_diagnose"), "Must contain crash_diagnose tool");
+    assert!(
+        names.contains(&"crash_recent"),
+        "Must contain crash_recent tool"
+    );
+    assert!(
+        names.contains(&"crash_diagnose"),
+        "Must contain crash_diagnose tool"
+    );
 }
 
 #[test]
@@ -89,7 +98,11 @@ fn test_crash_recent_and_prompt() {
         .expect("Failed to execute crash prompt");
     assert!(out.status.success(), "crash prompt must exit 0");
     let prompt = String::from_utf8_lossy(&out.stdout);
-    assert!(prompt.contains("test-process"), "Prompt must reference process: {}", prompt);
+    assert!(
+        prompt.contains("test-process"),
+        "Prompt must reference process: {}",
+        prompt
+    );
     assert!(prompt.contains("diagnose"), "Prompt must ask for diagnosis");
 }
 
@@ -120,8 +133,13 @@ fn test_agent_skill_install_and_uninstall() {
     assert_eq!(val["installed"], true);
     assert!(!val["locations"].as_array().unwrap().is_empty());
 
-    let skill_path = temp_home.path().join(".config/astral-plasma/skills/astral-desktop-tools/SKILL.md");
-    assert!(skill_path.exists(), "SKILL.md must be written to config path");
+    let skill_path = temp_home
+        .path()
+        .join(".config/astral-plasma/skills/astral-desktop-tools/SKILL.md");
+    assert!(
+        skill_path.exists(),
+        "SKILL.md must be written to config path"
+    );
 
     // 3. Status: installed
     let out = Command::new(&bin)
@@ -144,4 +162,3 @@ fn test_agent_skill_install_and_uninstall() {
     assert_eq!(val["installed"], false);
     assert!(!skill_path.exists(), "SKILL.md must be removed");
 }
-

@@ -121,7 +121,7 @@ Item {
         console.log("RUNNING: Launcher App Discovery Tests");
 
         const launcherCode = readLocalFile("../modules/Astral/Apps/Launcher/LauncherApp.qml");
-        const overviewCode = readLocalFile("../shell/ActiveAppsOverview.qml");
+        const overviewCode = readLocalFile("../modules/Astral/Apps/Overview/OverviewApp.qml");
         assert(launcherCode.length > 1000, "CommandLauncher.qml must be readable");
         assert(overviewCode.length > 1000, "ActiveAppsOverview.qml must be readable");
 
@@ -150,8 +150,8 @@ Item {
         const overviewElse = overviewCode.indexOf("} else {", overviewHook);
         assert(overviewElse > overviewHook, "onOverviewVisibleChanged must keep its visible/else branches");
         const overviewOpen = overviewCode.slice(overviewHook, overviewElse);
-        assert(/WindowService\.reloadInstalledApps\(\s*\)/.test(overviewOpen),
-            "Opening the overview must re-read the shared app index");
+        assert(/session\.reloadInstalledApps\(\s*\)/.test(overviewOpen),
+            "Opening the overview must re-read the shared app index through the SessionPort");
         assert(!/installedApps\.length\s*===\s*0\)\s*&&\s*typeof WindowService/.test(overviewCode),
             "Activating an app must not depend on the index being empty");
 

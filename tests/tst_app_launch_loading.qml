@@ -461,11 +461,11 @@ Item {
             "WindowService must propagate activeId to DesktopSessionFacade");
 
         const dockSrc = readLocalFile("../shell/UnifiedDock.qml");
-        assert(dockSrc.indexOf("WindowService.pendingLaunches") !== -1,
+        assert(dockSrc.indexOf("WindowPort.pendingLaunches") !== -1,
             "UnifiedDock must consult WindowService.pendingLaunches");
         assert(dockSrc.indexOf("loadingRing") !== -1,
             "UnifiedDock must declare loadingRing item");
-        assert(dockSrc.indexOf("WindowService.launchApp(modelData.desktopFile || modelData.appId, modelData)") !== -1,
+        assert(dockSrc.indexOf("WindowPort.launchApp(modelData.desktopFile || modelData.appId, modelData)") !== -1,
             "UnifiedDock must pass modelData to launchApp");
 
         const launcherSrc = readLocalFile("../modules/Astral/Apps/Launcher/LauncherApp.qml");

@@ -168,7 +168,9 @@ impl Target {
 
 /// Expand a leading `~` against `$HOME`.
 pub fn expand_home(path: &str) -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"));
     expand_into(&home, path)
 }
 
@@ -187,7 +189,10 @@ pub fn target_by_id(id: &str) -> Option<&'static Target> {
 
 /// Targets detected on this machine, in table order.
 pub fn detected(home: &Path) -> Vec<&'static Target> {
-    TARGETS.iter().filter(|target| target.is_present(home)).collect()
+    TARGETS
+        .iter()
+        .filter(|target| target.is_present(home))
+        .collect()
 }
 
 /// Resolve a comma-separated target list (`claude-code,codex`), or everything detected.
@@ -231,7 +236,10 @@ mod tests {
         assert_eq!(claude.project_dir, ".claude/skills");
         assert_eq!(claude.global_dir, "~/.claude/skills");
         let codex = target_by_id("codex").expect("codex is a target");
-        assert!(codex.canonical, "five agents read .agents/skills, so it is canonical");
+        assert!(
+            codex.canonical,
+            "five agents read .agents/skills, so it is canonical"
+        );
         assert_eq!(codex.project_dir, ".agents/skills");
         // Every target has a unique id.
         let mut ids: Vec<&str> = TARGETS.iter().map(|t| t.id).collect();
@@ -243,18 +251,30 @@ mod tests {
     #[test]
     fn a_target_dir_follows_the_scope() {
         let claude = target_by_id("claude-code").unwrap();
-        let project = claude.dir_for(&Scope::Project { root: PathBuf::from("/repo") });
+        let project = claude.dir_for(&Scope::Project {
+            root: PathBuf::from("/repo"),
+        });
         assert_eq!(project, PathBuf::from("/repo/.claude/skills"));
         let global = claude.dir_for(&Scope::Global);
-        assert!(global.is_absolute(), "a global path is absolute: {}", global.display());
+        assert!(
+            global.is_absolute(),
+            "a global path is absolute: {}",
+            global.display()
+        );
     }
 
     #[test]
     fn scope_round_trips_through_its_key() {
-        let project = Scope::Project { root: PathBuf::from("/repo") };
+        let project = Scope::Project {
+            root: PathBuf::from("/repo"),
+        };
         assert_eq!(Scope::parse(&project.key()), Some(project));
         assert_eq!(Scope::parse("global"), Some(Scope::Global));
-        assert_eq!(Scope::parse("project:"), None, "a project scope needs a root");
+        assert_eq!(
+            Scope::parse("project:"),
+            None,
+            "a project scope needs a root"
+        );
         assert_eq!(Scope::parse("nonsense"), None);
     }
 
@@ -270,7 +290,10 @@ mod tests {
         // An agent whose directory is missing but whose config dir exists still counts.
         std::fs::create_dir_all(home.path().join(".config/opencode")).unwrap();
         let found: Vec<&str> = detected(home.path()).iter().map(|t| t.id).collect();
-        assert!(found.contains(&"opencode"), "a config dir is enough to offer the target");
+        assert!(
+            found.contains(&"opencode"),
+            "a config dir is enough to offer the target"
+        );
     }
 
     #[test]
@@ -278,7 +301,10 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let error = resolve_targets(Some("claude-code,nope"), home.path()).unwrap_err();
         assert!(error.contains("nope"), "got: {error}");
-        assert!(error.contains("claude-code"), "the error lists the vocabulary: {error}");
+        assert!(
+            error.contains("claude-code"),
+            "the error lists the vocabulary: {error}"
+        );
     }
 
     #[test]

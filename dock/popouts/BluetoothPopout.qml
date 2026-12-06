@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Card {
     id: root
@@ -36,9 +37,9 @@ Card {
             }
 
             PillButton {
-                label: BluetoothService.powered ? "On" : "Off"
-                active: BluetoothService.powered
-                onClicked: BluetoothService.togglePower()
+                label: NetworkPort.powered ? "On" : "Off"
+                active: NetworkPort.powered
+                onClicked: NetworkPort.togglePower()
             }
         }
 
@@ -55,14 +56,14 @@ Card {
 
                 MaterialIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: BluetoothService.getIcon()
+                    text: NetworkPort.bluetoothIcon()
                     size: 32
-                    color: BluetoothService.powered ? Colors.primary : Colors.outline
+                    color: NetworkPort.powered ? Colors.primary : Colors.outline
                 }
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: BluetoothService.powered ? "Bluetooth is On" : "Bluetooth is Off"
+                    text: NetworkPort.powered ? "Bluetooth is On" : "Bluetooth is Off"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyMedium
                     color: Colors.m3onSurface

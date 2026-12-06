@@ -16,7 +16,9 @@ pub struct SystemMonitorAdapter {
 
 impl SystemMonitorAdapter {
     pub fn new() -> Self {
-        Self { user_override: None }
+        Self {
+            user_override: None,
+        }
     }
 
     pub fn with_override(override_id: &str) -> Self {
@@ -43,8 +45,8 @@ impl SystemMonitorAdapter {
 
     fn settings_path() -> PathBuf {
         let home = std::env::var("HOME").unwrap_or_else(|_| "/home/user".into());
-        let config_home = std::env::var("XDG_CONFIG_HOME")
-            .unwrap_or_else(|_| format!("{}/.config", home));
+        let config_home =
+            std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", home));
         let user_settings = PathBuf::from(&config_home).join("astral-plasma/settings.json");
         if user_settings.exists() {
             return user_settings;
@@ -73,7 +75,15 @@ impl SystemMonitorAdapter {
 
     /// Find an installed terminal emulator for console monitors.
     pub fn find_terminal_emulator() -> Option<String> {
-        let terms = ["ghostty", "alacritty", "konsole", "kitty", "foot", "wezterm", "xterm"];
+        let terms = [
+            "ghostty",
+            "alacritty",
+            "konsole",
+            "kitty",
+            "foot",
+            "wezterm",
+            "xterm",
+        ];
         for t in terms {
             if Self::is_binary_on_path(t) {
                 return Some(t.to_string());
@@ -107,7 +117,10 @@ impl SystemMonitorPort for SystemMonitorAdapter {
                 if path.extension().and_then(|e| e.to_str()) != Some("desktop") {
                     continue;
                 }
-                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+                let stem = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default();
                 let Ok(content) = fs::read_to_string(&path) else {
                     continue;
                 };
@@ -171,7 +184,11 @@ impl SystemMonitorPort for SystemMonitorAdapter {
                     if trimmed.starts_with("Terminal=") {
                         is_terminal = trimmed.eq_ignore_ascii_case("Terminal=true");
                     } else if trimmed.starts_with("Exec=") && exec_line.is_empty() {
-                        exec_line = trimmed.strip_prefix("Exec=").unwrap_or("").trim().to_string();
+                        exec_line = trimmed
+                            .strip_prefix("Exec=")
+                            .unwrap_or("")
+                            .trim()
+                            .to_string();
                     }
                 }
 

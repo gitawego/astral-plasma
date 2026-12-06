@@ -1,10 +1,10 @@
-use std::sync::Arc;
 use crate::domain::media::WinePlayerPort;
 use crate::infrastructure::media::generic_adapter::GenericWineAdapter;
 use crate::infrastructure::media::netease_adapter::NetEaseAdapter;
 use crate::infrastructure::media::qqmusic_adapter::QQMusicAdapter;
 use crate::infrastructure::media::spotify_adapter::SpotifyWineAdapter;
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
+use std::sync::Arc;
 
 pub struct WinePlayerRegistry {
     adapters: Vec<Arc<dyn WinePlayerPort>>,
@@ -19,7 +19,8 @@ impl Default for WinePlayerRegistry {
             Arc::new(QQMusicAdapter::with_resolver(Arc::clone(&resolver))),
             Arc::new(SpotifyWineAdapter::with_resolver(Arc::clone(&resolver))),
         ];
-        let fallback: Arc<dyn WinePlayerPort> = Arc::new(GenericWineAdapter::with_resolver(resolver));
+        let fallback: Arc<dyn WinePlayerPort> =
+            Arc::new(GenericWineAdapter::with_resolver(resolver));
 
         Self { adapters, fallback }
     }
@@ -45,8 +46,17 @@ impl WinePlayerRegistry {
         let c = class.to_lowercase();
         let a = app.to_lowercase();
         let known = [
-            "cloudmusic", "netease", "qqmusic", "tencent", "spotify",
-            "kugou", "kuwo", "kwmusic", "foobar2000", "aimp", "musicbee",
+            "cloudmusic",
+            "netease",
+            "qqmusic",
+            "tencent",
+            "spotify",
+            "kugou",
+            "kuwo",
+            "kwmusic",
+            "foobar2000",
+            "aimp",
+            "musicbee",
             "yesplaymusic",
         ];
         for k in known {

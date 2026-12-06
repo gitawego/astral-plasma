@@ -1,7 +1,9 @@
-use std::sync::Arc;
-use crate::domain::media::{MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta};
+use crate::domain::media::{
+    MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta,
+};
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
 use crate::infrastructure::x11_input::{send_media_key, MediaKey};
+use std::sync::Arc;
 
 pub struct GenericWineAdapter {
     cover_resolver: Arc<UniversalCoverResolver>,
@@ -30,8 +32,16 @@ impl WinePlayerPort for GenericWineAdapter {
         let c = class.to_lowercase();
         let a = app.to_lowercase();
         let known = [
-            "kugou", "kuwo", "kwmusic", "foobar2000", "aimp", "musicbee",
-            "yesplaymusic", "apple music", "itunes", "winamp",
+            "kugou",
+            "kuwo",
+            "kwmusic",
+            "foobar2000",
+            "aimp",
+            "musicbee",
+            "yesplaymusic",
+            "apple music",
+            "itunes",
+            "winamp",
         ];
         for k in known {
             if c.contains(k) || a.contains(k) {
@@ -53,8 +63,15 @@ impl WinePlayerPort for GenericWineAdapter {
         let mut trimmed = caption.trim();
 
         let idle_names = [
-            "酷狗音乐", "酷我音乐", "foobar2000", "aimp", "musicbee",
-            "kugou", "kuwo", "yesplaymusic", "winamp",
+            "酷狗音乐",
+            "酷我音乐",
+            "foobar2000",
+            "aimp",
+            "musicbee",
+            "kugou",
+            "kuwo",
+            "yesplaymusic",
+            "winamp",
         ];
         for idl in idle_names {
             if trimmed.eq_ignore_ascii_case(idl) {
@@ -116,7 +133,9 @@ impl WinePlayerPort for GenericWineAdapter {
 
     fn send_action(&self, action: MediaAction) -> Result<(), String> {
         let key = match action {
-            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => MediaKey::PlayPause,
+            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => {
+                MediaKey::PlayPause
+            }
             MediaAction::Next => MediaKey::Next,
             MediaAction::Previous => MediaKey::Previous,
         };
@@ -131,7 +150,9 @@ mod tests {
     #[test]
     fn test_foobar_caption_parsing() {
         let adapter = GenericWineAdapter::new();
-        let playing = adapter.parse_caption("Bohemian Rhapsody - Queen [foobar2000]").expect("parsed");
+        let playing = adapter
+            .parse_caption("Bohemian Rhapsody - Queen [foobar2000]")
+            .expect("parsed");
         assert!(playing.is_playing);
         assert_eq!(playing.title, "Bohemian Rhapsody");
         assert_eq!(playing.artist, "Queen");
@@ -140,7 +161,9 @@ mod tests {
     #[test]
     fn test_kugou_caption_parsing() {
         let adapter = GenericWineAdapter::new();
-        let playing = adapter.parse_caption("海阔天空 - Beyond - 酷狗音乐").expect("parsed");
+        let playing = adapter
+            .parse_caption("海阔天空 - Beyond - 酷狗音乐")
+            .expect("parsed");
         assert!(playing.is_playing);
         assert_eq!(playing.title, "海阔天空");
         assert_eq!(playing.artist, "Beyond");

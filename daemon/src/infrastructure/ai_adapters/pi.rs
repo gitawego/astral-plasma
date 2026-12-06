@@ -1,4 +1,7 @@
-use super::{extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive, scan_jsonl_recursive};
+use super::{
+    extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive,
+    scan_jsonl_recursive,
+};
 use crate::domain::ports::{ActiveSessionDescriptor, AgentSessionAdapter, SessionParseResult};
 use std::path::{Path, PathBuf};
 
@@ -38,7 +41,12 @@ impl AgentSessionAdapter for PiAdapter {
             && !s.contains("stats-pid")
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let mut model_prov = None;
 
         // 1. Scan tail
@@ -49,7 +57,14 @@ impl AgentSessionAdapter for PiAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { "pi".to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            "pi".to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -64,7 +79,14 @@ impl AgentSessionAdapter for PiAdapter {
                         continue;
                     }
                     if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                        model_prov = Some((m, if prov.is_empty() { "pi".to_string() } else { prov }));
+                        model_prov = Some((
+                            m,
+                            if prov.is_empty() {
+                                "pi".to_string()
+                            } else {
+                                prov
+                            },
+                        ));
                         break;
                     }
                 }
@@ -78,7 +100,9 @@ impl AgentSessionAdapter for PiAdapter {
             .unwrap_or_else(|| ("pi-agent".to_string(), "pi".to_string()));
 
         let tokens = tail.and_then(extract_tokens_from_tail);
-        let is_completed = tail.map(|t| self.check_turn_completed(t, path)).unwrap_or(true);
+        let is_completed = tail
+            .map(|t| self.check_turn_completed(t, path))
+            .unwrap_or(true);
 
         Some(SessionParseResult {
             model_id: model,
@@ -89,7 +113,12 @@ impl AgentSessionAdapter for PiAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let pi_sessions = home.join(".pi/agent/sessions");
         if pi_sessions.exists() {
@@ -100,7 +129,10 @@ impl AgentSessionAdapter for PiAdapter {
                 }
                 if let Ok(meta) = p.metadata() {
                     if let Ok(mtime) = meta.modified() {
-                        let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                        let epoch = mtime
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as u64;
                         if now.saturating_sub(epoch) < max_age_ms {
                             sink.push(ActiveSessionDescriptor {
                                 path: p.to_path_buf(),
@@ -147,7 +179,10 @@ impl AgentSessionAdapter for PiAdapter {
         if let Ok(content) = std::fs::read_to_string(&settings_path) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
                 let model = v.get("defaultModel").and_then(|s| s.as_str())?;
-                let prov = v.get("defaultProvider").and_then(|s| s.as_str()).unwrap_or("opencode-go");
+                let prov = v
+                    .get("defaultProvider")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("opencode-go");
                 return Some((model.to_string(), prov.to_string()));
             }
         }
@@ -166,9 +201,12 @@ impl AgentSessionAdapter for PiAdapter {
                     return false;
                 }
                 let msg = v.get("message");
-                let stop_reason = v.get("stopReason")
+                let stop_reason = v
+                    .get("stopReason")
                     .or_else(|| v.get("stop_reason"))
-                    .or_else(|| msg.and_then(|m| m.get("stopReason").or_else(|| m.get("stop_reason"))))
+                    .or_else(|| {
+                        msg.and_then(|m| m.get("stopReason").or_else(|| m.get("stop_reason")))
+                    })
                     .and_then(|s| s.as_str());
                 if let Some(reason) = stop_reason {
                     if reason == "stop" || reason == "end_turn" {
@@ -177,7 +215,8 @@ impl AgentSessionAdapter for PiAdapter {
                         return false;
                     }
                 }
-                let role = v.get("role")
+                let role = v
+                    .get("role")
                     .or_else(|| msg.and_then(|m| m.get("role")))
                     .and_then(|r| r.as_str());
                 if role == Some("user") {

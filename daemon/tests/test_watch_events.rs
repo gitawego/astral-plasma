@@ -5,7 +5,9 @@ use astral_plasma::application::watch_events::{
     get_kwin_watcher_script, hyprland_event_is_activation, DaemonState,
 };
 use astral_plasma::domain::branding;
-use astral_plasma::domain::model::{ActiveWindowPayload, FullStatePayload, Window, WindowsListPayload};
+use astral_plasma::domain::model::{
+    ActiveWindowPayload, FullStatePayload, Window, WindowsListPayload,
+};
 
 #[test]
 fn test_hyprland_event_classification() {
@@ -14,7 +16,9 @@ fn test_hyprland_event_classification() {
     // event kinds, so only a genuine focus change may carry that label: a
     // title update of the already-focused window must stay a plain window-list
     // refresh, or the chat would dismiss itself mid-sentence.
-    assert!(hyprland_event_is_activation("activewindow>>Alacritty,Terminal"));
+    assert!(hyprland_event_is_activation(
+        "activewindow>>Alacritty,Terminal"
+    ));
     assert!(hyprland_event_is_activation(
         "activewindowv2>>0x55a4336b65d0,Terminal"
     ));
@@ -134,8 +138,7 @@ fn test_full_state_payload_serialization() {
     assert!(json_str.contains(r#""activeMaterialIcon":"desktop_windows""#));
     assert!(json_str.contains(r#""activeId":"win-init""#));
 
-    let deserialized: FullStatePayload =
-        serde_json::from_str(&json_str).expect("must deserialize");
+    let deserialized: FullStatePayload = serde_json::from_str(&json_str).expect("must deserialize");
     assert_eq!(deserialized.active_id, "win-init");
     assert_eq!(deserialized.active_title, "Desktop");
 }

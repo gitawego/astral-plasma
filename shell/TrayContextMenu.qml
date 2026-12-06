@@ -5,6 +5,7 @@ import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/components"
 import "../menus"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -120,7 +121,7 @@ Item {
             root.pushSubmenu(modelData.label || "Submenu", modelData.children);
         } else if (modelData.enabled !== false) {
             if (root.targetItem && root.targetItem.menuPath) {
-                WindowService.triggerTrayMenuItem(root.targetItem.service, root.targetItem.menuPath, modelData.id, modelData.label, root.targetItem);
+                WindowPort.triggerTrayMenuItem(root.targetItem.service, root.targetItem.menuPath, modelData.id, modelData.label, root.targetItem);
             }
             root.hide();
         }
@@ -135,7 +136,7 @@ Item {
         root.menuItems = [];
 
         if (item && item.menuPath) {
-            WindowService.fetchTrayMenu(item.service, item.menuPath, (items) => {
+            WindowPort.fetchTrayMenu(item.service, item.menuPath, (items) => {
                 if (root.targetItem && root.targetItem.service === item.service) {
                     root.isLoading = false;
                     root.menuItems = items;

@@ -1,5 +1,5 @@
 import QtQuick
-import "../theme"
+import "../tokens"
 
 // ============================================================================
 // AppUnavailableHint — what a pane shows when its app is not available

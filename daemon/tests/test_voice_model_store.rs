@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn temp_root(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("astral-model-store-{name}-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("astral-model-store-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("temp root");
     root
@@ -74,7 +75,12 @@ fn install_streams_progress_fractions_and_remove_deletes_the_model() {
     stub_curl(&root);
 
     // Install: the UI reads `payload` as a number, so that is what must arrive.
-    let stdout = run(bin, &root, &models, &["voice", "install-model", "ggml-tiny"]);
+    let stdout = run(
+        bin,
+        &root,
+        &models,
+        &["voice", "install-model", "ggml-tiny"],
+    );
     let fractions: Vec<f64> = stdout
         .lines()
         .filter_map(|line| {
@@ -104,7 +110,11 @@ fn install_streams_progress_fractions_and_remove_deletes_the_model() {
     );
 
     let model = models.join("ggml-tiny.bin");
-    assert!(model.exists(), "the download must land at {}", model.display());
+    assert!(
+        model.exists(),
+        "the download must land at {}",
+        model.display()
+    );
     assert!(
         fs::read_to_string(&model).unwrap().contains("model-bytes"),
         "the staged .part file must be moved into place"
@@ -150,20 +160,37 @@ fn status_reports_echo_cancellation_without_loading_it() {
     let out = Command::new(bin)
         .args(["voice", "status"])
         .env("ASTRAL_VOICE_MODEL_DIR", &models)
-        .env("PATH", format!("{}:{}", root.display(), std::env::var("PATH").unwrap_or_default()))
+        .env(
+            "PATH",
+            format!(
+                "{}:{}",
+                root.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        )
         .output()
         .expect("run the daemon binary");
     let status: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
-    assert_eq!(status.get("echo_cancel"), Some(&serde_json::Value::Bool(false)),
-        "echo cancellation defaults off (audit §3.3)");
-    assert_eq!(status.get("echo_cancel_active"), Some(&serde_json::Value::Bool(false)),
-        "the stub publishes no source, so it must report inactive");
+    assert_eq!(
+        status.get("echo_cancel"),
+        Some(&serde_json::Value::Bool(false)),
+        "echo cancellation defaults off (audit §3.3)"
+    );
+    assert_eq!(
+        status.get("echo_cancel_active"),
+        Some(&serde_json::Value::Bool(false)),
+        "the stub publishes no source, so it must report inactive"
+    );
 
     let calls = fs::read_to_string(&marker).unwrap_or_default();
-    assert!(calls.contains("list short sources"),
-        "status must check for the source, got: {calls}");
-    assert!(!calls.contains("load-module"),
-        "a status probe must never load the module, got: {calls}");
+    assert!(
+        calls.contains("list short sources"),
+        "status must check for the source, got: {calls}"
+    );
+    assert!(
+        !calls.contains("load-module"),
+        "a status probe must never load the module, got: {calls}"
+    );
 
     let _ = fs::remove_dir_all(&root);
 }
@@ -187,7 +214,9 @@ fn the_status_names_the_install_command_for_this_machine() {
         let command = status
             .get("engine_install_command")
             .and_then(|v| v.as_str())
-            .unwrap_or_else(|| panic!("a missing engine must carry an install command, got {status}"));
+            .unwrap_or_else(|| {
+                panic!("a missing engine must carry an install command, got {status}")
+            });
         assert!(
             command.contains("whisper"),
             "the install command must name the engine package, got {command}"
@@ -228,9 +257,18 @@ fn cloud_key_set_status_and_clear_round_trip_without_leaking() {
     assert!(!key_file.is_file(), "no key may pre-exist");
 
     let set_out = run(&["cloud-key", "set"], "dg-secret-xyz\n");
-    assert!(set_out.contains("\"success\":true"), "set must succeed, got: {set_out}");
-    assert!(!set_out.contains("dg-secret-xyz"), "the key must never be echoed, got: {set_out}");
-    assert_eq!(fs::read_to_string(&key_file).expect("key file"), "dg-secret-xyz");
+    assert!(
+        set_out.contains("\"success\":true"),
+        "set must succeed, got: {set_out}"
+    );
+    assert!(
+        !set_out.contains("dg-secret-xyz"),
+        "the key must never be echoed, got: {set_out}"
+    );
+    assert_eq!(
+        fs::read_to_string(&key_file).expect("key file"),
+        "dg-secret-xyz"
+    );
     #[cfg(unix)]
     {
         let mode = fs::metadata(&key_file).expect("stat").permissions().mode() & 0o777;
@@ -238,11 +276,20 @@ fn cloud_key_set_status_and_clear_round_trip_without_leaking() {
     }
 
     let status_out = run(&["cloud-key"], "");
-    assert!(status_out.contains("\"present\":true"), "status must report presence, got: {status_out}");
-    assert!(!status_out.contains("dg-secret-xyz"), "status must not leak the key, got: {status_out}");
+    assert!(
+        status_out.contains("\"present\":true"),
+        "status must report presence, got: {status_out}"
+    );
+    assert!(
+        !status_out.contains("dg-secret-xyz"),
+        "status must not leak the key, got: {status_out}"
+    );
 
     let clear_out = run(&["cloud-key", "clear"], "");
-    assert!(clear_out.contains("\"success\":true"), "clear must succeed, got: {clear_out}");
+    assert!(
+        clear_out.contains("\"success\":true"),
+        "clear must succeed, got: {clear_out}"
+    );
     assert!(!key_file.is_file(), "clear must remove the file");
 
     let _ = fs::remove_dir_all(&root);

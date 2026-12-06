@@ -1,12 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 Item {
     id: root
 
     property bool testMode: false
+    /// Design tokens from the launcher's ThemePort.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
+
     property var testModel: []
     property int cardWidth: 210
     property int cardHeight: 130
@@ -25,13 +29,13 @@ Item {
         return left < carouselView.width && (left + item.width) > 0;
     }
 
-    readonly property color colPrimary: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#cba6f7"
-    readonly property color colOnPrimary: (typeof Colors !== "undefined" && Colors.onPrimary) ? Colors.onPrimary : "#11111b"
-    readonly property color colSurfaceContainerHighest: (typeof Colors !== "undefined" && Colors.surfaceContainerHighest) ? Colors.surfaceContainerHighest : "#282a36"
-    readonly property color colSurfaceContainerHigh: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : "#21222c"
-    readonly property color colTextOnSurface: (typeof Colors !== "undefined" && Colors.textOnSurface) ? Colors.textOnSurface : "#f8f8f2"
-    readonly property color colTextMuted: (typeof Colors !== "undefined" && Colors.textMuted) ? Colors.textMuted : "#6272a4"
-    readonly property color colBorderSubtle: (typeof Theme !== "undefined" && Theme.borderSubtle) ? Theme.borderSubtle : "#22ffffff"
+    readonly property color colPrimary: (colors.primary) ? colors.primary : "#cba6f7"
+    readonly property color colOnPrimary: (colors.onPrimary) ? colors.onPrimary : "#11111b"
+    readonly property color colSurfaceContainerHighest: (colors.surfaceContainerHighest) ? colors.surfaceContainerHighest : "#282a36"
+    readonly property color colSurfaceContainerHigh: (colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : "#21222c"
+    readonly property color colTextOnSurface: (colors.textOnSurface) ? colors.textOnSurface : "#f8f8f2"
+    readonly property color colTextMuted: (colors.textMuted) ? colors.textMuted : "#6272a4"
+    readonly property color colBorderSubtle: (theme.borderSubtle) ? theme.borderSubtle : "#22ffffff"
     property string searchQuery: ""
 
     readonly property var rawWallpapersList: {
@@ -246,9 +250,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: root.cardWidth
                 height: root.cardHeight
-                radius: Theme.radiusGlassCard
-                color: Colors.glassCard
-                border.color: isCurrent ? Colors.primary : (cardHover.containsMouse ? Colors.glassBorderSpecular : Colors.glassBorderSubtle)
+                radius: theme.radiusGlassCard
+                color: colors.glassCard
+                border.color: isCurrent ? colors.primary : (cardHover.containsMouse ? colors.glassBorderSpecular : colors.glassBorderSubtle)
                 border.width: isCurrent ? 2 : 1
                 clip: true
 
@@ -297,7 +301,7 @@ Item {
                 text: root.formatWallpaperName(modelData.name, modelData.path)
                 font.pixelSize: 12
                 font.weight: isCurrent ? Font.DemiBold : Font.Normal
-                color: isCurrent ? "#FFFFFF" : Colors.textMuted
+                color: isCurrent ? "#FFFFFF" : colors.textMuted
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }

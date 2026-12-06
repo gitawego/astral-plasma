@@ -75,11 +75,17 @@ pub fn locate_sherpa() -> Option<PathBuf> {
 
 /// Resolves SenseVoice model and tokens files.
 pub fn resolve_sherpa_model(model_id: &str) -> Option<SherpaModelFiles> {
-    if let (Ok(m), Ok(t)) = (std::env::var(SHERPA_MODEL_ENV), std::env::var(SHERPA_TOKENS_ENV)) {
+    if let (Ok(m), Ok(t)) = (
+        std::env::var(SHERPA_MODEL_ENV),
+        std::env::var(SHERPA_TOKENS_ENV),
+    ) {
         let mp = PathBuf::from(m);
         let tp = PathBuf::from(t);
         if mp.is_file() && tp.is_file() {
-            return Some(SherpaModelFiles { model_path: mp, tokens_path: tp });
+            return Some(SherpaModelFiles {
+                model_path: mp,
+                tokens_path: tp,
+            });
         }
     }
 
@@ -88,13 +94,19 @@ pub fn resolve_sherpa_model(model_id: &str) -> Option<SherpaModelFiles> {
         _ => models_dir(),
     };
 
-    let search_dirs = [
-        base.join(model_id),
-        base.clone(),
-    ];
+    let search_dirs = [base.join(model_id), base.clone()];
 
-    let model_names = ["model.int8.onnx", "model.onnx", "sherpa-sensevoice-small.int8.onnx", "sherpa-sensevoice-small.onnx"];
-    let tokens_names = ["tokens.txt", "sherpa-sensevoice-small-tokens.txt", "sherpa-sensevoice-small.tokens.txt"];
+    let model_names = [
+        "model.int8.onnx",
+        "model.onnx",
+        "sherpa-sensevoice-small.int8.onnx",
+        "sherpa-sensevoice-small.onnx",
+    ];
+    let tokens_names = [
+        "tokens.txt",
+        "sherpa-sensevoice-small-tokens.txt",
+        "sherpa-sensevoice-small.tokens.txt",
+    ];
 
     for dir in &search_dirs {
         if !dir.is_dir() {
@@ -120,7 +132,10 @@ pub fn resolve_sherpa_model(model_id: &str) -> Option<SherpaModelFiles> {
         }
 
         if let (Some(mp), Some(tp)) = (found_model, found_tokens) {
-            return Some(SherpaModelFiles { model_path: mp, tokens_path: tp });
+            return Some(SherpaModelFiles {
+                model_path: mp,
+                tokens_path: tp,
+            });
         }
     }
 
@@ -158,9 +173,13 @@ pub fn parse_sherpa_output(stdout: &str, default_lang: &str) -> (String, String)
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) {
                 if let Some(text) = v.get("text").and_then(|t| t.as_str()) {
                     let text = text.trim().to_string();
-                    let lang = v.get("lang")
+                    let lang = v
+                        .get("lang")
                         .and_then(|l| l.as_str())
-                        .map(|l| l.trim_matches(|c| c == '<' || c == '|' || c == '>').to_string())
+                        .map(|l| {
+                            l.trim_matches(|c| c == '<' || c == '|' || c == '>')
+                                .to_string()
+                        })
                         .filter(|l| !l.is_empty())
                         .unwrap_or_else(|| default_lang.to_string());
                     return (text, lang);
@@ -172,9 +191,13 @@ pub fn parse_sherpa_output(stdout: &str, default_lang: &str) -> (String, String)
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(stdout.trim()) {
         if let Some(text) = v.get("text").and_then(|t| t.as_str()) {
             let text = text.trim().to_string();
-            let lang = v.get("lang")
+            let lang = v
+                .get("lang")
                 .and_then(|l| l.as_str())
-                .map(|l| l.trim_matches(|c| c == '<' || c == '|' || c == '>').to_string())
+                .map(|l| {
+                    l.trim_matches(|c| c == '<' || c == '|' || c == '>')
+                        .to_string()
+                })
                 .filter(|l| !l.is_empty())
                 .unwrap_or_else(|| default_lang.to_string());
             return (text, lang);
@@ -184,7 +207,8 @@ pub fn parse_sherpa_output(stdout: &str, default_lang: &str) -> (String, String)
     let mut fallback_lines = Vec::new();
     for line in stdout.lines() {
         let t = line.trim();
-        if !t.is_empty() && !t.starts_with('[') && !t.starts_with("INFO") && !t.starts_with("DEBUG") {
+        if !t.is_empty() && !t.starts_with('[') && !t.starts_with("INFO") && !t.starts_with("DEBUG")
+        {
             fallback_lines.push(t);
         }
     }
@@ -198,12 +222,16 @@ pub struct SherpaOnnxAdapter {
 
 impl SherpaOnnxAdapter {
     pub fn new() -> Self {
-        Self { binary: locate_sherpa() }
+        Self {
+            binary: locate_sherpa(),
+        }
     }
 
     #[cfg(test)]
     pub fn with_binary(binary: PathBuf) -> Self {
-        Self { binary: Some(binary) }
+        Self {
+            binary: Some(binary),
+        }
     }
 }
 
@@ -215,7 +243,10 @@ impl Default for SherpaOnnxAdapter {
 
 impl SpeechToTextPort for SherpaOnnxAdapter {
     fn probe(&self) -> DynResult<EngineProbe> {
-        let binary_path = self.binary.as_ref().map(|p| p.to_string_lossy().into_owned());
+        let binary_path = self
+            .binary
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned());
         let version = self.binary.as_ref().and_then(|bin| {
             Command::new(bin)
                 .arg("--version")
@@ -267,9 +298,10 @@ impl SpeechToTextPort for SherpaOnnxAdapter {
         handle: &CancelHandle,
         sink: &mut dyn FnMut(VoiceEvent),
     ) -> DynResult<Transcript> {
-        let binary = self.binary.clone().ok_or_else(|| -> DynError {
-            "sherpa-onnx is not installed".into()
-        })?;
+        let binary = self
+            .binary
+            .clone()
+            .ok_or_else(|| -> DynError { "sherpa-onnx is not installed".into() })?;
         let model_files = resolve_sherpa_model(&cfg.model).ok_or_else(|| -> DynError {
             format!("Sherpa model '{}' is not downloaded yet", cfg.model).into()
         })?;
@@ -309,12 +341,24 @@ impl SpeechToTextPort for SherpaOnnxAdapter {
 
         let (pcm, has_speech) = match apply_neural_vad(&full_pcm, cfg) {
             Some((Some((first, last)), true)) => (
-                trim_to_speech(&full_pcm, cfg.sample_rate, cfg.frame_len, Some(first), Some(last)),
+                trim_to_speech(
+                    &full_pcm,
+                    cfg.sample_rate,
+                    cfg.frame_len,
+                    Some(first),
+                    Some(last),
+                ),
                 true,
             ),
             Some((_, neural_speech)) => (Vec::new(), neural_speech),
             None => (
-                trim_to_speech(&full_pcm, cfg.sample_rate, cfg.frame_len, energy_first, energy_last),
+                trim_to_speech(
+                    &full_pcm,
+                    cfg.sample_rate,
+                    cfg.frame_len,
+                    energy_first,
+                    energy_last,
+                ),
                 energy_speech,
             ),
         };
@@ -343,14 +387,19 @@ impl SpeechToTextPort for SherpaOnnxAdapter {
         let wav_path = models_dir.join(format!("utterance-sherpa-{}.wav", std::process::id()));
         let tmp_wav = wav_path.with_extension("wav.part");
 
-        std::fs::write(&tmp_wav, &wav)
-            .map_err(|e| -> DynError { format!("Cannot stage audio for sherpa-onnx: {e}").into() })?;
-        std::fs::rename(&tmp_wav, &wav_path)
-            .map_err(|e| -> DynError { format!("Cannot publish staged audio for sherpa-onnx: {e}").into() })?;
+        std::fs::write(&tmp_wav, &wav).map_err(|e| -> DynError {
+            format!("Cannot stage audio for sherpa-onnx: {e}").into()
+        })?;
+        std::fs::rename(&tmp_wav, &wav_path).map_err(|e| -> DynError {
+            format!("Cannot publish staged audio for sherpa-onnx: {e}").into()
+        })?;
 
         let lang_arg = map_sensevoice_language(&cfg.language);
         let cmd_res = Command::new(&binary)
-            .arg(format!("--sense-voice-model={}", model_files.model_path.display()))
+            .arg(format!(
+                "--sense-voice-model={}",
+                model_files.model_path.display()
+            ))
             .arg(format!("--tokens={}", model_files.tokens_path.display()))
             .arg(format!("--sense-voice-language={}", lang_arg))
             .arg("--use-itn=true")
@@ -362,16 +411,23 @@ impl SpeechToTextPort for SherpaOnnxAdapter {
         let _ = std::fs::remove_file(&wav_path);
         let _ = std::fs::remove_file(&tmp_wav);
 
-        let out = cmd_res.map_err(|e| -> DynError { format!("Failed to run sherpa-onnx: {e}").into() })?;
+        let out = cmd_res
+            .map_err(|e| -> DynError { format!("Failed to run sherpa-onnx: {e}").into() })?;
         if !out.status.success() {
             let detail = String::from_utf8_lossy(&out.stderr);
-            let err_msg = format!("sherpa-onnx failed: {}", detail.lines().last().unwrap_or("no output"));
+            let err_msg = format!(
+                "sherpa-onnx failed: {}",
+                detail.lines().last().unwrap_or("no output")
+            );
             sink(VoiceEvent::fatal_error(err_msg.clone()));
             return Err(err_msg.into());
         }
 
         let stdout_str = String::from_utf8_lossy(&out.stdout);
-        let (text, detected_lang) = parse_sherpa_output(&stdout_str, if lang_arg == "auto" { "zh" } else { lang_arg });
+        let (text, detected_lang) = parse_sherpa_output(
+            &stdout_str,
+            if lang_arg == "auto" { "zh" } else { lang_arg },
+        );
 
         let transcript = Transcript {
             text,
@@ -425,11 +481,10 @@ mod tests {
             continuous: false,
         };
         let mut events = Vec::new();
-        let result = crate::domain::ports::SpeechToTextPort::run_session(
-            &adapter,
-            &cfg,
-            &mut |e| events.push(e),
-        );
+        let result =
+            crate::domain::ports::SpeechToTextPort::run_session(&adapter, &cfg, &mut |e| {
+                events.push(e)
+            });
         assert!(result.is_err());
     }
 

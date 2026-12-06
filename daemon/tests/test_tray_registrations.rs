@@ -54,7 +54,10 @@ fn a_registration_entry_splits_into_the_service_and_the_object_path() {
         )
     );
     // A registration without an explicit path lives at the root object.
-    assert_eq!(split_registration(":1.99"), (":1.99".to_string(), "/".to_string()));
+    assert_eq!(
+        split_registration(":1.99"),
+        (":1.99".to_string(), "/".to_string())
+    );
     assert_eq!(split_registration("   "), (String::new(), String::new()));
 }
 
@@ -68,7 +71,10 @@ fn registration_identity_is_a_set_not_a_sequence() {
         "  :1.36/Extra  ",
     ]));
 
-    assert_eq!(baseline, same_set, "order, duplicates and padding are not identity");
+    assert_eq!(
+        baseline, same_set,
+        "order, duplicates and padding are not identity"
+    );
     assert!(
         !tray_registrations_changed(&baseline, &same_set),
         "an unchanged set must not trigger another tray query"
@@ -77,7 +83,10 @@ fn registration_identity_is_a_set_not_a_sequence() {
 
 #[test]
 fn an_icon_appearing_or_leaving_is_a_change() {
-    let baseline = tray_registration_keys(&owned(&[":1.36/StatusNotifierItem", ":1.224/StatusNotifierItem"]));
+    let baseline = tray_registration_keys(&owned(&[
+        ":1.36/StatusNotifierItem",
+        ":1.224/StatusNotifierItem",
+    ]));
 
     // Steam (or a game) registering its icon while the shell is already running.
     let with_steam = tray_registration_keys(&owned(&[
@@ -107,7 +116,10 @@ fn the_pushed_items_are_the_baseline_that_live_registrations_are_compared_agains
     let pushed = tray_item_keys(&items);
     assert_eq!(
         pushed,
-        tray_registration_keys(&owned(&[":1.224/StatusNotifierItem", ":1.36/StatusNotifierItem"]))
+        tray_registration_keys(&owned(&[
+            ":1.224/StatusNotifierItem",
+            ":1.36/StatusNotifierItem"
+        ]))
     );
     assert!(!tray_registrations_changed(
         &pushed,

@@ -30,7 +30,9 @@ impl ZCodeScanner {
         if let Some(ref d) = self.base_dir {
             return Some(d.clone());
         }
-        std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".zcode"))
+        std::env::var("HOME")
+            .ok()
+            .map(|h| PathBuf::from(h).join(".zcode"))
     }
 }
 
@@ -227,7 +229,11 @@ pub fn normalize_zcode_provider_id(raw_name: &str) -> String {
         "ark-code".to_string()
     } else if lower.contains("讯飞") || lower.contains("spark") || lower.contains("xfyun") {
         "spark-cn".to_string()
-    } else if lower.contains("bigmodel") || lower.contains("glm") || lower.contains("zhipu") || lower.contains("zai") {
+    } else if lower.contains("bigmodel")
+        || lower.contains("glm")
+        || lower.contains("zhipu")
+        || lower.contains("zai")
+    {
         "glm".to_string()
     } else if lower.contains("claude") || lower.contains("anthropic") {
         "claude".to_string()

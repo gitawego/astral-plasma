@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 // AI app (`manifest.entry.dashboardTab` = "ai").
 //
@@ -14,6 +13,12 @@ Item {
     property var ai: null
     property var shellState: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     implicitWidth: 940
     implicitHeight: 310
@@ -81,7 +86,7 @@ Item {
     function getProviderDiscoverySource(p) {
         if (!p) return "Config";
         const pid = (p.provider_id || p.provider || "").toLowerCase();
-        if (pid === "gemini") return "Desktop Keyring & Token Storage";
+        if (pid === "gemini") return "Official Antigravity CLI (/usage)";
         if (pid === "minimax-cn") return "Pi Agent Sessions";
         if (pid === "opencode-go" || pid === "opencode") return "OpenCode & Pi Sessions";
         if (pid === "zcode" || pid.indexOf("zcode") !== -1) return "ZCode Config (~/.zcode)";
@@ -93,7 +98,7 @@ Item {
         if (!p) return "● Config";
         const pid = (p.provider_id || p.provider || "").toLowerCase();
         if (pid === "gemini") {
-            return "● Desktop Keyring   ● Token Storage";
+            return "● Antigravity CLI (/usage)   ● Desktop Keyring";
         }
         if (pid === "minimax-cn") {
             return "● Pi Agent Sessions (~/.pi/agent)   ● Session Logs";
@@ -199,14 +204,71 @@ Item {
         return activeAccount;
     }
 
+    readonly property string providerErrorMessage: (currentProvider && currentProvider.error_message)
+        ? currentProvider.error_message : ""
+    readonly property bool hasProviderError: providerErrorMessage !== ""
+        && (!currentWindows || currentWindows.length === 0)
+    readonly property Item providerErrorBanner: providerErrorBannerItem
+    readonly property Item selectedAccountHintItem: selectedAccountHintRow
+
+    /// A selected account is a preview, not a switch. Only the active account has a
+    /// quota read (the official CLI runs as the active account), so an inactive
+    /// preview must never inherit the active account's windows.
+    readonly property bool selectedAccountHasNoQuota: selectedAccount !== null
+        && !selectedAccount.is_active
+        && (!selectedAccount.windows || selectedAccount.windows.length === 0)
+        && currentProvider && currentProvider.accounts && currentProvider.accounts.length > 0
+        && !hasProviderError
+
+    readonly property bool isPayAsYouGo: currentProvider !== null
+        && !selectedAccountHasNoQuota
+        && !hasProviderError
+        && currentProvider.is_available !== false
+        && (!currentWindows || currentWindows.length === 0)
+
     readonly property var currentWindows: {
-        if (selectedAccount && selectedAccount.windows && selectedAccount.windows.length > 0) {
-            return selectedAccount.windows;
+        if (selectedAccount) {
+            if (selectedAccount.windows && selectedAccount.windows.length > 0) {
+                return selectedAccount.windows;
+            }
+            // The active account's meter is the provider's meter; a stale/absent
+            // account copy falls back only for the account the CLI actually read.
+            if (selectedAccount.is_active && currentProvider && currentProvider.windows) {
+                return currentProvider.windows;
+            }
+            return [];
         }
         if (currentProvider && currentProvider.windows && currentProvider.windows.length > 0) {
             return currentProvider.windows;
         }
         return [];
+    }
+
+    /// One compact line for an account row, using whichever windows this account
+    /// actually reports. A weekly-only free account must not disappear because the
+    /// 5-hour field is null.
+    function accountQuotaText(account) {
+        if (!account) return "";
+        const parts = [];
+        const windows = account.windows || [];
+        for (let i = 0; i < windows.length; i++) {
+            const window = windows[i];
+            if (!window || window.remaining_percent === undefined || window.remaining_percent === null)
+                continue;
+            const label = window.label === "5h" ? "5h" : (window.label === "weekly" ? "wk" : window.label);
+            parts.push(label + " " + Math.round(window.remaining_percent) + "%");
+        }
+        if (parts.length === 0) {
+            if (account.five_hour_remaining_percent !== undefined && account.five_hour_remaining_percent !== null)
+                parts.push("5h " + Math.round(account.five_hour_remaining_percent) + "%");
+            if (account.weekly_remaining_percent !== undefined && account.weekly_remaining_percent !== null)
+                parts.push("wk " + Math.round(account.weekly_remaining_percent) + "%");
+        }
+        return parts.join(" · ");
+    }
+
+    function hasAccountQuota(account) {
+        return accountQuotaText(account) !== "";
     }
 
     function formatResetTime(resetAtStr) {
@@ -244,7 +306,7 @@ Item {
     ColumnLayout {
         id: mainLayout
         anchors.fill: parent
-        spacing: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 12
+        spacing: (theme.spaceMedium) ? theme.spaceMedium : 12
 
         // =====================================================================
         // 1. UNIFIED TOP NAVIGATION & TELEMETRY BAR (Hero Segmented Control)
@@ -258,11 +320,11 @@ Item {
             Rectangle {
                 implicitHeight: 34
                 implicitWidth: providerChipsRow.implicitWidth + 8
-                radius: (typeof Theme !== "undefined" && Theme.radiusFull) ? Theme.radiusFull : 17
-                color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(255, 255, 255, 0.65)
+                radius: (theme.radiusFull) ? theme.radiusFull : 17
+                color: (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(255, 255, 255, 0.65)
                 border.width: 1
-                border.color: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) 
-                    ? Qt.alpha(Colors.glassBorderSpecular, 0.35)
+                border.color: (colors.glassBorderSpecular)
+                    ? Qt.alpha(colors.glassBorderSpecular, 0.35)
                     : Qt.rgba(1, 1, 1, 0.20)
 
                 Row {
@@ -285,15 +347,15 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: (typeof Theme !== "undefined" && Theme.radiusFull) ? Theme.radiusFull : 13
+                                radius: (theme.radiusFull) ? theme.radiusFull : 13
                                 color: isSelected 
-                                    ? Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.28)
+                                    ? Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.28)
                                     : (isHovered ? Qt.rgba(255, 255, 255, 0.12) : "transparent")
                                 border.width: isSelected ? 1 : 0
-                                border.color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                border.color: (colors.primary) ? colors.primary : "#9bcbfb"
 
-                                Behavior on color { ColorAnimation { duration: (typeof Theme !== "undefined") ? Theme.animExpressiveFastEffects : 150 } }
-                                Behavior on border.color { ColorAnimation { duration: (typeof Theme !== "undefined") ? Theme.animExpressiveFastEffects : 150 } }
+                                Behavior on color { ColorAnimation { duration: (theme.animExpressiveFastEffects !== undefined) ? theme.animExpressiveFastEffects : 150 } }
+                                Behavior on border.color { ColorAnimation { duration: (theme.animExpressiveFastEffects !== undefined) ? theme.animExpressiveFastEffects : 150 } }
 
                                 RowLayout {
                                     id: chipContent
@@ -307,20 +369,20 @@ Item {
                                         materialIcon: root.getProviderIcon(modelData)
                                         size: 15
                                         color: isSelected 
-                                            ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                            : ((typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#e3e3e3")
+                                            ? ((colors.primary) ? colors.primary : "#9bcbfb")
+                                            : ((colors.m3onSurface) ? colors.m3onSurface : "#e3e3e3")
                                     }
 
                                     Text {
                                         text: root.getProviderShortName(modelData)
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 12
                                         font.weight: isSelected ? Font.Bold : Font.DemiBold
                                         color: isSelected 
-                                            ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                            : ((typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#e3e3e3")
+                                            ? ((colors.primary) ? colors.primary : "#9bcbfb")
+                                            : ((colors.m3onSurface) ? colors.m3onSurface : "#e3e3e3")
                                         style: Text.Outline
-                                        styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                        styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     }
 
                                     // Compact Plan Badge
@@ -328,23 +390,23 @@ Item {
                                         visible: !!modelData.plan_type
                                         implicitWidth: planText.implicitWidth + 8
                                         implicitHeight: 15
-                                        radius: (typeof Theme !== "undefined" && Theme.radiusFull) ? Theme.radiusFull : 7
+                                        radius: (theme.radiusFull) ? theme.radiusFull : 7
                                         color: isSelected 
-                                            ? Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.30)
+                                            ? Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.30)
                                             : Qt.rgba(1, 1, 1, 0.12)
 
                                         Text {
                                             id: planText
                                             anchors.centerIn: parent
                                             text: modelData.plan_type ? modelData.plan_type.replace("Google AI ", "").replace(" Plan", "") : ""
-                                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                             font.pixelSize: 9
                                             font.weight: Font.Bold
                                             color: isSelected 
-                                                ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                                : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0")
+                                                ? ((colors.primary) ? colors.primary : "#9bcbfb")
+                                                : ((colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0")
                                             style: Text.Outline
-                                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                         }
                                     }
                                 }
@@ -423,7 +485,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 12
+            spacing: (theme.spaceMedium) ? theme.spaceMedium : 12
             visible: root.currentProvider !== null
 
             // -----------------------------------------------------------------
@@ -434,13 +496,13 @@ Item {
                 Layout.preferredWidth: 520
                 Layout.minimumWidth: 460
                 Layout.fillHeight: true
-                radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard) ? Theme.radiusGlassCard : 16
+                radius: (theme.radiusGlassCard) ? theme.radiusGlassCard : 16
                 padding: 16
-                color: (typeof Colors !== "undefined" && Colors.isDarkMode)
-                    ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.06))
-                    : ((typeof Colors !== "undefined" && Colors.glassCard) ? Colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
-                border.color: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) 
-                    ? Qt.alpha(Colors.glassBorderSpecular, 0.40) 
+                color: (colors.isDarkMode)
+                    ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.06))
+                    : ((colors.glassCard) ? colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
+                border.color: (colors.glassBorderSpecular)
+                    ? Qt.alpha(colors.glassBorderSpecular, 0.40)
                     : Qt.rgba(1, 1, 1, 0.25)
 
                 ColumnLayout {
@@ -459,7 +521,7 @@ Item {
                                 : ""
                             materialIcon: root.getProviderIcon(root.currentProvider)
                             size: 24
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (colors.primary) ? colors.primary : "#9bcbfb"
                         }
 
                         ColumnLayout {
@@ -468,21 +530,21 @@ Item {
 
                             Text {
                                 text: root.currentProvider ? root.currentProvider.display_name : ""
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 14
                                 font.weight: Font.Bold
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             }
 
                             Text {
                                 text: root.getProviderDiscoverySource(root.currentProvider)
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 10
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             }
                         }
 
@@ -495,6 +557,60 @@ Item {
                             fixedHeight: 22
                             paddingHorizontal: 10
                             interactive: false
+                        }
+                    }
+
+                    // A provider that answered without quota must explain itself,
+                    // not render a blank card that looks healthy.
+                    RowLayout {
+                        id: providerErrorBannerItem
+                        objectName: "providerErrorBanner"
+                        Layout.fillWidth: true
+                        spacing: 8
+                        visible: root.hasProviderError
+
+                        MaterialIcon {
+                            text: "error"
+                            size: 14
+                            color: "#EF4444"
+                            Layout.alignment: Qt.AlignTop
+                        }
+
+                        Text {
+                            objectName: "providerErrorText"
+                            Layout.fillWidth: true
+                            text: root.providerErrorMessage
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: 11
+                            color: "#EF4444"
+                            style: Text.Outline
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    // An inactive account is a preview, not a live read.
+                    RowLayout {
+                        id: selectedAccountHintRow
+                        Layout.fillWidth: true
+                        spacing: 8
+                        visible: root.selectedAccountHasNoQuota
+
+                        MaterialIcon {
+                            text: "info"
+                            size: 14
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Switch to this account to refresh its quota."
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                            font.pixelSize: 11
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
+                            style: Text.Outline
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            wrapMode: Text.WordWrap
                         }
                     }
 
@@ -518,26 +634,26 @@ Item {
                                         if (l === "monthly") return "Monthly Limit";
                                         return modelData.label + " Limit";
                                     }
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                    color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                 }
 
                                 Item { Layout.fillWidth: true }
 
                                 Text {
                                     text: Math.round(modelData.remaining_percent) + "% Remaining"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 12
                                     font.weight: Font.Bold
                                     color: (modelData.remaining_percent < 20)
                                         ? "#EF4444"
-                                        : ((modelData.remaining_percent <= 50) ? "#F59E0B" : ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"))
+                                        : ((modelData.remaining_percent <= 50) ? "#F59E0B" : ((colors.primary) ? colors.primary : "#9bcbfb"))
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                 }
                             }
 
@@ -546,7 +662,7 @@ Item {
                                 Layout.fillWidth: true
                                 height: 8
                                 radius: 4
-                                color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
+                                color: (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
                                 border.width: 1
                                 border.color: Qt.rgba(255, 255, 255, 0.08)
 
@@ -558,13 +674,13 @@ Item {
                                     radius: 4
                                     color: (modelData.remaining_percent < 20)
                                         ? "#EF4444"
-                                        : ((modelData.remaining_percent <= 50) ? "#F59E0B" : ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"))
+                                        : ((modelData.remaining_percent <= 50) ? "#F59E0B" : ((colors.primary) ? colors.primary : "#9bcbfb"))
 
                                     Behavior on width {
                                         NumberAnimation {
-                                            duration: (typeof Theme !== "undefined") ? Theme.animExpressiveFastSpatial : 350
+                                            duration: (theme.animExpressiveFastSpatial !== undefined) ? theme.animExpressiveFastSpatial : 350
                                             easing.type: Easing.BezierSpline
-                                            easing.bezierCurve: (typeof Theme !== "undefined" && Theme.curveExpressiveFastSpatial) ? Theme.curveExpressiveFastSpatial : [0.42, 1.67, 0.21, 0.9, 1.0, 1.0]
+                                            easing.bezierCurve: (theme.curveExpressiveFastSpatial) ? theme.curveExpressiveFastSpatial : [0.42, 1.67, 0.21, 0.9, 1.0, 1.0]
                                         }
                                     }
                                 }
@@ -576,22 +692,22 @@ Item {
 
                                 Text {
                                     text: root.formatResetTime(modelData.reset_at)
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 10
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                 }
 
                                 Item { Layout.fillWidth: true }
 
                                 Text {
                                     text: Math.round(modelData.used_percent) + "% used"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 10
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                 }
                             }
                         }
@@ -608,12 +724,12 @@ Item {
 
                             Text {
                                 text: "Prompt Cache Efficiency"
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 12
                                 font.weight: Font.DemiBold
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             }
 
                             Item { Layout.fillWidth: true }
@@ -622,12 +738,12 @@ Item {
                                 text: (root.currentProvider && root.currentProvider.cache_stats)
                                     ? (root.currentProvider.cache_stats.cache_hit_rate_percent.toFixed(1) + "% Hit Rate")
                                     : ""
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 12
                                 font.weight: Font.Bold
                                 color: "#10B981"
                                 style: Text.Outline
-                                styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             }
                         }
 
@@ -635,7 +751,7 @@ Item {
                             Layout.fillWidth: true
                             height: 6
                             radius: 3
-                            color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
+                            color: (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
                             border.width: 1
                             border.color: Qt.rgba(255, 255, 255, 0.08)
 
@@ -655,11 +771,11 @@ Item {
                             text: (root.currentProvider && root.currentProvider.cache_stats)
                                 ? (root.formatTokenCount(root.currentProvider.cache_stats.cached_tokens) + " tokens saved from prompt cache")
                                 : ""
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
                     }
 
@@ -676,13 +792,13 @@ Item {
                 Layout.maximumWidth: 440
                 Layout.fillWidth: false
                 Layout.fillHeight: true
-                radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard) ? Theme.radiusGlassCard : 16
+                radius: (theme.radiusGlassCard) ? theme.radiusGlassCard : 16
                 padding: 16
-                color: (typeof Colors !== "undefined" && Colors.isDarkMode)
-                    ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.06))
-                    : ((typeof Colors !== "undefined" && Colors.glassCard) ? Colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
-                border.color: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) 
-                    ? Qt.alpha(Colors.glassBorderSpecular, 0.40) 
+                color: (colors.isDarkMode)
+                    ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.06))
+                    : ((colors.glassCard) ? colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
+                border.color: (colors.glassBorderSpecular)
+                    ? Qt.alpha(colors.glassBorderSpecular, 0.40)
                     : Qt.rgba(1, 1, 1, 0.25)
 
                 // -------------------------------------------------------------
@@ -701,17 +817,17 @@ Item {
                         MaterialIcon {
                             text: "manage_accounts"
                             size: 18
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (colors.primary) ? colors.primary : "#9bcbfb"
                         }
 
                         Text {
                             text: "Connected Profiles"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 13
                             font.weight: Font.Bold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
 
                         ActionPill {
@@ -776,17 +892,17 @@ Item {
                                 radius: 8
                                 color: isAccountActive 
                                     ? Qt.tint(
-                                        (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
-                                        Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.22)
+                                        (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
+                                        Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.22)
                                       )
                                     : (isHovered 
-                                        ? ((typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.35))
-                                        : ((typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.25) : Qt.rgba(255, 255, 255, 0.20)))
+                                        ? ((colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.35))
+                                        : ((colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.25) : Qt.rgba(255, 255, 255, 0.20)))
                                 border.width: 1
                                 border.color: isAccountActive 
-                                    ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
+                                    ? ((colors.primary) ? colors.primary : "#9bcbfb")
                                     : (isHovered 
-                                        ? ((typeof Colors !== "undefined" && Colors.glassBorderSpecular) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.25))
+                                        ? ((colors.glassBorderSpecular) ? colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.25))
                                         : Qt.rgba(1, 1, 1, 0.08))
 
                                 RowLayout {
@@ -801,7 +917,7 @@ Item {
                                         height: 22
                                         radius: 11
                                         color: isAccountActive 
-                                            ? Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.25)
+                                            ? Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.25)
                                             : Qt.rgba(1, 1, 1, 0.08)
 
                                         MaterialIcon {
@@ -809,8 +925,8 @@ Item {
                                             text: isAccountActive ? "person" : "account_circle"
                                             size: 14
                                             color: isAccountActive 
-                                                ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                                : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0")
+                                                ? ((colors.primary) ? colors.primary : "#9bcbfb")
+                                                : ((colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0")
                                         }
                                     }
 
@@ -823,14 +939,14 @@ Item {
                                             text: (root.privacyMode && !isHovered)
                                                 ? root.maskIdentity(modelData.identity || modelData.id)
                                                 : (modelData.identity || modelData.id)
-                                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                             font.pixelSize: 11
                                             font.weight: isAccountActive ? Font.Bold : Font.Normal
                                             color: isAccountActive 
-                                                ? ((typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF")
-                                                : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0")
+                                                ? ((colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF")
+                                                : ((colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0")
                                             style: Text.Outline
-                                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                             elide: Text.ElideMiddle
                                             Layout.fillWidth: true
                                         }
@@ -838,27 +954,45 @@ Item {
                                         Text {
                                             visible: !!(modelData.label && modelData.label !== modelData.identity)
                                             text: (root.privacyMode && !isHovered) ? "••••••••" : modelData.label
-                                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                             font.pixelSize: 9
                                             font.weight: Font.Normal
-                                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Qt.alpha(Colors.m3onSurfaceVariant, 0.75) : Qt.rgba(1, 1, 1, 0.5)
+                                            color: (colors.m3onSurfaceVariant) ? Qt.alpha(colors.m3onSurfaceVariant, 0.75) : Qt.rgba(1, 1, 1, 0.5)
                                             style: Text.Outline
-                                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                             elide: Text.ElideRight
                                             Layout.fillWidth: true
                                         }
                                     }
 
-                                    // Quota Preview Badge
+                                    // Quota Preview Badge. Missing values are omitted;
+                                    // they are never rendered as 0%.
                                     Text {
-                                        visible: modelData.five_hour_remaining_percent !== undefined
-                                        text: Math.round(modelData.five_hour_remaining_percent || 0) + "% · " + Math.round(modelData.weekly_remaining_percent || 0) + "%"
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        objectName: "accountQuotaText"
+                                        visible: root.hasAccountQuota(modelData)
+                                        text: root.accountQuotaText(modelData)
+                                        font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 10
                                         font.weight: Font.DemiBold
-                                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                        color: {
+                                            const windows = modelData.windows || [];
+                                            let remaining = 100.0;
+                                            for (let i = 0; i < windows.length; i++) {
+                                                if (windows[i] && windows[i].remaining_percent !== undefined)
+                                                    remaining = Math.min(remaining, windows[i].remaining_percent);
+                                            }
+                                            if (windows.length === 0) {
+                                                if (modelData.five_hour_remaining_percent !== undefined && modelData.five_hour_remaining_percent !== null)
+                                                    remaining = Math.min(remaining, modelData.five_hour_remaining_percent);
+                                                if (modelData.weekly_remaining_percent !== undefined && modelData.weekly_remaining_percent !== null)
+                                                    remaining = Math.min(remaining, modelData.weekly_remaining_percent);
+                                            }
+                                            return (remaining < 20)
+                                                ? "#EF4444"
+                                                : ((remaining <= 50) ? "#F59E0B" : ((colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"));
+                                        }
                                         style: Text.Outline
-                                        styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                        styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     }
 
                                     // Status Badge / Action
@@ -884,9 +1018,9 @@ Item {
                                 implicitWidth: tipRow.implicitWidth + 16
                                 implicitHeight: 22
                                 radius: 6
-                                color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.08, 0.09, 0.12, 0.96) : Qt.rgba(0.96, 0.96, 0.98, 0.96)
+                                color: (colors.isDarkMode) ? Qt.rgba(0.08, 0.09, 0.12, 0.96) : Qt.rgba(0.96, 0.96, 0.98, 0.96)
                                 border.width: 1
-                                border.color: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.25)
+                                border.color: (colors.glassBorderSpecular) ? colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.25)
 
                                 RowLayout {
                                     id: tipRow
@@ -896,15 +1030,15 @@ Item {
                                     MaterialIcon {
                                         text: "badge"
                                         size: 11
-                                        color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                        color: (colors.primary) ? colors.primary : "#9bcbfb"
                                     }
 
                                     Text {
                                         text: (modelData.label ? (modelData.label + " : ") : "") + (modelData.identity || modelData.id)
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 10
                                         font.weight: Font.DemiBold
-                                        color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                        color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                     }
                                 }
                             }
@@ -939,21 +1073,21 @@ Item {
 
                         Text {
                             text: "Discovered via"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
 
                         Text {
                             text: root.getProviderDiscoveryBadges(root.currentProvider)
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (colors.primary) ? colors.primary : "#9bcbfb"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
@@ -981,12 +1115,12 @@ Item {
 
                         Text {
                             text: "Session Cache Breakdown"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 13
                             font.weight: Font.Bold
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                            color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
 
                         Item { Layout.fillWidth: true }
@@ -1014,7 +1148,7 @@ Item {
                             height: 60
                             radius: 10
                             color: Qt.tint(
-                                (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
+                                (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
                                 Qt.rgba(16/255, 185/255, 129/255, 0.18)
                             )
                             border.width: 1
@@ -1027,21 +1161,21 @@ Item {
                                     text: (root.currentProvider && root.currentProvider.cache_stats)
                                         ? root.formatTokenCount(root.currentProvider.cache_stats.cached_tokens)
                                         : "0"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 15
                                     font.weight: Font.Bold
                                     color: "#10B981"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                                 Text {
                                     text: "Cached"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 10
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }
@@ -1053,7 +1187,7 @@ Item {
                             height: 60
                             radius: 10
                             color: Qt.tint(
-                                (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
+                                (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
                                 Qt.rgba(245/255, 158/255, 11/255, 0.18)
                             )
                             border.width: 1
@@ -1066,21 +1200,21 @@ Item {
                                     text: (root.currentProvider && root.currentProvider.cache_stats)
                                         ? root.formatTokenCount(root.currentProvider.cache_stats.uncached_input_tokens)
                                         : "0"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 15
                                     font.weight: Font.Bold
                                     color: "#F59E0B"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                                 Text {
                                     text: "Uncached"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 10
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }
@@ -1092,7 +1226,7 @@ Item {
                             height: 60
                             radius: 10
                             color: Qt.tint(
-                                (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
+                                (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.40) : Qt.rgba(255, 255, 255, 0.50),
                                 Qt.rgba(96/255, 165/255, 250/255, 0.18)
                             )
                             border.width: 1
@@ -1105,21 +1239,21 @@ Item {
                                     text: (root.currentProvider && root.currentProvider.cache_stats)
                                         ? root.formatTokenCount(root.currentProvider.cache_stats.output_tokens)
                                         : "0"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 15
                                     font.weight: Font.Bold
-                                    color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                    color: (colors.primary) ? colors.primary : "#9bcbfb"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                                 Text {
                                     text: "Output"
-                                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                     font.pixelSize: 10
-                                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                                     style: Text.Outline
-                                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }
@@ -1135,7 +1269,7 @@ Item {
                             Layout.fillWidth: true
                             height: 8
                             radius: 4
-                            color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
+                            color: (colors.isDarkMode) ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.12)
                             border.width: 1
                             border.color: Qt.rgba(255, 255, 255, 0.08)
 
@@ -1153,11 +1287,11 @@ Item {
 
                         Text {
                             text: "Prompt Cache Ratio: " + ((root.currentProvider && root.currentProvider.cache_stats) ? root.currentProvider.cache_stats.cache_hit_rate_percent.toFixed(1) + "%" : "0%") + " efficiency"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
                     }
 
@@ -1176,21 +1310,21 @@ Item {
 
                         Text {
                             text: "Discovered via"
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
-                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                            color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                         }
 
                         Text {
                             text: root.getProviderDiscoveryBadges(root.currentProvider)
-                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                            font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (colors.primary) ? colors.primary : "#9bcbfb"
                             style: Text.Outline
-                            styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                            styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
@@ -1205,10 +1339,10 @@ Item {
         Card {
             Layout.fillWidth: true
             Layout.preferredHeight: 140
-            radius: (typeof Theme !== "undefined" && Theme.radiusGlassCard) ? Theme.radiusGlassCard : 16
-            color: (typeof Colors !== "undefined" && Colors.isDarkMode)
-                ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"), 0.06))
-                : ((typeof Colors !== "undefined" && Colors.glassCard) ? Colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
+            radius: (theme.radiusGlassCard) ? theme.radiusGlassCard : 16
+            color: (colors.isDarkMode)
+                ? Qt.tint(Qt.rgba(0.03, 0.04, 0.07, 0.52), Qt.alpha(((colors.primary) ? colors.primary : "#9bcbfb"), 0.06))
+                : ((colors.glassCard) ? colors.glassCard : Qt.rgba(1, 1, 1, 0.50))
             visible: Boolean(!root.providersList || root.providersList.length === 0)
             padding: 20
 
@@ -1220,28 +1354,28 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     text: "cloud_off"
                     size: 32
-                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                 }
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "No AI Providers or Coding Plans Detected"
-                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                     font.pixelSize: 14
                     font.weight: Font.Bold
-                    color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                    color: (colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                     style: Text.Outline
-                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                 }
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Authenticate in CLI agents ('agy auth login' / 'pi' / 'opencode') or configure credentials in Settings."
-                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                    font.family: (theme.fontFamily) ? theme.fontFamily : "sans-serif"
                     font.pixelSize: 11
-                    color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#a0a0a0"
+                    color: (colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#a0a0a0"
                     style: Text.Outline
-                    styleColor: (typeof Colors !== "undefined" && Colors.glassTextHalo) ? Colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
+                    styleColor: (colors.glassTextHalo) ? colors.glassTextHalo : Qt.rgba(0, 0, 0, 0.62)
                 }
 
                 ActionPill {

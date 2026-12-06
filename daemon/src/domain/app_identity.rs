@@ -118,7 +118,10 @@ pub fn is_shell_owned_surface(cls: &str, app: &str, _title: &str) -> bool {
             continue;
         }
         for want in SHELL_WINDOW_CLASSES {
-            if key == want || key.starts_with(&format!("{want}.")) || key.starts_with(&format!("{want}-")) {
+            if key == want
+                || key.starts_with(&format!("{want}."))
+                || key.starts_with(&format!("{want}-"))
+            {
                 return true;
             }
         }
@@ -425,15 +428,15 @@ impl AppIdentityIndex {
         let mut dirs: Vec<PathBuf> = Vec::new();
         let home = std::env::var("HOME").unwrap_or_else(|_| "/home/user".into());
 
-        let data_home = std::env::var("XDG_DATA_HOME")
-            .unwrap_or_else(|_| format!("{}/.local/share", home));
+        let data_home =
+            std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| format!("{}/.local/share", home));
         dirs.push(PathBuf::from(&data_home).join("applications"));
 
         // Flatpak per-user exports.
         dirs.push(PathBuf::from(&data_home).join("flatpak/exports/share/applications"));
 
-        let data_dirs = std::env::var("XDG_DATA_DIRS")
-            .unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+        let data_dirs =
+            std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
         for d in data_dirs.split(':').filter(|d| !d.is_empty()) {
             dirs.push(PathBuf::from(d).join("applications"));
         }

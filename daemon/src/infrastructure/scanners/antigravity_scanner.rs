@@ -29,7 +29,8 @@ impl ToolConfigScanner for AntigravityScanner {
                 if !text.is_empty() {
                     let mut identity = None;
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-                        identity = v.get("identity")
+                        identity = v
+                            .get("identity")
                             .or_else(|| v.get("account"))
                             .or_else(|| v.get("email"))
                             .and_then(|s| s.as_str())

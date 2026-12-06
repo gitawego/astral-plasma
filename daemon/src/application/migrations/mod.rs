@@ -207,7 +207,10 @@ impl MigrationRunner {
         };
         let path = self.marker_dir.join(name);
         let tmp = self.marker_dir.join(format!(".{name}.tmp"));
-        fs::write(&tmp, format!("{}\n", serde_json::to_string_pretty(&marker)?))?;
+        fs::write(
+            &tmp,
+            format!("{}\n", serde_json::to_string_pretty(&marker)?),
+        )?;
         fs::rename(&tmp, &path)?;
         Ok(())
     }

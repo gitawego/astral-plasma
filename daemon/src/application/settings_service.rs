@@ -1,7 +1,7 @@
 use crate::domain::ports::DynResult;
 use crate::domain::system_settings::{
-    AudioPort, AudioStatus, BluetoothPort, BluetoothStatus, NetworkPort,
-    NetworkStatus, WifiAccessPoint,
+    AudioPort, AudioStatus, BluetoothPort, BluetoothStatus, NetworkPort, NetworkStatus,
+    WifiAccessPoint,
 };
 use std::sync::Arc;
 

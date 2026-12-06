@@ -134,7 +134,10 @@ pub fn aria2_args(
     // one source of truth for what the engine runs with.
     args.extend(settings.spawn_args());
     // aria2 requires the session file to exist for --input-file.
-    let _ = fs::OpenOptions::new().create(true).write(true).open(session);
+    let _ = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .open(session);
     args
 }
 
@@ -194,7 +197,11 @@ pub fn ensure_running(settings: &EngineSettings) -> DynResult<bool> {
 }
 
 /// Minimal blocking JSON-RPC client (no new deps): POST + Content-Length framing.
-pub fn rpc_call(secret: &str, method: &str, params: serde_json::Value) -> DynResult<serde_json::Value> {
+pub fn rpc_call(
+    secret: &str,
+    method: &str,
+    params: serde_json::Value,
+) -> DynResult<serde_json::Value> {
     let mut full_params = vec![serde_json::Value::String(format!("token:{}", secret))];
     match params {
         serde_json::Value::Array(mut a) => full_params.append(&mut a),
@@ -226,7 +233,10 @@ pub fn rpc_call(secret: &str, method: &str, params: serde_json::Value) -> DynRes
     if let Some(err) = val.get("error") {
         return Err(format!("aria2 rpc {} failed: {}", method, err).into());
     }
-    Ok(val.get("result").cloned().unwrap_or(serde_json::Value::Null))
+    Ok(val
+        .get("result")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null))
 }
 
 fn rpc_ping(secret: &str) -> DynResult<()> {
@@ -237,8 +247,14 @@ fn rpc_ping(secret: &str) -> DynResult<()> {
 /// Fetches active + waiting + stopped tasks with the fields the QML rows need.
 pub fn fetch_all(secret: &str) -> DynResult<Vec<serde_json::Value>> {
     let keys = serde_json::json!([
-        "gid", "status", "totalLength", "completedLength", "downloadSpeed",
-        "dir", "files", "errorCode"
+        "gid",
+        "status",
+        "totalLength",
+        "completedLength",
+        "downloadSpeed",
+        "dir",
+        "files",
+        "errorCode"
     ]);
     let mut out = Vec::new();
     for method in ["tellActive", "tellWaiting", "tellStopped"] {
@@ -277,7 +293,12 @@ pub fn fetch_all(secret: &str) -> DynResult<Vec<serde_json::Value>> {
 }
 
 /// Adds one URL with per-add options; returns the new gid.
-pub fn add_uri(secret: &str, url: &str, opts: &NewDownloadOptions, position: Option<u32>) -> DynResult<String> {
+pub fn add_uri(
+    secret: &str,
+    url: &str,
+    opts: &NewDownloadOptions,
+    position: Option<u32>,
+) -> DynResult<String> {
     let mut params = vec![
         serde_json::Value::Array(vec![serde_json::Value::String(url.to_string())]),
         serde_json::Value::Object(opts.to_rpc_map()),
@@ -311,17 +332,17 @@ pub fn change_options(
 
 /// Single-gid control verbs.
 pub fn control(secret: &str, verb: &str, gid: &str) -> DynResult<serde_json::Value> {
-    rpc_call(
-        secret,
-        verb,
-        serde_json::json!([gid]),
-    )
+    rpc_call(secret, verb, serde_json::json!([gid]))
 }
 
 /// Retry a failed download: re-add the first URI, then drop the old result
 /// (AriaNg `retryTask` pattern).
 pub fn retry(secret: &str, gid: &str, opts: &NewDownloadOptions) -> DynResult<String> {
-    let status = rpc_call(secret, "tellStatus", serde_json::json!([gid, ["files", "dir"]]))?;
+    let status = rpc_call(
+        secret,
+        "tellStatus",
+        serde_json::json!([gid, ["files", "dir"]]),
+    )?;
     let uri = status
         .get("files")
         .and_then(|f| f.as_array())
@@ -431,7 +452,10 @@ pub fn scan_download_directory(dir: &std::path::Path) -> Vec<DownloadTask> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs());
 
-        let gid = format!("file-{:016x}", fnv1a_hash(&format!("{}/{}", dir_str, file_name)));
+        let gid = format!(
+            "file-{:016x}",
+            fnv1a_hash(&format!("{}/{}", dir_str, file_name))
+        );
 
         tasks.push(DownloadTask {
             gid,
@@ -489,7 +513,9 @@ fn probe_aria2_cached() -> (bool, Option<String>) {
         .ok();
     let (installed, version) = match output {
         Some(out) if out.status.success() => {
-            let ver = crate::domain::downloads::parse_aria2_version(&String::from_utf8_lossy(&out.stdout));
+            let ver = crate::domain::downloads::parse_aria2_version(&String::from_utf8_lossy(
+                &out.stdout,
+            ));
             (true, ver)
         }
         _ => (false, None),
@@ -573,5 +599,3 @@ pub fn aria2_install_command() -> String {
     })
     .clone()
 }
-
-

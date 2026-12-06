@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
 import "motion"
-import "../theme"
-import "../config"
+import "../tokens"
+import "../Host"
 
 // Top-right aggregate download progress effect (D10–D15): the symmetric mirror of
 // MatrixBorderEffect (bottom-right AI), featuring progression of total download,
@@ -481,9 +481,9 @@ Item {
                 property bool hovered: false
 
                 function openDownloads() {
-                    if (typeof Config === "undefined") return;
-                    Config.activeDashboardTab = "downloads";
-                    Config.dashboardVisible = true;
+                    if (typeof KernelSettings === "undefined") return;
+                    KernelSettings.activeDashboardTab = "downloads";
+                    KernelSettings.dashboardVisible = true;
                 }
 
                 Rectangle {

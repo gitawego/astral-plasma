@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import "../config"
+import "../Host"
 import "./archetypes"
 
 Singleton {
@@ -25,8 +25,8 @@ Singleton {
 
     // Active archetype name (reactively bound to Config)
     readonly property string archetypeName: {
-        if (typeof Config !== "undefined" && Config.themeArchetype) {
-            return Config.themeArchetype;
+        if (typeof KernelSettings !== "undefined" && KernelSettings.themeArchetype) {
+            return KernelSettings.themeArchetype;
         }
         return "liquid_glass";
     }
@@ -61,11 +61,11 @@ Singleton {
     }
 
     // Corner radius multiplier from user configuration (default 20px -> scale 1.0)
-    readonly property int userCornerRadius: (typeof Config !== "undefined" && Config.themeCornerRadius !== undefined) ? Config.themeCornerRadius : 20
+    readonly property int userCornerRadius: (typeof KernelSettings !== "undefined" && KernelSettings.themeCornerRadius !== undefined) ? KernelSettings.themeCornerRadius : 20
     readonly property real cornerRadiusScale: Math.max(0.2, root.userCornerRadius / 20.0)
 
     // Blur & Specular intensity multiplier from user configuration (default 0.85 -> scale 1.0)
-    readonly property real blurStrength: (typeof Config !== "undefined" && Config.themeBlurStrength !== undefined) ? Config.themeBlurStrength : 0.85
+    readonly property real blurStrength: (typeof KernelSettings !== "undefined" && KernelSettings.themeBlurStrength !== undefined) ? KernelSettings.themeBlurStrength : 0.85
     readonly property real blurStrengthScale: Math.max(0.1, root.blurStrength / 0.85)
 
     // =========================================================================

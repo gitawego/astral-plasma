@@ -505,6 +505,9 @@ async fn a_port_already_in_use_is_named_not_silently_replaced() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("already in use"), "got: {error}");
-    assert!(error.contains(&port.to_string()), "the sentence names the port: {error}");
+    assert!(
+        error.contains(&port.to_string()),
+        "the sentence names the port: {error}"
+    );
     assert!(error.contains("--port"), "and the way out: {error}");
 }

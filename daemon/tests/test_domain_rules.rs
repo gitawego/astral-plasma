@@ -18,7 +18,10 @@ fn test_identity_is_never_attributed_to_another_application() {
     // A class that merely contains a known word must not borrow that app's
     // identity: no built-in table exists to do so any more.
     let meta = resolve_window_meta("网易云音乐", "netease-cloud-music", "cloudmusic", "");
-    assert_eq!(meta.app_id, "cloudmusic", "the reported app id is the identity");
+    assert_eq!(
+        meta.app_id, "cloudmusic",
+        "the reported app id is the identity"
+    );
     assert_eq!(meta.icon_name, "cloudmusic");
     assert_eq!(meta.material_icon, "window");
 }
@@ -26,7 +29,10 @@ fn test_identity_is_never_attributed_to_another_application() {
 #[test]
 fn test_reverse_dns_class_uses_its_own_identity() {
     let meta = resolve_window_meta("ghostty", "com.mitchellh.ghostty", "ghostty", "");
-    assert_eq!(meta.app_id, "ghostty", "the reported app id is the identity");
+    assert_eq!(
+        meta.app_id, "ghostty",
+        "the reported app id is the identity"
+    );
     assert_eq!(meta.icon_name, "ghostty");
 }
 
@@ -91,7 +97,8 @@ Cached:          7000000 kB
 
 #[test]
 fn test_workspace_regex_parser() {
-    let kwin_legacy = r#"[Argument: a(uss) {(0, "uuid-one", "Desktop 1"), (1, "uuid-two", "Desktop 2")}]"#;
+    let kwin_legacy =
+        r#"[Argument: a(uss) {(0, "uuid-one", "Desktop 1"), (1, "uuid-two", "Desktop 2")}]"#;
     let desktops = parse_kwin_desktops(kwin_legacy, "uuid-one");
     assert_eq!(desktops.len(), 2);
     assert_eq!(desktops[0].index, 0);
@@ -153,10 +160,16 @@ fn test_tray_error_filtering_rules() {
         if item_id.is_empty() && item_title.is_empty() && item_icon.is_empty() {
             return false;
         }
-        if item_id.starts_with("Error:") || item_title.starts_with("Error:") || item_icon.starts_with("Error:") {
+        if item_id.starts_with("Error:")
+            || item_title.starts_with("Error:")
+            || item_icon.starts_with("Error:")
+        {
             return false;
         }
-        if item_id.chars().all(|c| c.is_ascii_digit()) && item_icon.is_empty() && item_title.is_empty() {
+        if item_id.chars().all(|c| c.is_ascii_digit())
+            && item_icon.is_empty()
+            && item_title.is_empty()
+        {
             return false;
         }
         true
@@ -177,9 +190,21 @@ fn test_tray_error_filtering_rules() {
 
     // Valid real items must be accepted
     assert!(is_valid_sni("Fcitx", "input-keyboard", "Input Method"));
-    assert!(is_valid_sni("Cachy-Update", "cachy-update-blue", "Cachy-Update"));
-    assert!(is_valid_sni("trayid62821", "dev.lizardbyte.app.Sunshine-tray", "sunshine"));
-    assert!(is_valid_sni("dropbox-client-7074", "dropboxstatus-idle", "dropbox"));
+    assert!(is_valid_sni(
+        "Cachy-Update",
+        "cachy-update-blue",
+        "Cachy-Update"
+    ));
+    assert!(is_valid_sni(
+        "trayid62821",
+        "dev.lizardbyte.app.Sunshine-tray",
+        "sunshine"
+    ));
+    assert!(is_valid_sni(
+        "dropbox-client-7074",
+        "dropboxstatus-idle",
+        "dropbox"
+    ));
     assert!(is_valid_sni("Antigravity_status_icon_1", "", "Antigravity"));
     assert!(is_valid_sni("Antigravity_status_icon_1", "antigravity", ""));
 }
@@ -218,12 +243,8 @@ fn test_tray_item_resolves_stem_and_title_from_identity_index() {
 
     // When SNI id has a suffix like ZCode_status_icon_1 and no wire icon,
     // it resolves to the real installed app's icon and material glyph:
-    let (title, icon, m_icon) = TrayAdapter::resolve_tray_meta_with(
-        Some(&index),
-        "ZCode_status_icon_1",
-        "ZCode",
-        "",
-    );
+    let (title, icon, m_icon) =
+        TrayAdapter::resolve_tray_meta_with(Some(&index), "ZCode_status_icon_1", "ZCode", "");
     assert_eq!(title, "ZCode");
     assert_eq!(icon, "zcode");
     assert_eq!(m_icon, "code");
@@ -245,12 +266,24 @@ fn test_tray_item_resolves_stem_and_title_from_identity_index() {
 fn test_kwin_watcher_dbus_casing() {
     let script = astral_plasma::application::watch_events::get_kwin_watcher_script();
     // Must call WindowActivated with capital W to match zbus default CamelCase
-    assert!(script.contains(r#""WindowActivated""#), "Script must call WindowActivated (capital W)");
-    assert!(!script.contains(r#""windowActivated""#), "Script must NOT call windowActivated (lowercase w)");
+    assert!(
+        script.contains(r#""WindowActivated""#),
+        "Script must call WindowActivated (capital W)"
+    );
+    assert!(
+        !script.contains(r#""windowActivated""#),
+        "Script must NOT call windowActivated (lowercase w)"
+    );
 
     // Must call UpdateWindowList with capital U to match zbus default CamelCase
-    assert!(script.contains(r#""UpdateWindowList""#), "Script must call UpdateWindowList (capital U)");
-    assert!(!script.contains(r#""updateWindowList""#), "Script must NOT call updateWindowList (lowercase u)");
+    assert!(
+        script.contains(r#""UpdateWindowList""#),
+        "Script must call UpdateWindowList (capital U)"
+    );
+    assert!(
+        !script.contains(r#""updateWindowList""#),
+        "Script must NOT call updateWindowList (lowercase u)"
+    );
 }
 
 #[test]
@@ -284,20 +317,25 @@ fn shell_toplevels_can_be_activated_by_caption() {
     assert!(script.contains(r#"var target = "Astral Downloads";"#));
     assert!(script.contains("w.caption"));
     assert!(script.contains("workspace.activeWindow = w"));
-    assert!(script.contains(r#""WindowActivated""#),
-        "caption activation must report itself to the watcher like the UUID path");
+    assert!(
+        script.contains(r#""WindowActivated""#),
+        "caption activation must report itself to the watcher like the UUID path"
+    );
 
     // A title with a quote must not break out of the script string.
     let quoted = activate_title_script("Say \"hi\"");
-    assert!(quoted.contains(r#"Say \"hi\""#), "the title must be JSON-escaped");
+    assert!(
+        quoted.contains(r#"Say \"hi\""#),
+        "the title must be JSON-escaped"
+    );
 }
 
 #[test]
 fn test_workspace_control_use_case() {
-    use std::sync::Mutex;
-    use astral_plasma::domain::ports::{DynResult, WorkspacePort};
-    use astral_plasma::domain::model::Desktop;
     use astral_plasma::application::workspace_control::WorkspaceControlUseCase;
+    use astral_plasma::domain::model::Desktop;
+    use astral_plasma::domain::ports::{DynResult, WorkspacePort};
+    use std::sync::Mutex;
 
     struct MockWorkspacePort {
         switched_to: Mutex<Option<String>>,
@@ -306,10 +344,24 @@ fn test_workspace_control_use_case() {
 
     impl WorkspacePort for MockWorkspacePort {
         fn query_desktops(&self) -> DynResult<(String, u32, Vec<Desktop>)> {
-            Ok(("desktop-1".to_string(), 2, vec![
-                Desktop { id: "desktop-1".to_string(), name: "Workspace 1".to_string(), index: 0, active: true },
-                Desktop { id: "desktop-2".to_string(), name: "Workspace 2".to_string(), index: 1, active: false },
-            ]))
+            Ok((
+                "desktop-1".to_string(),
+                2,
+                vec![
+                    Desktop {
+                        id: "desktop-1".to_string(),
+                        name: "Workspace 1".to_string(),
+                        index: 0,
+                        active: true,
+                    },
+                    Desktop {
+                        id: "desktop-2".to_string(),
+                        name: "Workspace 2".to_string(),
+                        index: 1,
+                        active: false,
+                    },
+                ],
+            ))
         }
         fn switch_to(&self, id: &str) -> DynResult<()> {
             *self.switched_to.lock().unwrap() = Some(id.to_string());
@@ -516,7 +568,11 @@ fn test_power_session_confirmation_rules() {
             "logout" | "restart" | "shutdown" => true,
             _ => false,
         };
-        assert!(requires_confirmation, "Action '{}' must require confirmation dialog", action);
+        assert!(
+            requires_confirmation,
+            "Action '{}' must require confirmation dialog",
+            action
+        );
     }
 
     // Non-destructive actions do not require confirmation
@@ -526,7 +582,11 @@ fn test_power_session_confirmation_rules() {
             "logout" | "restart" | "shutdown" => true,
             _ => false,
         };
-        assert!(!requires_confirmation, "Action '{}' should not require confirmation", action);
+        assert!(
+            !requires_confirmation,
+            "Action '{}' should not require confirmation",
+            action
+        );
     }
 }
 
@@ -536,14 +596,23 @@ fn test_tray_metadata_resolution() {
 
     // The SNI's own metadata is authoritative: no keyword mapping decides what
     // an item is called or which icon it uses.
-    let (title, icon, m_icon) = TrayAdapter::resolve_tray_meta("Strawberry Music Player", "Strawberry Music Player", "");
+    let (title, icon, m_icon) =
+        TrayAdapter::resolve_tray_meta("Strawberry Music Player", "Strawberry Music Player", "");
     assert_eq!(title, "Strawberry Music Player");
     assert_eq!(icon, "");
     assert_eq!(m_icon, "circle");
-    assert!(!icon.contains(' '), "Icon name must never contain spaces: got '{}'", icon);
+    assert!(
+        !icon.contains(' '),
+        "Icon name must never contain spaces: got '{}'",
+        icon
+    );
 
     // A pre-resolved file:// icon passes through untouched.
-    let (title, icon, m_icon) = TrayAdapter::resolve_tray_meta("Strawberry Music Player", "Strawberry Music Player", "file:///tmp/astral_plasma_tray/test.png");
+    let (title, icon, m_icon) = TrayAdapter::resolve_tray_meta(
+        "Strawberry Music Player",
+        "Strawberry Music Player",
+        "file:///tmp/astral_plasma_tray/test.png",
+    );
     assert_eq!(title, "Strawberry Music Player");
     assert_eq!(icon, "file:///tmp/astral_plasma_tray/test.png");
     assert_eq!(m_icon, "circle");
@@ -617,7 +686,6 @@ fn test_wine_media_coords() {
     assert_eq!(cy2, 0);
 }
 
-
 #[tokio::test]
 async fn test_pause_other_mpris_players() {
     use astral_plasma::application::wine_mpris::pause_other_mpris_players;
@@ -630,7 +698,8 @@ fn test_tray_xembed_rules() {
     use astral_plasma::infrastructure::tray_adapter::TrayAdapter;
 
     // The item's own title and icon are used as published.
-    let (title, icon, m_icon) = TrayAdapter::resolve_tray_meta("cloudmusic", "NetEase Cloud Music", "file:///tmp/tray.png");
+    let (title, icon, m_icon) =
+        TrayAdapter::resolve_tray_meta("cloudmusic", "NetEase Cloud Music", "file:///tmp/tray.png");
     assert_eq!(title, "NetEase Cloud Music");
     assert_eq!(icon, "file:///tmp/tray.png");
     assert_eq!(m_icon, "circle");
@@ -663,18 +732,32 @@ fn test_synthetic_tray_menu_nested_structure() {
     assert!(!items.is_empty(), "Synthetic menu must contain items");
 
     // Must contain nested submenus
-    let has_nested = items.iter().any(|it| it.has_submenu && !it.children.is_empty());
-    assert!(has_nested, "Synthetic menu must contain nested submenus with children like CachyOS updater");
+    let has_nested = items
+        .iter()
+        .any(|it| it.has_submenu && !it.children.is_empty());
+    assert!(
+        has_nested,
+        "Synthetic menu must contain nested submenus with children like CachyOS updater"
+    );
 
     // Check specific submenus
     let window_opt = items.iter().find(|it| it.label.contains("Window"));
     assert!(window_opt.is_some(), "Must contain Window Options submenu");
     let win_children = &window_opt.unwrap().children;
-    assert!(win_children.iter().any(|c| c.id == 1004), "Must contain Activate option (1004)");
-    assert!(win_children.iter().any(|c| c.id == 1005), "Must contain ContextMenu option (1005)");
+    assert!(
+        win_children.iter().any(|c| c.id == 1004),
+        "Must contain Activate option (1004)"
+    );
+    assert!(
+        win_children.iter().any(|c| c.id == 1005),
+        "Must contain ContextMenu option (1005)"
+    );
 
     // Must contain exit action
-    assert!(items.iter().any(|it| it.id == 1006), "Must contain Exit action (1006)");
+    assert!(
+        items.iter().any(|it| it.id == 1006),
+        "Must contain Exit action (1006)"
+    );
 }
 
 #[test]
@@ -685,6 +768,3 @@ fn test_synthetic_tray_click_actions() {
     let _ = TrayAdapter::click_synthetic_item(":1.2122", 1001);
     let _ = TrayAdapter::click_synthetic_item(":1.2122", 1004);
 }
-
-
-

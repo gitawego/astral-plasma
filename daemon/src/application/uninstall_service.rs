@@ -127,7 +127,11 @@ pub fn uninstall(
     }
     for dir in [
         paths.data_dir.join(branding::STAGED_PACKAGE_SUBDIR),
-        paths.data_dir.join(format!("{}{}", branding::PACKAGE_SUBDIR, branding::PREV_SUFFIX)),
+        paths.data_dir.join(format!(
+            "{}{}",
+            branding::PACKAGE_SUBDIR,
+            branding::PREV_SUFFIX
+        )),
         paths.data_dir.join(branding::PACKAGE_SUBDIR),
     ] {
         remove_dir(&dir, &mut report)?;
@@ -200,7 +204,9 @@ pub fn uninstall(
     if keep_settings {
         for path in [&paths.config_dir, &paths.cache_dir] {
             if path.exists() {
-                report.kept.push(format!("{} (pass --purge to remove)", path.display()));
+                report
+                    .kept
+                    .push(format!("{} (pass --purge to remove)", path.display()));
             }
         }
     } else {
@@ -259,7 +265,11 @@ fn remove_dir_if_empty(path: &Path, report: &mut UninstallReport) -> DynResult<(
     Ok(())
 }
 
-fn remove_prefixed_entries(dir: &Path, prefix: &str, report: &mut UninstallReport) -> DynResult<()> {
+fn remove_prefixed_entries(
+    dir: &Path,
+    prefix: &str,
+    report: &mut UninstallReport,
+) -> DynResult<()> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),

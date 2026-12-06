@@ -81,12 +81,16 @@ fn check_voice_engine() -> DependencyCheck {
             messages.push("whisper.cpp engine available for local voice input".to_string());
         }
         None => {
-            messages.push("whisper.cpp not found (voice input will remain unavailable)".to_string());
+            messages
+                .push("whisper.cpp not found (voice input will remain unavailable)".to_string());
             recommendations.push(format!(
                 "Install the engine: {}",
                 crate::application::voice_service::VoiceService::local()
                     .engine_install_command()
-                    .unwrap_or_else(|| "build whisper.cpp from source: https://github.com/ggml-org/whisper.cpp".to_string())
+                    .unwrap_or_else(|| {
+                        "build whisper.cpp from source: https://github.com/ggml-org/whisper.cpp"
+                            .to_string()
+                    })
             ));
         }
     }
@@ -122,14 +126,15 @@ fn check_voice_engine() -> DependencyCheck {
             messages.push("GPU acceleration and llama.cpp context-polish available".to_string());
         } else if has_gpu {
             messages.push("GPU detected, but ggml-cuda and llama-cpp are not installed (running in slower CPU mode)".to_string());
-            if let Some(cmd) = crate::application::voice_service::VoiceService::local().gpu_install_command() {
+            if let Some(cmd) =
+                crate::application::voice_service::VoiceService::local().gpu_install_command()
+            {
                 recommendations.push(format!(
                     "Accelerate realtime dictation & context polish with your GPU: {cmd}"
                 ));
             }
         }
     }
-
 
     // Input gain staging (audit §4.1): flag a saturated ALSA capture path.
     // Warn-only: never rewrites mixer controls. Absent `amixer` means "unknown",
@@ -147,14 +152,19 @@ fn check_voice_engine() -> DependencyCheck {
         && crate::infrastructure::whisper_stt_adapter::resolve_model_file(&settings.model).is_some()
         && crate::domain::voice::resolve_vad_model_file().is_none()
     {
-        messages.push("neural voice detection (Silero VAD) is not installed; energy fallback active".to_string());
+        messages.push(
+            "neural voice detection (Silero VAD) is not installed; energy fallback active"
+                .to_string(),
+        );
         recommendations.push(
-            "Install it for noise-robust endpointing: astral-plasma voice install-vad-model".to_string(),
+            "Install it for noise-robust endpointing: astral-plasma voice install-vad-model"
+                .to_string(),
         );
     }
 
     let ready = installed
-        && crate::infrastructure::whisper_stt_adapter::resolve_model_file(&settings.model).is_some()
+        && crate::infrastructure::whisper_stt_adapter::resolve_model_file(&settings.model)
+            .is_some()
         && crate::infrastructure::whisper_stt_adapter::has_audio_source();
 
     DependencyCheck {
@@ -192,7 +202,11 @@ fn check_voice_engine() -> DependencyCheck {
 /// hard clipping). Returns `None` when `amixer` is absent, the controls do not
 /// exist, or levels parse healthy — unknown is not a warning.
 fn check_mic_gain() -> Option<String> {
-    let out = Command::new("amixer").arg("sget").arg("Capture").output().ok()?;
+    let out = Command::new("amixer")
+        .arg("sget")
+        .arg("Capture")
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -209,7 +223,11 @@ fn check_mic_gain() -> Option<String> {
     if !maxed {
         return None;
     }
-    let boost = Command::new("amixer").arg("sget").arg("Internal Mic Boost").output().ok()?;
+    let boost = Command::new("amixer")
+        .arg("sget")
+        .arg("Internal Mic Boost")
+        .output()
+        .ok()?;
     if !boost.status.success() {
         return None;
     }
@@ -342,7 +360,10 @@ fn check_quickshell() -> DependencyCheck {
             required_version: Some("0.3.0".to_string()),
             binary_path: None,
             message: "Quickshell binary not found in PATH".to_string(),
-            recommendation: Some("Install Quickshell: sudo pacman -S quickshell (or yay -S quickshell-git)".to_string()),
+            recommendation: Some(
+                "Install Quickshell: sudo pacman -S quickshell (or yay -S quickshell-git)"
+                    .to_string(),
+            ),
         }
     }
 }
@@ -407,20 +428,27 @@ fn check_desktop_environment() -> DependencyCheck {
     let is_wayland = session.to_lowercase() == "wayland";
 
     // 1. Check Hyprland / Omarchy
-    if crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::Hyprland
+    if crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::Hyprland
         || env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok()
-        || which("Hyprland").is_some() && env::var("XDG_CURRENT_DESKTOP").map(|d| d.to_lowercase().contains("hyprland")).unwrap_or(false)
+        || which("Hyprland").is_some()
+            && env::var("XDG_CURRENT_DESKTOP")
+                .map(|d| d.to_lowercase().contains("hyprland"))
+                .unwrap_or(false)
     {
         let hypr_path = which("Hyprland");
         let hypr_ver = hypr_path.as_ref().and_then(|p| {
-            version_command(p).output().ok().and_then(|o| {
-                extract_version(&String::from_utf8_lossy(&o.stdout))
-            })
+            version_command(p)
+                .output()
+                .ok()
+                .and_then(|o| extract_version(&String::from_utf8_lossy(&o.stdout)))
         });
 
         let profile = crate::infrastructure::desktop_factory::detect_profile();
         let env_label = match profile {
-            crate::infrastructure::desktop_factory::EnvironmentProfile::Omarchy => "Omarchy (Hosted on Hyprland)",
+            crate::infrastructure::desktop_factory::EnvironmentProfile::Omarchy => {
+                "Omarchy (Hosted on Hyprland)"
+            }
             _ => "Hyprland",
         };
 
@@ -449,7 +477,11 @@ fn check_desktop_environment() -> DependencyCheck {
             format!("KDE Plasma & KWin active under {} (Wayland recommended for native liquid glass blur)", session)
         };
 
-        let status = if is_wayland { CheckStatus::Pass } else { CheckStatus::Warning };
+        let status = if is_wayland {
+            CheckStatus::Pass
+        } else {
+            CheckStatus::Warning
+        };
 
         DependencyCheck {
             name: "KDE Plasma & KWin".to_string(),
@@ -462,7 +494,10 @@ fn check_desktop_environment() -> DependencyCheck {
             binary_path: kwin_path,
             message: msg,
             recommendation: if !is_wayland {
-                Some("Log in via a Wayland session for optimal hardware blur and gesture support".to_string())
+                Some(
+                    "Log in via a Wayland session for optimal hardware blur and gesture support"
+                        .to_string(),
+                )
             } else {
                 None
             },
@@ -477,14 +512,20 @@ fn check_desktop_environment() -> DependencyCheck {
             detected_version: None,
             required_version: Some("6.0.0".to_string()),
             binary_path: None,
-            message: format!("Session type: {}. Neither KWin, plasmashell, nor Hyprland was detected", session),
-            recommendation: Some("Astral Plasma supports KDE Plasma 6 (KWin) and Hyprland / Omarchy".to_string()),
+            message: format!(
+                "Session type: {}. Neither KWin, plasmashell, nor Hyprland was detected",
+                session
+            ),
+            recommendation: Some(
+                "Astral Plasma supports KDE Plasma 6 (KWin) and Hyprland / Omarchy".to_string(),
+            ),
         }
     }
 }
 
 fn check_qdbus() -> DependencyCheck {
-    let is_hyprland = crate::infrastructure::desktop_factory::detect_compositor() == crate::infrastructure::desktop_factory::CompositorKind::Hyprland;
+    let is_hyprland = crate::infrastructure::desktop_factory::detect_compositor()
+        == crate::infrastructure::desktop_factory::CompositorKind::Hyprland;
     let path = which("qdbus6").or_else(|| which("qdbus"));
     if let Some(p) = path {
         DependencyCheck {
@@ -504,17 +545,26 @@ fn check_qdbus() -> DependencyCheck {
             name: "DBus Utility (qdbus6)".to_string(),
             category: "IPC & Audio Subsystem".to_string(),
             required: !is_hyprland,
-            status: if is_hyprland { CheckStatus::Pass } else { CheckStatus::Fail },
+            status: if is_hyprland {
+                CheckStatus::Pass
+            } else {
+                CheckStatus::Fail
+            },
             installed: false,
             detected_version: None,
             required_version: None,
             binary_path: None,
             message: if is_hyprland {
-                "qdbus6 not found (optional on Hyprland: native UNIX domain socket IPC is active)".to_string()
+                "qdbus6 not found (optional on Hyprland: native UNIX domain socket IPC is active)"
+                    .to_string()
             } else {
                 "Neither qdbus6 nor qdbus was found in PATH".to_string()
             },
-            recommendation: if is_hyprland { None } else { Some("Install Qt6 DBus tools: sudo pacman -S qt6-tools".to_string()) },
+            recommendation: if is_hyprland {
+                None
+            } else {
+                Some("Install Qt6 DBus tools: sudo pacman -S qt6-tools".to_string())
+            },
         }
     }
 }
@@ -536,7 +586,8 @@ fn check_pipewire() -> DependencyCheck {
             detected_version: ver,
             required_version: Some("1.0.0".to_string()),
             binary_path: Some(p.clone()),
-            message: "PipeWire audio capture available for real-time visualizer spectrum".to_string(),
+            message: "PipeWire audio capture available for real-time visualizer spectrum"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -550,7 +601,9 @@ fn check_pipewire() -> DependencyCheck {
             required_version: Some("1.0.0".to_string()),
             binary_path: None,
             message: "pw-record not found (audio visualizer will remain dormant)".to_string(),
-            recommendation: Some("Install pipewire-audio-tools: sudo pacman -S pipewire".to_string()),
+            recommendation: Some(
+                "Install pipewire-audio-tools: sudo pacman -S pipewire".to_string(),
+            ),
         }
     }
 }
@@ -572,7 +625,8 @@ fn check_matugen() -> DependencyCheck {
             detected_version: ver,
             required_version: Some("2.0.0".to_string()),
             binary_path: Some(p.clone()),
-            message: "matugen available for automatic Material You wallpaper palette generation".to_string(),
+            message: "matugen available for automatic Material You wallpaper palette generation"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -603,7 +657,8 @@ fn check_powerprofiles() -> DependencyCheck {
             detected_version: None,
             required_version: None,
             binary_path: Some(p),
-            message: "powerprofilesctl available for switching performance/saver battery profiles".to_string(),
+            message: "powerprofilesctl available for switching performance/saver battery profiles"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -616,8 +671,11 @@ fn check_powerprofiles() -> DependencyCheck {
             detected_version: None,
             required_version: None,
             binary_path: None,
-            message: "powerprofilesctl not found (battery popout will display static profile)".to_string(),
-            recommendation: Some("Install power-profiles-daemon: sudo pacman -S power-profiles-daemon".to_string()),
+            message: "powerprofilesctl not found (battery popout will display static profile)"
+                .to_string(),
+            recommendation: Some(
+                "Install power-profiles-daemon: sudo pacman -S power-profiles-daemon".to_string(),
+            ),
         }
     }
 }
@@ -634,7 +692,8 @@ fn check_fcitx5() -> DependencyCheck {
             detected_version: None,
             required_version: None,
             binary_path: Some(p),
-            message: "fcitx5-remote available for active IME state management (Rime / English)".to_string(),
+            message: "fcitx5-remote available for active IME state management (Rime / English)"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -647,7 +706,8 @@ fn check_fcitx5() -> DependencyCheck {
             detected_version: None,
             required_version: None,
             binary_path: None,
-            message: "fcitx5-remote not found (only relevant if using Fcitx5 / Rime IME)".to_string(),
+            message: "fcitx5-remote not found (only relevant if using Fcitx5 / Rime IME)"
+                .to_string(),
             recommendation: None,
         }
     }
@@ -670,7 +730,8 @@ fn check_spectacle() -> DependencyCheck {
             detected_version: ver,
             required_version: None,
             binary_path: Some(p.clone()),
-            message: "spectacle available for screenshot capture and diagnostic auditing".to_string(),
+            message: "spectacle available for screenshot capture and diagnostic auditing"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -702,7 +763,9 @@ fn which(bin: &str) -> Option<String> {
 
 fn extract_version(text: &str) -> Option<String> {
     let re = regex::Regex::new(r"([0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9a-zA-Z\.]+)*)").ok()?;
-    re.captures(text).and_then(|c| c.get(1)).map(|m| m.as_str().to_string())
+    re.captures(text)
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
 }
 
 /// Reports which source the dashboard's GPU percentage comes from.
@@ -735,7 +798,11 @@ fn check_gpu_counters() -> DependencyCheck {
                 .to_string(),
             None,
         ),
-        _ => (CheckStatus::Pass, format!("GPU utilisation from {}", source.label()), None),
+        _ => (
+            CheckStatus::Pass,
+            format!("GPU utilisation from {}", source.label()),
+            None,
+        ),
     };
 
     DependencyCheck {
@@ -773,7 +840,8 @@ fn check_aria2() -> DependencyCheck {
             detected_version: ver,
             required_version: None,
             binary_path: Some(p.clone()),
-            message: "aria2c available for background downloads and dashboard downloads tab".to_string(),
+            message: "aria2c available for background downloads and dashboard downloads tab"
+                .to_string(),
             recommendation: None,
         }
     } else {
@@ -786,7 +854,8 @@ fn check_aria2() -> DependencyCheck {
             detected_version: None,
             required_version: None,
             binary_path: None,
-            message: "aria2c not found (downloads tab will operate in history-only mode)".to_string(),
+            message: "aria2c not found (downloads tab will operate in history-only mode)"
+                .to_string(),
             recommendation: Some(format!("Install aria2: {}", install_cmd)),
         }
     }
@@ -846,7 +915,11 @@ pub fn check_pi_harness(pi: Option<std::path::PathBuf>) -> DependencyCheck {
         name: "Pi Agent (AI Copilot harness)".to_string(),
         category: "Optional Enhancements".to_string(),
         required: false,
-        status: if current { CheckStatus::Pass } else { CheckStatus::Warning },
+        status: if current {
+            CheckStatus::Pass
+        } else {
+            CheckStatus::Warning
+        },
         installed: true,
         detected_version: version,
         required_version: Some(PI_MIN_VERSION.to_string()),

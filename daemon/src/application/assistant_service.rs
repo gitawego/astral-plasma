@@ -108,7 +108,10 @@ impl AssistantService {
 
     /// [`Self::update_harness`] against a specific binary (tests, or a pi found
     /// outside `PATH`).
-    pub fn update_harness_with(pi: Option<&Path>, target: PiUpdateTarget) -> Result<PiUpdateReport, String> {
+    pub fn update_harness_with(
+        pi: Option<&Path>,
+        target: PiUpdateTarget,
+    ) -> Result<PiUpdateReport, String> {
         let Some(bin) = pi else {
             return Err(
                 "pi is not installed. Install it with: npm install -g @earendil-works/pi-coding-agent"
@@ -135,7 +138,11 @@ impl AssistantService {
                 "`pi update {}` failed ({}): {}",
                 pi_update_argv(target).join(" "),
                 output.status,
-                if text.is_empty() { "no output" } else { text.as_str() }
+                if text.is_empty() {
+                    "no output"
+                } else {
+                    text.as_str()
+                }
             ));
         }
 
@@ -182,7 +189,9 @@ impl AssistantService {
     }
 
     /// Lists supported/discovered providers and their available models
-    pub fn list_providers(&self) -> Vec<crate::infrastructure::assistant_harness::pi_harness::ProviderDescriptor> {
+    pub fn list_providers(
+        &self,
+    ) -> Vec<crate::infrastructure::assistant_harness::pi_harness::ProviderDescriptor> {
         PiHarness::list_providers_and_models()
     }
 
@@ -190,12 +199,17 @@ impl AssistantService {
     pub fn sync_skills_to_user_agents(&self) -> Result<usize, String> {
         let home = std::env::var("HOME").map_err(|_| "HOME not set".to_string())?;
         let target_dir = Path::new(&home).join(".agents/skills");
-        std::fs::create_dir_all(&target_dir).map_err(|e| format!("Failed to create ~/.agents/skills: {}", e))?;
+        std::fs::create_dir_all(&target_dir)
+            .map_err(|e| format!("Failed to create ~/.agents/skills: {}", e))?;
 
         let candidate_sources = [
             std::env::current_dir().ok().map(|d| d.join("skills")),
-            std::env::current_dir().ok().and_then(|d| d.parent().map(|p| p.join("skills"))),
-            Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(|p| p.join("skills")),
+            std::env::current_dir()
+                .ok()
+                .and_then(|d| d.parent().map(|p| p.join("skills"))),
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .map(|p| p.join("skills")),
             Some(PathBuf::from("/usr/share/astral-plasma/skills")),
             Some(PathBuf::from("/mnt/data/workspace/astral-plasma/skills")),
         ];
@@ -226,9 +240,16 @@ impl AssistantService {
     }
 
     /// Executes an approved command with optional sudo / pkexec elevation
-    pub async fn execute_command(&self, command: &str, run_with_sudo: bool) -> Result<(String, String, i32), String> {
+    pub async fn execute_command(
+        &self,
+        command: &str,
+        run_with_sudo: bool,
+    ) -> Result<(String, String, i32), String> {
         let mut parts = vec!["-c".to_string()];
-        let full_cmd = if run_with_sudo && !command.trim().starts_with("pkexec") && !command.trim().starts_with("sudo") {
+        let full_cmd = if run_with_sudo
+            && !command.trim().starts_with("pkexec")
+            && !command.trim().starts_with("sudo")
+        {
             format!("pkexec {}", command)
         } else {
             command.to_string()
@@ -283,8 +304,14 @@ impl AssistantService {
         if trimmed.contains("..") || trimmed.contains('/') || trimmed.contains('\\') {
             return Err("Invalid characters in session id".to_string());
         }
-        if !trimmed.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
-            return Err("Session id must contain only alphanumeric characters, underscores, or hyphens".to_string());
+        if !trimmed
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+        {
+            return Err(
+                "Session id must contain only alphanumeric characters, underscores, or hyphens"
+                    .to_string(),
+            );
         }
         Ok(trimmed.to_string())
     }
@@ -312,18 +339,25 @@ impl AssistantService {
         }
 
         let mut summaries = Vec::new();
-        let entries = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read sessions dir: {}", e))?;
+        let entries =
+            std::fs::read_dir(&dir).map_err(|e| format!("Failed to read sessions dir: {}", e))?;
 
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("json") {
-                let file_name = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+                let file_name = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default();
                 if file_name == "active_session" {
                     continue;
                 }
                 if let Ok(content) = std::fs::read_to_string(&path) {
                     if let Ok(session) = serde_json::from_str::<ChatSession>(&content) {
-                        let last_preview = session.messages.iter().rev()
+                        let last_preview = session
+                            .messages
+                            .iter()
+                            .rev()
                             .find(|m| !m.content.trim().is_empty())
                             .map(|m| {
                                 let c = m.content.trim();
@@ -358,22 +392,28 @@ impl AssistantService {
         if !path.exists() {
             return Err(format!("Session '{}' not found", clean_id));
         }
-        let content = std::fs::read_to_string(&path).map_err(|e| format!("Failed to read session file: {}", e))?;
-        let session = serde_json::from_str::<ChatSession>(&content).map_err(|e| format!("Failed to parse session json: {}", e))?;
+        let content = std::fs::read_to_string(&path)
+            .map_err(|e| format!("Failed to read session file: {}", e))?;
+        let session = serde_json::from_str::<ChatSession>(&content)
+            .map_err(|e| format!("Failed to parse session json: {}", e))?;
         Ok(session)
     }
 
     pub fn save_session(&self, session: &ChatSession) -> Result<(), String> {
         let clean_id = Self::sanitize_id(&session.id)?;
         let dir = self.sessions_path();
-        std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create sessions directory: {}", e))?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("Failed to create sessions directory: {}", e))?;
 
         let target_path = dir.join(format!("{}.json", clean_id));
         let tmp_path = dir.join(format!("{}.json.tmp.{}", clean_id, std::process::id()));
 
-        let json = serde_json::to_string_pretty(session).map_err(|e| format!("Serialization error: {}", e))?;
-        std::fs::write(&tmp_path, json).map_err(|e| format!("Failed to write tmp session file: {}", e))?;
-        std::fs::rename(&tmp_path, &target_path).map_err(|e| format!("Failed to rename session file: {}", e))?;
+        let json = serde_json::to_string_pretty(session)
+            .map_err(|e| format!("Serialization error: {}", e))?;
+        std::fs::write(&tmp_path, json)
+            .map_err(|e| format!("Failed to write tmp session file: {}", e))?;
+        std::fs::rename(&tmp_path, &target_path)
+            .map_err(|e| format!("Failed to rename session file: {}", e))?;
 
         let _ = self.set_active_session_id(&clean_id);
         Ok(())
@@ -402,7 +442,9 @@ impl AssistantService {
         }
         let content = std::fs::read_to_string(&path).ok()?;
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-            val.get("active_session_id").and_then(|v| v.as_str()).map(|s| s.to_string())
+            val.get("active_session_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
         } else {
             let trimmed = content.trim();
             if !trimmed.is_empty() {
@@ -417,12 +459,15 @@ impl AssistantService {
         let clean_id = Self::sanitize_id(id)?;
         let path = self.active_session_path();
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("Failed to create directory for active session: {}", e))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create directory for active session: {}", e))?;
         }
         let val = serde_json::json!({ "active_session_id": clean_id });
         let tmp = path.with_extension(format!("json.tmp.{}", std::process::id()));
-        std::fs::write(&tmp, serde_json::to_string(&val).unwrap()).map_err(|e| format!("Failed to write active session: {}", e))?;
-        std::fs::rename(&tmp, &path).map_err(|e| format!("Failed to update active session: {}", e))?;
+        std::fs::write(&tmp, serde_json::to_string(&val).unwrap())
+            .map_err(|e| format!("Failed to write active session: {}", e))?;
+        std::fs::rename(&tmp, &path)
+            .map_err(|e| format!("Failed to update active session: {}", e))?;
         Ok(())
     }
 
@@ -458,7 +503,10 @@ mod tests {
     #[tokio::test]
     async fn test_execute_safe_command() {
         let svc = AssistantService::new();
-        let (stdout, _stderr, code) = svc.execute_command("echo 'Astral Plasma AI Assistant'", false).await.unwrap();
+        let (stdout, _stderr, code) = svc
+            .execute_command("echo 'Astral Plasma AI Assistant'", false)
+            .await
+            .unwrap();
         assert_eq!(code, 0);
         assert!(stdout.contains("Astral Plasma AI Assistant"));
     }

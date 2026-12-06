@@ -180,7 +180,9 @@ impl DownloadsPort for Aria2DownloadsPort {
         aria2_adapter::save_history(history)
     }
     fn scan_directory(&self, dir: &str) -> DynResult<Vec<DownloadTask>> {
-        Ok(aria2_adapter::scan_download_directory(std::path::Path::new(dir)))
+        Ok(aria2_adapter::scan_download_directory(
+            std::path::Path::new(dir),
+        ))
     }
     fn is_aria2_installed(&self) -> bool {
         aria2_adapter::is_aria2_installed()
@@ -229,7 +231,11 @@ impl DownloadsUseCase {
         }
     }
 
-    pub fn with_defaults(port: Arc<dyn DownloadsPort>, default_dir: String, default_split: u32) -> Self {
+    pub fn with_defaults(
+        port: Arc<dyn DownloadsPort>,
+        default_dir: String,
+        default_split: u32,
+    ) -> Self {
         let engine = EngineSettings::clamped(
             crate::domain::downloads::DEFAULT_CONCURRENT_DOWNLOADS,
             0,
@@ -278,7 +284,11 @@ impl DownloadsUseCase {
         let installed = self.port.is_aria2_installed();
         Ok(EngineStatus {
             installed,
-            version: if installed { self.port.engine_version() } else { None },
+            version: if installed {
+                self.port.engine_version()
+            } else {
+                None
+            },
             install_command: self
                 .port
                 .aria2_install_command()
@@ -300,15 +310,20 @@ impl DownloadsUseCase {
         let command = aria2_install_command(package_manager).unwrap_or("https://aria2.github.io/");
 
         let Some(argv) = aria2_install_argv(package_manager) else {
-            return Ok(Self::install_report(InstallOutcome::NoKnownPackage, command));
+            return Ok(Self::install_report(
+                InstallOutcome::NoKnownPackage,
+                command,
+            ));
         };
         if !self.port.pkexec_available() {
-            return Ok(Self::install_report(InstallOutcome::NoAuthenticationAgent, command));
+            return Ok(Self::install_report(
+                InstallOutcome::NoAuthenticationAgent,
+                command,
+            ));
         }
 
-        let outcome = crate::domain::downloads::install_outcome(
-            self.port.run_privileged_install(&argv)?,
-        );
+        let outcome =
+            crate::domain::downloads::install_outcome(self.port.run_privileged_install(&argv)?);
         Ok(Self::install_report(outcome, command))
     }
 
@@ -336,7 +351,10 @@ impl DownloadsUseCase {
             });
         }
         self.port.apply_global_options(settings)?;
-        Ok(EngineApplyReport { applied: true, reason: None })
+        Ok(EngineApplyReport {
+            applied: true,
+            reason: None,
+        })
     }
 
     /// One-shot snapshot: fetch raw RPC tasks, normalise, group, aggregate,
@@ -351,7 +369,11 @@ impl DownloadsUseCase {
         let mut snap = Self::build_snapshot(raw);
         snap.aria_available = is_installed;
         snap.aria_install_command = self.port.aria2_install_command();
-        snap.aria_version = if is_installed { self.port.engine_version() } else { None };
+        snap.aria_version = if is_installed {
+            self.port.engine_version()
+        } else {
+            None
+        };
         snap.aria_installable = self.port.pkexec_available();
         self.reconcile_history(&mut snap)?;
         Ok(snap)
@@ -364,7 +386,9 @@ impl DownloadsUseCase {
             if let Some(t) = parse_task(v) {
                 match t.status {
                     DownloadStatus::Active => snap.active.push(t.clone()),
-                    DownloadStatus::Waiting | DownloadStatus::Paused => snap.waiting.push(t.clone()),
+                    DownloadStatus::Waiting | DownloadStatus::Paused => {
+                        snap.waiting.push(t.clone())
+                    }
                     _ => snap.stopped.push(t.clone()),
                 }
                 if t.status.counts_in_total() {
@@ -388,7 +412,9 @@ impl DownloadsUseCase {
 
         // 1. Live stopped tasks from aria2 RPC (complete, error, removed)
         for stopped_task in &mut snap.stopped {
-            history.dismissed.retain(|d| d != &stopped_task.gid && d != &stopped_task.name);
+            history
+                .dismissed
+                .retain(|d| d != &stopped_task.gid && d != &stopped_task.name);
             if stopped_task.completed_at.is_none() {
                 if let Some(existing_ts) = history
                     .items
@@ -411,8 +437,14 @@ impl DownloadsUseCase {
 
         // 2. Ensure no active/waiting download remains in stopped history
         history.items.retain(|item| {
-            !snap.active.iter().any(|a| a.gid == item.gid || a.name == item.name)
-                && !snap.waiting.iter().any(|w| w.gid == item.gid || w.name == item.name)
+            !snap
+                .active
+                .iter()
+                .any(|a| a.gid == item.gid || a.name == item.name)
+                && !snap
+                    .waiting
+                    .iter()
+                    .any(|w| w.gid == item.gid || w.name == item.name)
         });
 
         // 4. Sort newest first
@@ -499,8 +531,14 @@ impl DownloadsUseCase {
     /// Cancel: `remove` keeps the partial file, `forceRemove` drops it.
     /// `delete_partial=true` maps to forceRemove.
     pub fn cancel(&self, gid: &str, delete_partial: bool) -> DynResult<()> {
-        self.port
-            .control(if delete_partial { "forceRemove" } else { "remove" }, gid)
+        self.port.control(
+            if delete_partial {
+                "forceRemove"
+            } else {
+                "remove"
+            },
+            gid,
+        )
     }
 
     pub fn remove_result(&self, gid: &str) -> DynResult<()> {
@@ -554,12 +592,21 @@ pub struct SnapshotSig {
 /// Speed bucket: exact bytes below 64 KiB/s (stall detection needs it),
 /// 64 KiB steps above (no repaint churn on jitter).
 pub fn speed_bucket(speed: u64) -> u64 {
-    if speed < 65536 { speed } else { speed / 65536 }
+    if speed < 65536 {
+        speed
+    } else {
+        speed / 65536
+    }
 }
 
 pub fn snapshot_sig(snap: &DownloadsSnapshot) -> SnapshotSig {
     let mut tasks: Vec<(String, String, u64, bool)> = Vec::new();
-    for t in snap.active.iter().chain(snap.waiting.iter()).chain(snap.stopped.iter()) {
+    for t in snap
+        .active
+        .iter()
+        .chain(snap.waiting.iter())
+        .chain(snap.stopped.iter())
+    {
         let status = format!("{:?}", t.status);
         let bucket = (t.progress() / PROGRESS_QUANTUM).floor() as u64;
         tasks.push((t.gid.clone(), status, bucket, t.error_code.is_some()));
@@ -580,7 +627,10 @@ pub fn snapshot_sig(snap: &DownloadsSnapshot) -> SnapshotSig {
 pub fn emit_snapshot_line(snap: &DownloadsSnapshot) {
     if let Ok(mut v) = serde_json::to_value(snap) {
         if let Some(o) = v.as_object_mut() {
-            o.insert("msg_type".into(), serde_json::Value::String("downloads".into()));
+            o.insert(
+                "msg_type".into(),
+                serde_json::Value::String("downloads".into()),
+            );
             o.insert("type".into(), serde_json::Value::String("downloads".into()));
         }
         if let Ok(line) = serde_json::to_string(&v) {

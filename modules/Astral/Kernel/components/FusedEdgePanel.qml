@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
-import "../theme"
-import "../config"
+import "../tokens"
+import "../Host"
 
 // FusedEdgePanel is the shared geometry for panels that are welded to a screen
 // edge (the top border today, the top-right notification corner, and the dock
@@ -23,8 +23,8 @@ Item {
     property real panelHeight: 300
     /// Space between the panel's outer edge and the body on each side.
     property real bodyInset: 0
-    property real borderThickness: (typeof Config !== "undefined" && Config.borderThickness) ? Config.borderThickness : 14
-    property real borderRounding: (typeof Config !== "undefined" && Config.borderRounding) ? Config.borderRounding : 20
+    property real borderThickness: (typeof KernelSettings !== "undefined" && KernelSettings.borderThickness) ? KernelSettings.borderThickness : 14
+    property real borderRounding: (typeof KernelSettings !== "undefined" && KernelSettings.borderRounding) ? KernelSettings.borderRounding : 20
     property real bodyRounding: root.borderRounding
     property color fillColor: (typeof Colors !== "undefined" && Colors.glassSurface) ? Colors.glassSurface : Qt.rgba(0.08, 0.07, 0.10, 1.0)
     property color borderColor: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.12)

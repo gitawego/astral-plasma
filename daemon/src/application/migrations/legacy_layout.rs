@@ -228,7 +228,10 @@ fn copy_executable(source: &Path, dest: &Path) -> DynResult<()> {
 fn rewrite_unit(unit_path: &Path, bin_path: &Path, package_dir: &Path) -> DynResult<()> {
     let text = fs::read_to_string(unit_path)?;
     let exec = format!("ExecStart={} run", bin_path.display());
-    let env = format!("Environment=ASTRAL_PLASMA_PACKAGE_DIR={}", package_dir.display());
+    let env = format!(
+        "Environment=ASTRAL_PLASMA_PACKAGE_DIR={}",
+        package_dir.display()
+    );
 
     let mut lines: Vec<String> = Vec::new();
     let mut wrote_exec = false;

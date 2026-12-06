@@ -265,18 +265,19 @@ Item {
         //    shipped defaults)
         // --------------------------------------------------------
         const cfgSrc = readLocalFile("../modules/Astral/Kernel/config/Config.qml");
+        const adapterSrc = readLocalFile("../modules/Astral/Kernel/config/ConfigPersistence.qml");
         assert(cfgSrc.length > 1000, "Config.qml source must be readable");
         assert(/readonly\s+property\s+string\s+hostAvatar:/.test(cfgSrc), "Config must expose the hostAvatar getter");
         assert(/function\s+setHostAvatar\(/.test(cfgSrc), "Config must expose setHostAvatar()");
         assert(/function\s+setMediaAvatar\(/.test(cfgSrc), "Config must keep setMediaAvatar()");
         assert(/function\s+setDashboardAvatar\(/.test(cfgSrc),
             "both setters must share the durable setDashboardAvatar pipeline");
-        assert(/"config",\s*"import-image"/.test(cfgSrc),
+        assert(/"config",\s*"import-image"/.test(adapterSrc),
             "imports must go through the daemon's tested `config import-image`");
         assert(/"config",\s*"forget-image"/.test(cfgSrc),
             "resets must go through the ownership-guarded `config forget-image`");
         assert(/function\s+migrateAvatarPaths\(/.test(cfgSrc), "Config must expose migrateAvatarPaths()");
-        assert(/root\.migrateAvatarPaths\(\)/.test(cfgSrc),
+        assert(/persistence\.migrateAvatarPaths\(\)/.test(cfgSrc),
             "applySettings must run the one-time avatar migration (durable import of pre-existing paths)");
         assert(/readonly\s+property\s+var\s+dashboardAvatarFields/.test(cfgSrc),
             "the avatar field table must be declarative (key + kind per slot)");
@@ -284,7 +285,7 @@ Item {
             "hostAvatar must map to the 'host' import kind");
         assert(/"key":\s*"mediaAvatar",\s*"kind":\s*"media"/.test(cfgSrc),
             "mediaAvatar must map to the 'media' import kind");
-        assert(/avatarProcComponent/.test(cfgSrc),
+        assert(/avatarProcComponent/.test(adapterSrc),
             "each avatar op must spawn its own process (migration and setters never queue behind each other)");
         assert(/"hostAvatar":\s*""/.test(cfgSrc),
             "defaultSettings must declare hostAvatar \"\" so the key survives deep-merge");
@@ -355,8 +356,8 @@ Item {
             "DashboardTab must expose resolveAvatarBg()");
         assert(/hostAvatarBackgroundColor/.test(tabSrc),
             "the circle color must flow through hostAvatarBackgroundColor");
-        assert(/Theme\.defaultHostAvatar/.test(tabSrc),
-            "DashboardTab must check Theme.defaultHostAvatar in resolveAvatarSource");
+        assert(/theme\.defaultHostAvatar/.test(tabSrc),
+            "DashboardTab must check theme.defaultHostAvatar in resolveAvatarSource");
         assert(/showBgOptions:\s*true/.test(pageSrc),
             "the host avatar card must enable the background options");
         assert((pageSrc.match(/showBgOptions:\s*true/g) || []).length === 1,

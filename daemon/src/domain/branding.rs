@@ -169,9 +169,7 @@ pub const ENV_SETTINGS_PAGE: &str = "ASTRAL_PLASMA_SETTINGS_PAGE";
 
 /// Read a variable, treating whitespace-only values as unset.
 pub fn env_value(name: &str) -> Option<String> {
-    env::var(name)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    env::var(name).ok().filter(|value| !value.trim().is_empty())
 }
 
 /// `ASTRAL_PLASMA_TEST_MODE=1`.
@@ -195,7 +193,9 @@ fn xdg_dir(kind: &str, fallback: &str) -> PathBuf {
 
 /// Home directory of the user running the shell.
 pub fn home_dir() -> PathBuf {
-    env::var("HOME").unwrap_or_else(|_| "/home/user".to_string()).into()
+    env::var("HOME")
+        .unwrap_or_else(|_| "/home/user".to_string())
+        .into()
 }
 
 /// `~/.local/share` (honours `XDG_DATA_HOME`).
@@ -278,7 +278,6 @@ pub fn migrations_dir() -> PathBuf {
     }
     state_dir().join(MIGRATIONS_SUBDIR)
 }
-
 
 /// Prefix of every shell-owned temporary file, e.g. `astral_plasma_kwin_query.js`.
 pub const TMP_PREFIX: &str = "astral_plasma_";

@@ -95,19 +95,23 @@ mod tests {
 
     #[test]
     fn listing_detects_the_source_by_node_name() {
-        let listing = "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
+        let listing =
+            "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
                        60\tastral_echo_cancel\tPipeWire\ts16le 1ch 32000Hz\n";
         assert!(source_present(listing));
     }
 
     #[test]
     fn listing_without_the_source_is_not_a_match() {
-        let listing = "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
+        let listing =
+            "53\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts16le 2ch 48000Hz\n\
                        54\talsa_output.usb-Jeecoo.monitor\tPipeWire\ts16le 2ch 48000Hz\n";
         assert!(!source_present(listing));
         assert!(!source_present(""));
         // A name that merely contains ours is not ours.
-        assert!(!source_present("60\tfoo_astral_echo_cancel\tPipeWire\ts16le 1ch\n"));
+        assert!(!source_present(
+            "60\tfoo_astral_echo_cancel\tPipeWire\ts16le 1ch\n"
+        ));
     }
 
     #[test]
@@ -116,7 +120,11 @@ mod tests {
         assert_eq!(args.first().map(String::as_str), Some("load-module"));
         assert_eq!(args.get(1).map(String::as_str), Some("module-echo-cancel"));
         assert!(args.iter().any(|a| a == "aec_method=webrtc"));
-        assert!(args.iter().any(|a| a == &format!("source_name={AEC_SOURCE_NAME}")));
-        assert!(args.iter().any(|a| a == &format!("sink_name={AEC_SINK_NAME}")));
+        assert!(args
+            .iter()
+            .any(|a| a == &format!("source_name={AEC_SOURCE_NAME}")));
+        assert!(args
+            .iter()
+            .any(|a| a == &format!("sink_name={AEC_SINK_NAME}")));
     }
 }

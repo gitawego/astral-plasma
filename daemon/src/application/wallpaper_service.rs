@@ -46,7 +46,6 @@ impl ListWallpapersUseCase {
     }
 }
 
-
 /// Answers which wallpaper the desktop is showing.
 ///
 /// The picker focuses this value, so it is the ground truth (the desktop

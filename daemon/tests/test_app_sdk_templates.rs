@@ -8,7 +8,10 @@ use astral_plasma::application::app_sdk::{create_app, lint_dir, pack_dir, Templa
 use std::path::Path;
 
 fn repo_root() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 fn quickshell_available() -> bool {
@@ -35,10 +38,17 @@ fn every_template_is_created_linted_packed_and_loadable() {
         assert!(problems.is_empty(), "{}: {problems:?}", template.name());
 
         let packed = pack_dir(&target, Some(dir.path())).unwrap();
-        assert!(packed.path.is_file(), "{} produced no archive", template.name());
+        assert!(
+            packed.path.is_file(),
+            "{} produced no archive",
+            template.name()
+        );
 
         if !quickshell_available() || !has_display() {
-            eprintln!("skipped loading {} (no display or no quickshell)", template.name());
+            eprintln!(
+                "skipped loading {} (no display or no quickshell)",
+                template.name()
+            );
             continue;
         }
 

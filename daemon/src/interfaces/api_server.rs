@@ -120,9 +120,8 @@ async fn api_status_is_ours(port: u16) -> bool {
     else {
         return false;
     };
-    let request = format!(
-        "GET /api/status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-    );
+    let request =
+        format!("GET /api/status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     if stream.write_all(request.as_bytes()).await.is_err() {
         return false;
     }
@@ -204,9 +203,13 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
     };
 
     match (method, path) {
-        ("GET", "/api/status") | ("GET", "/status") => {
-            (200, format!(r#"{{"ok":true,"name":"astral-plasma","version":"{}"}}"#, env!("CARGO_PKG_VERSION")))
-        }
+        ("GET", "/api/status") | ("GET", "/status") => (
+            200,
+            format!(
+                r#"{{"ok":true,"name":"astral-plasma","version":"{}"}}"#,
+                env!("CARGO_PKG_VERSION")
+            ),
+        ),
 
         ("GET", "/api/metrics") | ("GET", "/metrics") => {
             let use_case = GetMetricsUseCase::new(ProcMetricsAdapter::new());
@@ -217,7 +220,9 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         }
 
         ("GET", "/api/workspaces") => {
-            let use_case = WorkspaceControlUseCase::new(crate::infrastructure::desktop_factory::create_workspace_port());
+            let use_case = WorkspaceControlUseCase::new(
+                crate::infrastructure::desktop_factory::create_workspace_port(),
+            );
             match use_case.query_json() {
                 Ok(json) => (200, json),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
@@ -227,7 +232,9 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/workspaces/switch") => {
             let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
             let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let use_case = WorkspaceControlUseCase::new(crate::infrastructure::desktop_factory::create_workspace_port());
+            let use_case = WorkspaceControlUseCase::new(
+                crate::infrastructure::desktop_factory::create_workspace_port(),
+            );
             match use_case.switch(id) {
                 Ok(_) => (200, r#"{"success":true}"#.to_string()),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
@@ -237,14 +244,20 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("GET", "/api/plasma/status") => {
             let use_case = PlasmaControlUseCase::new(PlasmaAdapter::new());
             match use_case.get_status() {
-                Ok(st) => (200, serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())),
+                Ok(st) => (
+                    200,
+                    serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string()),
+                ),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
 
         ("POST", "/api/plasma/disable") => {
             let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
-            let target = parsed.get("target").and_then(|v| v.as_str()).unwrap_or("all");
+            let target = parsed
+                .get("target")
+                .and_then(|v| v.as_str())
+                .unwrap_or("all");
             let pid = parsed.get("pid").and_then(|v| v.as_u64()).map(|p| p as u32);
             let use_case = PlasmaControlUseCase::new(PlasmaAdapter::new());
             match use_case.backup_and_disable(target, pid) {
@@ -256,7 +269,10 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/plasma/restore") => {
             let use_case = PlasmaControlUseCase::new(PlasmaAdapter::new());
             match use_case.restore() {
-                Ok(restored) => (200, format!(r#"{{"success":true,"restored":{}}}"#, restored)),
+                Ok(restored) => (
+                    200,
+                    format!(r#"{{"success":true,"restored":{}}}"#, restored),
+                ),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
@@ -264,7 +280,10 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("GET", "/api/systemd/status") => {
             let use_case = SystemdControlUseCase::new(SystemdAdapter::new());
             match use_case.get_status() {
-                Ok(st) => (200, serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())),
+                Ok(st) => (
+                    200,
+                    serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string()),
+                ),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
@@ -272,7 +291,10 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/systemd/install") => {
             let use_case = SystemdControlUseCase::new(SystemdAdapter::new());
             match use_case.install() {
-                Ok(st) => (200, serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())),
+                Ok(st) => (
+                    200,
+                    serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string()),
+                ),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
@@ -280,7 +302,10 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/systemd/remove") => {
             let use_case = SystemdControlUseCase::new(SystemdAdapter::new());
             match use_case.remove() {
-                Ok(st) => (200, serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())),
+                Ok(st) => (
+                    200,
+                    serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string()),
+                ),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
@@ -288,7 +313,9 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/window/activate") => {
             let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
             let wid = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let use_case = WindowControlUseCase::new(crate::infrastructure::desktop_factory::create_window_manager_port());
+            let use_case = WindowControlUseCase::new(
+                crate::infrastructure::desktop_factory::create_window_manager_port(),
+            );
             match use_case.activate(wid) {
                 Ok(_) => (200, r#"{"success":true}"#.to_string()),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
@@ -298,7 +325,9 @@ pub async fn dispatch_http_request(req: &str) -> (u16, String) {
         ("POST", "/api/window/close") => {
             let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
             let wid = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let use_case = WindowControlUseCase::new(crate::infrastructure::desktop_factory::create_window_manager_port());
+            let use_case = WindowControlUseCase::new(
+                crate::infrastructure::desktop_factory::create_window_manager_port(),
+            );
             match use_case.close(wid) {
                 Ok(_) => (200, r#"{"success":true}"#.to_string()),
                 Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
@@ -329,7 +358,11 @@ mod tests {
         assert_eq!(api_port_from(Some("9000")), 9000);
         assert_eq!(api_port_from(Some(" 9001 ")), 9001);
         assert_eq!(api_port_from(Some("not-a-port")), DEFAULT_API_PORT);
-        assert_eq!(api_port_from(Some("0")), DEFAULT_API_PORT, "0 would be an unknown ephemeral port");
+        assert_eq!(
+            api_port_from(Some("0")),
+            DEFAULT_API_PORT,
+            "0 would be an unknown ephemeral port"
+        );
         assert_eq!(api_port_from(Some("70000")), DEFAULT_API_PORT);
     }
 }

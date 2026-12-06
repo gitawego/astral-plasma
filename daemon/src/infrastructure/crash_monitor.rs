@@ -18,7 +18,9 @@ fn parse_coredumpctl_line(line: &str) -> Option<CrashIncident> {
     // Locate the signal column (first SIG-prefixed token after TIME/PID/UID/GID).
     let sig_idx = parts.iter().skip(4).position(|p| p.starts_with("SIG"))? + 4;
     // PID sits exactly three columns before SIG (PID UID GID SIG).
-    let pid = parts.get(sig_idx.checked_sub(3)?).and_then(|p| p.parse::<u32>().ok())?;
+    let pid = parts
+        .get(sig_idx.checked_sub(3)?)
+        .and_then(|p| p.parse::<u32>().ok())?;
     // EXE sits two columns after SIG (SIG COREFILE EXE), with SIZE trailing (if any).
     let exe_path = parts.get(sig_idx + 2)?;
     let signal = parts[sig_idx].to_string();
@@ -92,19 +94,38 @@ impl CrashMonitor {
 
         // 1. Check coredumpctl (-r: newest first)
         let coredump_output = Command::new("coredumpctl")
-            .args(["list", "-r", "-n", &scan_limit.to_string(), "--no-legend", "--no-pager"])
+            .args([
+                "list",
+                "-r",
+                "-n",
+                &scan_limit.to_string(),
+                "--no-legend",
+                "--no-pager",
+            ])
             .output();
 
         let (coredump_success, coredump_stdout, is_reversed) = match coredump_output {
-            Ok(ref out) if out.status.success() => (true, String::from_utf8_lossy(&out.stdout).to_string(), true),
+            Ok(ref out) if out.status.success() => {
+                (true, String::from_utf8_lossy(&out.stdout).to_string(), true)
+            }
             _ => {
                 // Fallback: try without -r (older systemd)
                 if let Ok(fallback_out) = Command::new("coredumpctl")
-                    .args(["list", "-n", &scan_limit.to_string(), "--no-legend", "--no-pager"])
+                    .args([
+                        "list",
+                        "-n",
+                        &scan_limit.to_string(),
+                        "--no-legend",
+                        "--no-pager",
+                    ])
                     .output()
                 {
                     if fallback_out.status.success() {
-                        (true, String::from_utf8_lossy(&fallback_out.stdout).to_string(), false)
+                        (
+                            true,
+                            String::from_utf8_lossy(&fallback_out.stdout).to_string(),
+                            false,
+                        )
                     } else {
                         (false, String::new(), false)
                     }
@@ -131,7 +152,15 @@ impl CrashMonitor {
         // 2. If no coredumps found, check high severity systemd journal errors
         if raw_incidents.is_empty() {
             if let Ok(output) = Command::new("journalctl")
-                .args(["-p", "3", "-xb", "-r", "-n", &scan_limit.to_string(), "--no-pager"])
+                .args([
+                    "-p",
+                    "3",
+                    "-xb",
+                    "-r",
+                    "-n",
+                    &scan_limit.to_string(),
+                    "--no-pager",
+                ])
                 .output()
             {
                 if output.status.success() {
@@ -141,9 +170,21 @@ impl CrashMonitor {
                         if trimmed.is_empty() {
                             continue;
                         }
-                        if trimmed.contains("segfault") || trimmed.contains("traps") || trimmed.contains("failed") || trimmed.contains("error") {
-                            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-                            let proc_guess = trimmed.split(':').next().unwrap_or("system").trim().to_string();
+                        if trimmed.contains("segfault")
+                            || trimmed.contains("traps")
+                            || trimmed.contains("failed")
+                            || trimmed.contains("error")
+                        {
+                            let now = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as u64;
+                            let proc_guess = trimmed
+                                .split(':')
+                                .next()
+                                .unwrap_or("system")
+                                .trim()
+                                .to_string();
 
                             raw_incidents.push(CrashIncident {
                                 id: format!("jrn_{}_{}", now, idx),
@@ -199,9 +240,10 @@ impl CrashMonitor {
     /// Formulates a complete, actionable AI diagnostic prompt for an application crash.
     pub fn diagnose(target: &str) -> String {
         let details = Self::get_crash_details(target);
-        let incident = Self::scan_recent_crashes(15)
-            .into_iter()
-            .find(|c| c.process_name.eq_ignore_ascii_case(target) || c.pid.map(|p| p.to_string()) == Some(target.to_string()));
+        let incident = Self::scan_recent_crashes(15).into_iter().find(|c| {
+            c.process_name.eq_ignore_ascii_case(target)
+                || c.pid.map(|p| p.to_string()) == Some(target.to_string())
+        });
 
         if let Some(inc) = incident {
             inc.build_diagnostic_prompt(details.as_deref())
@@ -231,21 +273,29 @@ mod tests {
 
     #[test]
     fn test_parse_coredump_line_finds_exe_before_trailing_size_column() {
-        let inc = parse_coredumpctl_line(REAL_ROW_WITH_SIZE)
-            .expect("row must parse");
+        let inc = parse_coredumpctl_line(REAL_ROW_WITH_SIZE).expect("row must parse");
         assert_eq!(inc.process_name, "wine64-preloader");
         assert_eq!(inc.pid, Some(3102965));
         assert_eq!(inc.signal.as_deref(), Some("SIGQUIT"));
-        assert!(inc.summary.contains("wine64-preloader"), "summary: {}", inc.summary);
+        assert!(
+            inc.summary.contains("wine64-preloader"),
+            "summary: {}",
+            inc.summary
+        );
         assert!(inc.summary.contains("SIGQUIT"), "summary: {}", inc.summary);
-        assert!(!inc.summary.contains("48K"), "summary leaked SIZE column: {}", inc.summary);
+        assert!(
+            !inc.summary.contains("48K"),
+            "summary leaked SIZE column: {}",
+            inc.summary
+        );
         assert_eq!(inc.count, 1);
     }
 
     #[test]
     fn test_parse_coredump_line_without_trailing_size_column() {
         // Older rows without the SIZE column must still parse.
-        let row = "Sat 2026-09-26 13:12:03 CEST 3102965 1000 1000 SIGQUIT present /usr/bin/some-app";
+        let row =
+            "Sat 2026-09-26 13:12:03 CEST 3102965 1000 1000 SIGQUIT present /usr/bin/some-app";
         let inc = parse_coredumpctl_line(row).expect("row must parse");
         assert_eq!(inc.process_name, "some-app");
         assert_eq!(inc.signal.as_deref(), Some("SIGQUIT"));
@@ -257,7 +307,9 @@ mod tests {
         assert!(parse_coredumpctl_line("garbage").is_none());
         assert!(parse_coredumpctl_line("").is_none());
         // SIG token without executable column after corefile status -> skip.
-        assert!(parse_coredumpctl_line("Sat 2026-09-26 13:12:03 CEST 1 1 1 SIGQUIT present").is_none());
+        assert!(
+            parse_coredumpctl_line("Sat 2026-09-26 13:12:03 CEST 1 1 1 SIGQUIT present").is_none()
+        );
     }
 
     #[test]
@@ -286,11 +338,19 @@ mod tests {
         ];
 
         let deduped = deduplicate_incidents(incidents, 5);
-        assert_eq!(deduped.len(), 1, "Duplicate process crashes must be merged into 1 incident");
+        assert_eq!(
+            deduped.len(),
+            1,
+            "Duplicate process crashes must be merged into 1 incident"
+        );
         assert_eq!(deduped[0].process_name, "python3.14");
         assert_eq!(deduped[0].pid, Some(3885547), "Latest PID must be retained");
         assert_eq!(deduped[0].count, 2, "Crash count must be aggregated");
-        assert!(deduped[0].summary.contains("2 crashes"), "Summary must reflect repeat crashes: {}", deduped[0].summary);
+        assert!(
+            deduped[0].summary.contains("2 crashes"),
+            "Summary must reflect repeat crashes: {}",
+            deduped[0].summary
+        );
     }
 
     #[test]
@@ -372,7 +432,11 @@ mod tests {
         ];
 
         let deduped = deduplicate_incidents(incidents, 2);
-        assert_eq!(deduped.len(), 2, "Deduplication must respect requested limit");
+        assert_eq!(
+            deduped.len(),
+            2,
+            "Deduplication must respect requested limit"
+        );
     }
 
     #[test]
@@ -410,4 +474,3 @@ mod tests {
         assert!(prompt.contains("diagnose"));
     }
 }
-

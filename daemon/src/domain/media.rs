@@ -1,5 +1,5 @@
-use std::fmt;
 use crate::domain::ports::DynResult;
+use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WineAppKind {
@@ -28,8 +28,8 @@ impl fmt::Display for WineAppKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MediaPlayerKind {
-    Native(String),       // D-Bus well-known suffix, e.g. "spotify", "elisa", "vlc"
-    Wine(WineAppKind),   // Wine application kind
+    Native(String),    // D-Bus well-known suffix, e.g. "spotify", "elisa", "vlc"
+    Wine(WineAppKind), // Wine application kind
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +96,12 @@ pub trait MediaPlayerPort: Send + Sync {
 /// Domain Port: Album cover art and metadata discovery contract.
 pub trait CoverArtResolverPort: Send + Sync {
     /// Resolves cover art URL and duration for a given track.
-    fn resolve_metadata(&self, title: &str, artist: &str, raw_url: Option<&str>) -> (Option<String>, u64);
+    fn resolve_metadata(
+        &self,
+        title: &str,
+        artist: &str,
+        raw_url: Option<&str>,
+    ) -> (Option<String>, u64);
 
     /// Convenience resolver for just cover art.
     fn resolve_art(&self, title: &str, artist: &str, raw_url: Option<&str>) -> Option<String> {

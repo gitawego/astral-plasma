@@ -21,7 +21,11 @@ fn seed_legacy_install(root: &std::path::Path) -> (MigrationContext, std::path::
     let checkout = root.join("checkout");
     fs::create_dir_all(checkout.join("bin")).unwrap();
     fs::write(checkout.join("shell.qml"), "// checkout shell").unwrap();
-    fs::write(checkout.join("bin/astral-plasma"), "#!/bin/sh\necho checkout\n").unwrap();
+    fs::write(
+        checkout.join("bin/astral-plasma"),
+        "#!/bin/sh\necho checkout\n",
+    )
+    .unwrap();
 
     fs::create_dir_all(&ctx.config_home).unwrap();
     symlink(&checkout, ctx.config_home.join("quickshell")).unwrap();
@@ -37,7 +41,11 @@ fn seed_legacy_install(root: &std::path::Path) -> (MigrationContext, std::path::
     // The user's settings must survive the migration untouched.
     let settings = ctx.config_home.join(branding::DATA_DIR);
     fs::create_dir_all(&settings).unwrap();
-    fs::write(settings.join("settings.json"), r#"{"theme":{"blurStrength":0.7}}"#).unwrap();
+    fs::write(
+        settings.join("settings.json"),
+        r#"{"theme":{"blurStrength":0.7}}"#,
+    )
+    .unwrap();
 
     // Adopt the checkout's release build rather than the test harness binary,
     // which is a cargo debug build the migration must refuse.
@@ -58,7 +66,11 @@ fn the_registry_has_a_stable_ordered_identity() {
     let mut unique = names.clone();
     unique.sort_unstable();
     unique.dedup();
-    assert_eq!(unique.len(), names.len(), "migration names are marker file names and must be unique");
+    assert_eq!(
+        unique.len(),
+        names.len(),
+        "migration names are marker file names and must be unique"
+    );
     for name in names {
         assert!(
             name.chars().next().unwrap().is_ascii_digit() && name.contains('_'),
@@ -73,7 +85,11 @@ fn a_legacy_install_is_adopted_and_then_left_alone() {
     let (ctx, checkout) = seed_legacy_install(root.path());
     let runner = MigrationRunner::standard(&ctx);
 
-    assert_eq!(runner.pending().len(), 1, "one repair is pending on a legacy install");
+    assert_eq!(
+        runner.pending().len(),
+        1,
+        "one repair is pending on a legacy install"
+    );
 
     let completed = runner.run_pending(&ctx).expect("migration succeeds");
     assert_eq!(completed.len(), 1);
@@ -86,7 +102,10 @@ fn a_legacy_install_is_adopted_and_then_left_alone() {
 
     // Binary, bundle and owner record now exist in the managed layout.
     assert!(ctx.bin_path.is_file(), "the unit needs a binary to exec");
-    assert!(ctx.package_dir.join("shell.qml").is_file(), "the bundle must be extractable");
+    assert!(
+        ctx.package_dir.join("shell.qml").is_file(),
+        "the bundle must be extractable"
+    );
     let record = InstallRecord::read(&ctx.data_dir.join(branding::INSTALL_RECORD_FILE))
         .unwrap()
         .expect("the install now has an owner");
@@ -96,8 +115,14 @@ fn a_legacy_install_is_adopted_and_then_left_alone() {
     // The unit runs the supervisor and pins the bundle.
     let unit = fs::read_to_string(ctx.systemd_dir.join(branding::SYSTEMD_UNIT)).unwrap();
     let exec = unit.lines().find(|l| l.starts_with("ExecStart=")).unwrap();
-    assert!(exec.ends_with(" run"), "unit must run the supervisor: {exec}");
-    assert!(!exec.contains("quickshell"), "unit must not exec Quickshell: {exec}");
+    assert!(
+        exec.ends_with(" run"),
+        "unit must run the supervisor: {exec}"
+    );
+    assert!(
+        !exec.contains("quickshell"),
+        "unit must not exec Quickshell: {exec}"
+    );
     assert!(unit.contains("ASTRAL_PLASMA_PACKAGE_DIR="), "{unit}");
 
     // The checkout is never modified and never deleted.
@@ -112,10 +137,15 @@ fn a_legacy_install_is_adopted_and_then_left_alone() {
 
     // Settings untouched.
     let settings = fs::read_to_string(
-        ctx.config_home.join(branding::DATA_DIR).join("settings.json"),
+        ctx.config_home
+            .join(branding::DATA_DIR)
+            .join("settings.json"),
     )
     .unwrap();
-    assert!(settings.contains("0.7"), "user settings must survive: {settings}");
+    assert!(
+        settings.contains("0.7"),
+        "user settings must survive: {settings}"
+    );
 
     // Second run: nothing pending, nothing rewritten.
     let unit_before = fs::read_to_string(ctx.systemd_dir.join(branding::SYSTEMD_UNIT)).unwrap();
@@ -186,7 +216,10 @@ fn a_managed_install_at_the_current_version_needs_nothing() {
     .unwrap();
 
     let runner = MigrationRunner::standard(&ctx);
-    assert!(runner.pending().len() == 1, "unmarked migrations still run once");
+    assert!(
+        runner.pending().len() == 1,
+        "unmarked migrations still run once"
+    );
     let completed = runner.run_pending(&ctx).unwrap();
     assert_eq!(
         completed[0].message, None,
@@ -207,7 +240,10 @@ fn a_failing_migration_is_never_marked_complete() {
         fn describe(&self) -> &'static str {
             "fails on purpose"
         }
-        fn run(&self, _ctx: &MigrationContext) -> astral_plasma::domain::ports::DynResult<MigrationOutcome> {
+        fn run(
+            &self,
+            _ctx: &MigrationContext,
+        ) -> astral_plasma::domain::ports::DynResult<MigrationOutcome> {
             Err("disk on fire".into())
         }
     }

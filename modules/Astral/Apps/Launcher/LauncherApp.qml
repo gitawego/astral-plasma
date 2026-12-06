@@ -3,15 +3,19 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
-import "../../Kernel/theme"
-import "../../Kernel/components"
-import "launcher"
+import Astral.Kernel 1.0
+import Astral.Kernel.Host 1.0
 
 PanelWindow {
     id: root
 
     /// Injected by the shell: the host (ports) — the launcher derives what it needs.
     property var appHost: null
+
+    /// Design tokens from the shell's ThemePort.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     readonly property var shellState: appHost ? appHost.state : null
     readonly property var intents: appHost ? appHost.intents : null
@@ -46,14 +50,14 @@ PanelWindow {
     }
 
     // Themed token fallbacks
-    readonly property color colSurface: (typeof Colors !== "undefined" && Colors.surface) ? Colors.surface : "#1a1b26"
-    readonly property color colSurfaceContainer: (typeof Colors !== "undefined" && Colors.surfaceContainer) ? Colors.surfaceContainer : "#24283b"
-    readonly property color colSurfaceContainerHigh: (typeof Colors !== "undefined" && Colors.surfaceContainerHigh) ? Colors.surfaceContainerHigh : "#2f354a"
-    readonly property color colPrimary: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#7aa2f7"
-    readonly property color colOnPrimary: (typeof Colors !== "undefined" && Colors.onPrimary) ? Colors.onPrimary : "#15161e"
-    readonly property color colTextOnSurface: (typeof Colors !== "undefined" && Colors.textOnSurface) ? Colors.textOnSurface : "#c0caf5"
-    readonly property color colTextMuted: (typeof Colors !== "undefined" && Colors.textMuted) ? Colors.textMuted : "#787c99"
-    readonly property color colBorderSubtle: (typeof Theme !== "undefined" && Theme.borderSubtle) ? Theme.borderSubtle : "#22ffffff"
+    readonly property color colSurface: (colors.surface) ? colors.surface : "#1a1b26"
+    readonly property color colSurfaceContainer: (colors.surfaceContainer) ? colors.surfaceContainer : "#24283b"
+    readonly property color colSurfaceContainerHigh: (colors.surfaceContainerHigh) ? colors.surfaceContainerHigh : "#2f354a"
+    readonly property color colPrimary: (colors.primary) ? colors.primary : "#7aa2f7"
+    readonly property color colOnPrimary: (colors.onPrimary) ? colors.onPrimary : "#15161e"
+    readonly property color colTextOnSurface: (colors.textOnSurface) ? colors.textOnSurface : "#c0caf5"
+    readonly property color colTextMuted: (colors.textMuted) ? colors.textMuted : "#787c99"
+    readonly property color colBorderSubtle: (theme.borderSubtle) ? theme.borderSubtle : "#22ffffff"
 
     // Click backdrop to close
     MouseArea {
@@ -277,22 +281,22 @@ PanelWindow {
             if (root.isAiMode) return 180;
             return Math.min(root.filteredApps.length * 50 + 104, 500);
         }
-        radius: Theme.radiusGlassModal
-        glassColor: Colors.glassModalSurface
-        specularColor: Colors.glassBorderSpecular
-        subtleBorderColor: Colors.glassBorderSubtle
-        causticColor: Colors.glassCausticGlow
-        showSpecular: (typeof Theme !== "undefined" && Theme.material) ? Theme.material.specularEnabled : true
-        showCaustic: (typeof Theme !== "undefined" && Theme.material) ? Theme.material.causticEnabled : true
-        showShadow: (typeof Theme !== "undefined" && Theme.material) ? Theme.material.shadowsEnabled : true
-        enableCursorGlint: (typeof Theme !== "undefined" && Theme.material) ? Theme.material.specularEnabled : true
+        radius: theme.radiusGlassModal
+        glassColor: colors.glassModalSurface
+        specularColor: colors.glassBorderSpecular
+        subtleBorderColor: colors.glassBorderSubtle
+        causticColor: colors.glassCausticGlow
+        showSpecular: (theme.material) ? theme.material.specularEnabled : true
+        showCaustic: (theme.material) ? theme.material.causticEnabled : true
+        showShadow: (theme.material) ? theme.material.shadowsEnabled : true
+        enableCursorGlint: (theme.material) ? theme.material.specularEnabled : true
         clipContent: false
 
         Behavior on width {
-            NumberAnimation { duration: Theme.animExpressiveFastSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExpressiveDefaultSpatial }
+            NumberAnimation { duration: theme.animExpressiveFastSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveExpressiveDefaultSpatial }
         }
         Behavior on height {
-            NumberAnimation { duration: Theme.animExpressiveFastSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExpressiveDefaultSpatial }
+            NumberAnimation { duration: theme.animExpressiveFastSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveExpressiveDefaultSpatial }
         }
 
         // Catch clicks inside dialog and track pointer for dynamic glass glint
@@ -328,6 +332,7 @@ PanelWindow {
             // 1. Wallpaper Carousel View (Frames 47 & 48)
             WallpaperCarousel {
                 id: wallpaperCarousel
+                design: root.design
                 visible: root.isWallpaperMode
                 anchors.fill: parent
                 testMode: root.testMode
@@ -362,17 +367,17 @@ PanelWindow {
                     readonly property bool isSelected: root.selectedSuggestionIndex === index
                     width: suggestionsList.width
                     height: 52
-                    radius: Theme.radiusGlassItem
-                    color: isSelected ? Colors.glassCardActive : (suggHover.containsMouse ? Colors.glassCardHover : "transparent")
-                    border.color: isSelected ? Colors.primary : (suggHover.containsMouse ? Colors.glassBorderSpecular : "transparent")
+                    radius: theme.radiusGlassItem
+                    color: isSelected ? colors.glassCardActive : (suggHover.containsMouse ? colors.glassCardHover : "transparent")
+                    border.color: isSelected ? colors.primary : (suggHover.containsMouse ? colors.glassBorderSpecular : "transparent")
                     border.width: isSelected ? 1.5 : 1
 
-                    scale: suggHover.pressed ? Theme.glassScaleBounce : (suggHover.containsMouse ? 1.01 : 1.0)
+                    scale: suggHover.pressed ? theme.glassScaleBounce : (suggHover.containsMouse ? 1.01 : 1.0)
                     Behavior on scale {
-                        NumberAnimation { duration: Theme.animGlassPress; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveGlassElastic }
+                        NumberAnimation { duration: theme.animGlassPress; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveGlassElastic }
                     }
                     Behavior on color {
-                        ColorAnimation { duration: Theme.animExpressiveFastEffects }
+                        ColorAnimation { duration: theme.animExpressiveFastEffects }
                     }
 
 
@@ -386,14 +391,14 @@ PanelWindow {
                             width: 34
                             height: 34
                             radius: 10
-                            color: isSelected ? Colors.primary : Colors.glassPill
-                            border.color: isSelected ? "transparent" : Colors.glassBorderSubtle
+                            color: isSelected ? colors.primary : colors.glassPill
+                            border.color: isSelected ? "transparent" : colors.glassBorderSubtle
                             border.width: 1
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: modelData.icon || "terminal"
                                 size: 18
-                                color: isSelected ? Colors.onPrimary : Colors.primary
+                                color: isSelected ? colors.onPrimary : colors.primary
                             }
                         }
 
@@ -406,7 +411,7 @@ PanelWindow {
                                 text: modelData.name || ""
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
-                                color: isSelected ? "#FFFFFF" : Colors.textMain
+                                color: isSelected ? "#FFFFFF" : colors.textMain
                                 elide: Text.ElideRight
                             }
 
@@ -414,7 +419,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 text: modelData.description || ""
                                 font.pixelSize: 11
-                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : Colors.textMuted
+                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : colors.textMuted
                                 elide: Text.ElideRight
                             }
                         }
@@ -643,7 +648,7 @@ PanelWindow {
                     MaterialIcon {
                         text: "auto_awesome"
                         size: 20
-                        color: (typeof Colors !== "undefined" && Colors.aiActivityColor) ? Colors.aiActivityColor : root.colPrimary
+                        color: (colors.aiActivityColor) ? colors.aiActivityColor : root.colPrimary
                     }
                     Text {
                         text: "AI Agent: " + (((root.shellState ? root.shellState.aiDefaultAgent : "")) ? (root.shellState ? root.shellState.aiDefaultAgent : "") : "agy")
@@ -664,7 +669,7 @@ PanelWindow {
                     Layout.fillHeight: true
                     radius: 12
                     color: root.colSurfaceContainer
-                    border.color: Theme.borderSubtle
+                    border.color: theme.borderSubtle
                     border.width: 1
 
                     RowLayout {
@@ -723,24 +728,24 @@ PanelWindow {
                     readonly property bool isSelected: root.selectedAppIndex === index
                     width: appsList.width
                     height: 50
-                    radius: Theme.radiusGlassItem
+                    radius: theme.radiusGlassItem
                     color: isSelected 
-                        ? Colors.glassCardActive 
-                        : (appRowHover.containsMouse ? Colors.glassCardHover : "transparent")
+                        ? colors.glassCardActive 
+                        : (appRowHover.containsMouse ? colors.glassCardHover : "transparent")
                     border.color: isSelected 
-                        ? Colors.glassBorderSpecular 
-                        : (appRowHover.containsMouse ? Colors.glassBorderSubtle : "transparent")
+                        ? colors.glassBorderSpecular 
+                        : (appRowHover.containsMouse ? colors.glassBorderSubtle : "transparent")
                     border.width: 1
 
-                    scale: appRowHover.pressed ? Theme.glassScaleBounce : (appRowHover.containsMouse ? 1.008 : 1.0)
+                    scale: appRowHover.pressed ? theme.glassScaleBounce : (appRowHover.containsMouse ? 1.008 : 1.0)
                     Behavior on scale {
-                        NumberAnimation { duration: Theme.animGlassPress; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveGlassElastic }
+                        NumberAnimation { duration: theme.animGlassPress; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveGlassElastic }
                     }
                     Behavior on color {
-                        ColorAnimation { duration: Theme.animExpressiveFastEffects }
+                        ColorAnimation { duration: theme.animExpressiveFastEffects }
                     }
                     Behavior on border.color {
-                        ColorAnimation { duration: Theme.animExpressiveFastEffects }
+                        ColorAnimation { duration: theme.animExpressiveFastEffects }
                     }
 
                     RowLayout {
@@ -772,7 +777,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 text: "apps"
                                 size: 22
-                                color: isSelected ? Colors.primary : Colors.textMuted
+                                color: isSelected ? colors.primary : colors.textMuted
                                 visible: !appIcon.visible || appIcon.status !== Image.Ready
                             }
                         }
@@ -786,7 +791,7 @@ PanelWindow {
                                 text: modelData.name || "Application"
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
-                                color: isSelected ? "#FFFFFF" : Colors.textMain
+                                color: isSelected ? "#FFFFFF" : colors.textMain
                                 elide: Text.ElideRight
                             }
 
@@ -795,7 +800,7 @@ PanelWindow {
                                 visible: !!modelData.comment
                                 text: modelData.comment || ""
                                 font.pixelSize: 11
-                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : Colors.textMuted
+                                color: isSelected ? Qt.alpha("#FFFFFF", 0.75) : colors.textMuted
                                 elide: Text.ElideRight
                             }
                         }
@@ -863,12 +868,12 @@ PanelWindow {
             anchors.right: parent.right
             anchors.rightMargin: 18
             height: 46
-            radius: Math.min(Theme.radiusGlassPill, 23)
+            radius: Math.min(theme.radiusGlassPill, 23)
             interactive: false
             active: false
-            baseColor: Colors.glassPill
-            hoverColor: Colors.glassPillHover
-            borderColor: searchInput.activeFocus ? Colors.glassBorderSpecular : Colors.glassBorderSubtle
+            baseColor: colors.glassPill
+            hoverColor: colors.glassPillHover
+            borderColor: searchInput.activeFocus ? colors.glassBorderSpecular : colors.glassBorderSubtle
             borderWidth: searchInput.activeFocus ? 1.4 : 1.0
             // Focus must REFINE the glass, not replace it (LESSONS 9.1). The field
             // is focused as soon as the launcher opens, so taking the `active`
@@ -890,9 +895,9 @@ PanelWindow {
                 TextInput {
                     id: searchInput
                     Layout.fillWidth: true
-                    font.family: (typeof Theme !== "undefined" && Theme.surfaceStyle === "neon_cyber" && Theme.fontMonospace) 
-                        ? Theme.fontMonospace 
-                        : ((typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif")
+                    font.family: (theme.surfaceStyle === "neon_cyber" && theme.fontMonospace) 
+                        ? theme.fontMonospace 
+                        : ((theme.fontFamily) ? theme.fontFamily : "sans-serif")
                     font.pixelSize: 15
                     color: "#FFFFFF"
                     selectByMouse: true
@@ -1082,8 +1087,8 @@ PanelWindow {
             root.closeLauncher();
         } else if (root.isAiMode) {
             const prompt = root.aiPromptText;
-            if (typeof AiTokenService !== "undefined" && AiTokenService.launchAgent) {
-                AiTokenService.launchAgent(prompt);
+            if (typeof AiPort !== "undefined" && AiPort.launchAgent) {
+                AiPort.launchAgent(prompt);
             }
             root.closeLauncher();
         } else if (root.filteredApps.length > 0 && root.selectedAppIndex < root.filteredApps.length) {
@@ -1132,6 +1137,14 @@ PanelWindow {
         if (appsList) {
             appsList.positionViewAtIndex(0, ListView.Beginning);
         }
+    }
+
+    /// Deep-link: open the apps list filtered by `text`.
+    function search(text) {
+        root.activeMode = "";
+        root.queryText = String(text || "");
+        searchInput.text = root.queryText;
+        root.selectedAppIndex = 0;
     }
 
     function closeLauncher() {

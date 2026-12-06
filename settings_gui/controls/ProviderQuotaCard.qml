@@ -40,6 +40,8 @@ Rectangle {
         ? String(root.provider.plan_type) : ""
     readonly property string identity: root.provider && root.provider.account_email
         ? String(root.provider.account_email) : ""
+    readonly property string errorMessage: root.provider && root.provider.error_message
+        ? String(root.provider.error_message) : ""
     readonly property var windows: (root.provider && root.provider.windows && root.provider.windows.length > 0)
         ? root.provider.windows : []
 
@@ -175,15 +177,18 @@ Rectangle {
                 }
             }
 
-            // An empty state is direction, not mood: say what is missing.
+            // An empty state is direction, not mood: say what is missing. A
+            // provider that failed to answer says why instead of suggesting a poll.
             Text {
                 id: emptyWindows
                 Layout.fillWidth: true
                 visible: root.windows.length === 0
-                text: "No rate-limit window reported yet — waiting for the first poll."
+                text: root.errorMessage !== ""
+                    ? root.errorMessage
+                    : "No rate-limit window reported yet — waiting for the first poll."
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
-                color: Colors.m3onSurfaceVariant
+                color: root.errorMessage !== "" ? Colors.error : Colors.m3onSurfaceVariant
                 opacity: 0.85
                 wrapMode: Text.WordWrap
             }

@@ -22,17 +22,27 @@ fn decodes_the_largest_image_from_net_wm_icon() {
 
     assert_eq!((width, height), (2, 2), "the largest image wins");
     assert_eq!(rgba.len(), 2 * 2 * 4);
-    assert_eq!(&rgba[0..4], &[0x00, 0x00, 0xFF, 0xFF], "ARGB is converted to RGBA");
+    assert_eq!(
+        &rgba[0..4],
+        &[0x00, 0x00, 0xFF, 0xFF],
+        "ARGB is converted to RGBA"
+    );
 }
 
 #[test]
 fn rejects_truncated_or_degenerate_icon_data() {
-    assert!(decode_net_wm_icon(&[]).is_none(), "an empty property has no image");
+    assert!(
+        decode_net_wm_icon(&[]).is_none(),
+        "an empty property has no image"
+    );
     assert!(
         decode_net_wm_icon(&[4, 4, 0xFF112233]).is_none(),
         "a pixel count that does not match width*height must be rejected"
     );
-    assert!(decode_net_wm_icon(&[0, 0]).is_none(), "a zero-sized image is unusable");
+    assert!(
+        decode_net_wm_icon(&[0, 0]).is_none(),
+        "a zero-sized image is unusable"
+    );
 }
 
 #[test]
@@ -86,18 +96,27 @@ fn only_an_icon_the_theme_can_draw_counts_as_an_icon() {
     std::fs::write(apps.join("notes.txt"), b"not an icon").expect("probe file");
     let roots = vec![root.clone()];
 
-    assert!(theme_icon_exists_in(&roots, "real-app"), "a themed png is drawable");
+    assert!(
+        theme_icon_exists_in(&roots, "real-app"),
+        "a themed png is drawable"
+    );
     assert!(
         theme_icon_exists_in(&roots, "symbolic-app"),
         "a symbolic variant belongs to the icon it names"
     );
-    assert!(!theme_icon_exists_in(&roots, "missing-app"), "an absent name is not an icon");
+    assert!(
+        !theme_icon_exists_in(&roots, "missing-app"),
+        "an absent name is not an icon"
+    );
     assert!(
         !theme_icon_exists_in(&roots, "notes"),
         "a non-image file must not count as an icon"
     );
     assert!(!theme_icon_exists_in(&roots, ""));
-    assert!(!theme_icon_exists_in(&roots, "../../etc/passwd"), "no path traversal");
+    assert!(
+        !theme_icon_exists_in(&roots, "../../etc/passwd"),
+        "no path traversal"
+    );
 
     std::fs::remove_dir_all(&root).ok();
 }
@@ -111,7 +130,8 @@ fn locates_icon_files_across_theme_roots_and_cache() {
     std::fs::write(&target_icon, b"<svg></svg>").expect("probe svg icon");
     let roots = vec![root.clone()];
 
-    let found = astral_plasma::infrastructure::window_icons::find_theme_icon_in(&roots, "antigravity");
+    let found =
+        astral_plasma::infrastructure::window_icons::find_theme_icon_in(&roots, "antigravity");
     assert_eq!(found, Some(target_icon));
 
     std::fs::remove_dir_all(&root).ok();
@@ -119,9 +139,16 @@ fn locates_icon_files_across_theme_roots_and_cache() {
 
 #[test]
 fn resolves_window_icon_for_appimage_or_wine_cache() {
-    let resolved = astral_plasma::infrastructure::window_icons::resolve_window_icon("antigravity", "antigravity");
+    let resolved = astral_plasma::infrastructure::window_icons::resolve_window_icon(
+        "antigravity",
+        "antigravity",
+    );
     if let Some(path) = resolved {
-        assert!(path.is_file(), "resolved icon path must point to a real file: {:?}", path);
+        assert!(
+            path.is_file(),
+            "resolved icon path must point to a real file: {:?}",
+            path
+        );
         assert!(path.to_string_lossy().contains("antigravity"));
     }
 }
@@ -141,11 +168,20 @@ fn prefers_full_color_app_icons_over_symbolic_variants() {
 
     let roots = vec![root.clone()];
     let found = astral_plasma::infrastructure::window_icons::find_theme_icon_in(&roots, "testapp");
-    assert_eq!(found, Some(full_icon), "scalable full-color app icon must be preferred over symbolic");
+    assert_eq!(
+        found,
+        Some(full_icon),
+        "scalable full-color app icon must be preferred over symbolic"
+    );
 
     // If query specifically requests symbolic, the symbolic variant is preferred
-    let sym_found = astral_plasma::infrastructure::window_icons::find_theme_icon_in(&roots, "testapp-symbolic");
-    assert_eq!(sym_found, Some(sym_icon), "explicit symbolic query must return symbolic icon");
+    let sym_found =
+        astral_plasma::infrastructure::window_icons::find_theme_icon_in(&roots, "testapp-symbolic");
+    assert_eq!(
+        sym_found,
+        Some(sym_icon),
+        "explicit symbolic query must return symbolic icon"
+    );
 
     std::fs::remove_dir_all(&root).ok();
 }

@@ -15,7 +15,10 @@ use crate::domain::skill_targets::{Scope, Target};
 pub enum Probe {
     Missing,
     /// A symlink with the given target, and whether that target resolves.
-    Symlink { target: String, dangling: bool },
+    Symlink {
+        target: String,
+        dangling: bool,
+    },
     Directory,
     File,
 }
@@ -61,13 +64,28 @@ pub struct Conflict {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum LinkOp {
-    Create { link: PathBuf, target: String },
-    Replace { link: PathBuf, target: String, expected: String },
-    Remove { link: PathBuf, expected: String },
+    Create {
+        link: PathBuf,
+        target: String,
+    },
+    Replace {
+        link: PathBuf,
+        target: String,
+        expected: String,
+    },
+    Remove {
+        link: PathBuf,
+        expected: String,
+    },
     /// Copy `from` to `link` for a target that does not follow links (D5).
-    Copy { link: PathBuf, from: PathBuf },
+    Copy {
+        link: PathBuf,
+        from: PathBuf,
+    },
     /// Remove a copied directory (never a symlink) for a `Copy` target.
-    RemoveCopy { link: PathBuf },
+    RemoveCopy {
+        link: PathBuf,
+    },
 }
 
 /// The ledger changes a plan implies.
@@ -101,12 +119,20 @@ impl Plan {
             .ops
             .iter()
             .map(|op| match op {
-                LinkOp::Create { link, target } => format!("link    {} -> {target}", link.display()),
-                LinkOp::Replace { link, target, expected } => {
+                LinkOp::Create { link, target } => {
+                    format!("link    {} -> {target}", link.display())
+                }
+                LinkOp::Replace {
+                    link,
+                    target,
+                    expected,
+                } => {
                     format!("relink  {} -> {target} (was {expected})", link.display())
                 }
                 LinkOp::Remove { link, .. } => format!("unlink  {}", link.display()),
-                LinkOp::Copy { link, from } => format!("copy    {} <- {}", link.display(), from.display()),
+                LinkOp::Copy { link, from } => {
+                    format!("copy    {} <- {}", link.display(), from.display())
+                }
                 LinkOp::RemoveCopy { link } => format!("delete  {} (copy)", link.display()),
             })
             .collect();
@@ -172,13 +198,17 @@ pub fn plan_install(
             plan.conflicts.push(Conflict {
                 link: content.to_path_buf(),
                 kind: ConflictKind::MissingContent,
-                detail: format!("content for '{}' is missing at {}", want.skill.id, content.display()),
+                detail: format!(
+                    "content for '{}' is missing at {}",
+                    want.skill.id,
+                    content.display()
+                ),
             });
             continue;
         }
 
-        let canonical_link = canonical.map(|target| target.dir_for(&want.scope).join(want.skill.id.as_str()));
-
+        let canonical_link =
+            canonical.map(|target| target.dir_for(&want.scope).join(want.skill.id.as_str()));
 
         for target in targets {
             let dir = target.dir_for(&want.scope);
@@ -201,7 +231,14 @@ pub fn plan_install(
                 (Probe::Symlink { target: actual, .. }, Some(row)) if row.target == target_text => {
                     // Already right; refresh the record (origin may have moved to a new ref).
                     if row.origin != want.origin || row.hash != want.skill.hash {
-                        plan.ledger.push(LedgerOp::Upsert(record_for(want, target, &link, &target_text, LinkState::Linked, now)));
+                        plan.ledger.push(LedgerOp::Upsert(record_for(
+                            want,
+                            target,
+                            &link,
+                            &target_text,
+                            LinkState::Linked,
+                            now,
+                        )));
                     }
                     let _ = actual;
                 }
@@ -220,7 +257,14 @@ pub fn plan_install(
                         target: target_text.clone(),
                         expected: actual,
                     });
-                    plan.ledger.push(LedgerOp::Upsert(record_for(want, target, &link, &target_text, LinkState::Linked, now)));
+                    plan.ledger.push(LedgerOp::Upsert(record_for(
+                        want,
+                        target,
+                        &link,
+                        &target_text,
+                        LinkState::Linked,
+                        now,
+                    )));
                 }
                 // An adopted farm holds real directories; adopting it again is a no-op unless the
                 // content changed.
@@ -232,11 +276,23 @@ pub fn plan_install(
                         ));
                     }
                 }
-                (Probe::Directory, Some(row)) if target.style == crate::domain::skill_targets::LinkStyle::Copy => {
+                (Probe::Directory, Some(row))
+                    if target.style == crate::domain::skill_targets::LinkStyle::Copy =>
+                {
                     // A copy that is already ours: rewrite it only when the content changed.
                     if row.hash != want.skill.hash || row.origin != want.origin {
-                        plan.ops.push(LinkOp::Copy { link: link.clone(), from: content.to_path_buf() });
-                        plan.ledger.push(LedgerOp::Upsert(record_for(want, target, &link, &target_text, LinkState::Linked, now)));
+                        plan.ops.push(LinkOp::Copy {
+                            link: link.clone(),
+                            from: content.to_path_buf(),
+                        });
+                        plan.ledger.push(LedgerOp::Upsert(record_for(
+                            want,
+                            target,
+                            &link,
+                            &target_text,
+                            LinkState::Linked,
+                            now,
+                        )));
                     }
                 }
                 (Probe::Directory, _) | (Probe::File, _) => {
@@ -248,15 +304,28 @@ pub fn plan_install(
                 }
                 (Probe::Missing, existing) => {
                     if target.style == crate::domain::skill_targets::LinkStyle::Copy {
-                        plan.ops.push(LinkOp::Copy { link: link.clone(), from: content.to_path_buf() });
+                        plan.ops.push(LinkOp::Copy {
+                            link: link.clone(),
+                            from: content.to_path_buf(),
+                        });
                     } else {
                         plan.ops.push(LinkOp::Create {
                             link: link.clone(),
                             target: target_text.clone(),
                         });
                     }
-                    if existing.map(|row| row.target != target_text || row.state != LinkState::Linked).unwrap_or(true) {
-                        plan.ledger.push(LedgerOp::Upsert(record_for(want, target, &link, &target_text, LinkState::Linked, now)));
+                    if existing
+                        .map(|row| row.target != target_text || row.state != LinkState::Linked)
+                        .unwrap_or(true)
+                    {
+                        plan.ledger.push(LedgerOp::Upsert(record_for(
+                            want,
+                            target,
+                            &link,
+                            &target_text,
+                            LinkState::Linked,
+                            now,
+                        )));
                     }
                 }
             }
@@ -302,19 +371,29 @@ pub fn plan_set_state(
 ) -> Plan {
     let mut plan = Plan::default();
     for row in ledger.links.iter().filter(|row| selector.matches(row)) {
-        let desired_state = if enable { LinkState::Linked } else { LinkState::Disabled };
+        let desired_state = if enable {
+            LinkState::Linked
+        } else {
+            LinkState::Disabled
+        };
         match (enable, row.state, probe.probe(&row.link)) {
             // Already in the requested state and on disk: nothing to do.
             (true, LinkState::Linked, _) | (false, LinkState::Disabled, Probe::Missing) => {}
             (true, _, Probe::Symlink { target, .. }) if target == row.target => {
-                plan.ledger.push(LedgerOp::Upsert(LinkRecord { state: desired_state, ..row.clone() }));
+                plan.ledger.push(LedgerOp::Upsert(LinkRecord {
+                    state: desired_state,
+                    ..row.clone()
+                }));
             }
             (false, _, Probe::Symlink { target, .. }) => {
                 if target != row.target {
                     plan.conflicts.push(Conflict {
                         link: row.link.clone(),
                         kind: ConflictKind::Drifted,
-                        detail: format!("points at {target}, but the ledger recorded {}; left alone", row.target),
+                        detail: format!(
+                            "points at {target}, but the ledger recorded {}; left alone",
+                            row.target
+                        ),
                     });
                     continue;
                 }
@@ -322,28 +401,45 @@ pub fn plan_set_state(
                     link: row.link.clone(),
                     expected: row.target.clone(),
                 });
-                plan.ledger.push(LedgerOp::Upsert(LinkRecord { state: desired_state, ..row.clone() }));
+                plan.ledger.push(LedgerOp::Upsert(LinkRecord {
+                    state: desired_state,
+                    ..row.clone()
+                }));
             }
             (false, _, Probe::Directory) if row.target.starts_with("copy:") => {
-                plan.ops.push(LinkOp::RemoveCopy { link: row.link.clone() });
-                plan.ledger.push(LedgerOp::Upsert(LinkRecord { state: desired_state, ..row.clone() }));
+                plan.ops.push(LinkOp::RemoveCopy {
+                    link: row.link.clone(),
+                });
+                plan.ledger.push(LedgerOp::Upsert(LinkRecord {
+                    state: desired_state,
+                    ..row.clone()
+                }));
             }
             // The row says linked, but nothing is on disk: disabling is only a record.
             (false, _, Probe::Missing) => {
-                plan.ledger.push(LedgerOp::Upsert(LinkRecord { state: desired_state, ..row.clone() }));
+                plan.ledger.push(LedgerOp::Upsert(LinkRecord {
+                    state: desired_state,
+                    ..row.clone()
+                }));
             }
             // An adopted farm is a real directory: disabling it moves it to the trash, which is
             // recoverable and leaves nothing for an agent to load.
             (false, _, Probe::Directory) if matches!(row.origin, Origin::Adopted { .. }) => {
-                plan.ops.push(LinkOp::RemoveCopy { link: row.link.clone() });
-                plan.ledger.push(LedgerOp::Upsert(LinkRecord { state: desired_state, ..row.clone() }));
+                plan.ops.push(LinkOp::RemoveCopy {
+                    link: row.link.clone(),
+                });
+                plan.ledger.push(LedgerOp::Upsert(LinkRecord {
+                    state: desired_state,
+                    ..row.clone()
+                }));
             }
             // Disabling must not delete a real file or directory, even if it is where our link was.
             (false, _, Probe::Directory) | (false, _, Probe::File) => {
                 plan.conflicts.push(Conflict {
                     link: row.link.clone(),
                     kind: ConflictKind::Drifted,
-                    detail: "the managed link is gone and something else is here; left alone".to_string(),
+                    detail: "the managed link is gone and something else is here; left alone"
+                        .to_string(),
                 });
             }
             (true, _, _) => {
@@ -359,7 +455,10 @@ pub fn plan_set_state(
                     plan.conflicts.push(Conflict {
                         link: row.link.clone(),
                         kind: ConflictKind::MissingContent,
-                        detail: format!("content is gone from {}; reinstall the skill", content.display()),
+                        detail: format!(
+                            "content is gone from {}; reinstall the skill",
+                            content.display()
+                        ),
                     });
                     continue;
                 }
@@ -384,7 +483,8 @@ pub fn plan_set_state(
                         plan.conflicts.push(Conflict {
                             link: row.link.clone(),
                             kind: ConflictKind::Occupied,
-                            detail: "something else took the path while the skill was disabled".to_string(),
+                            detail: "something else took the path while the skill was disabled"
+                                .to_string(),
                         });
                         continue;
                     }
@@ -420,20 +520,28 @@ pub fn plan_remove(ledger: &Ledger, selector: &Selector, probe: &dyn FsProbe) ->
                     expected: row.target.clone(),
                 });
             }
-            Probe::Directory if row.target.starts_with("copy:") || matches!(row.origin, Origin::Adopted { .. }) => {
-                plan.ops.push(LinkOp::RemoveCopy { link: row.link.clone() });
+            Probe::Directory
+                if row.target.starts_with("copy:")
+                    || matches!(row.origin, Origin::Adopted { .. }) =>
+            {
+                plan.ops.push(LinkOp::RemoveCopy {
+                    link: row.link.clone(),
+                });
             }
             Probe::Directory | Probe::File => {
                 plan.conflicts.push(Conflict {
                     link: row.link.clone(),
                     kind: ConflictKind::Drifted,
-                    detail: "the managed link is gone and something else is here; left alone".to_string(),
+                    detail: "the managed link is gone and something else is here; left alone"
+                        .to_string(),
                 });
                 continue;
             }
             Probe::Missing => {}
         }
-        plan.ledger.push(LedgerOp::Drop { link: row.link.clone() });
+        plan.ledger.push(LedgerOp::Drop {
+            link: row.link.clone(),
+        });
     }
     plan
 }
@@ -522,10 +630,22 @@ mod tests {
             for op in &plan.ops {
                 match op {
                     LinkOp::Create { link, target } => {
-                        self.entries.insert(link.clone(), Probe::Symlink { target: target.clone(), dangling: false });
+                        self.entries.insert(
+                            link.clone(),
+                            Probe::Symlink {
+                                target: target.clone(),
+                                dangling: false,
+                            },
+                        );
                     }
                     LinkOp::Replace { link, target, .. } => {
-                        self.entries.insert(link.clone(), Probe::Symlink { target: target.clone(), dangling: false });
+                        self.entries.insert(
+                            link.clone(),
+                            Probe::Symlink {
+                                target: target.clone(),
+                                dangling: false,
+                            },
+                        );
                     }
                     LinkOp::Remove { link, .. } | LinkOp::RemoveCopy { link } => {
                         self.entries.remove(link);
@@ -557,7 +677,9 @@ mod tests {
     }
 
     fn project() -> Scope {
-        Scope::Project { root: PathBuf::from("/repo") }
+        Scope::Project {
+            root: PathBuf::from("/repo"),
+        }
     }
 
     fn origin() -> Origin {
@@ -578,7 +700,9 @@ mod tests {
     }
 
     fn targets(ids: &[&str]) -> Vec<Target> {
-        ids.iter().map(|id| target_by_id(id).unwrap().clone()).collect()
+        ids.iter()
+            .map(|id| target_by_id(id).unwrap().clone())
+            .collect()
     }
 
     fn link(dir: &str, id: &str) -> String {
@@ -588,20 +712,32 @@ mod tests {
     #[test]
     fn a_fresh_install_links_the_canonical_farm_and_points_others_at_it() {
         let fs = FakeFs::default().with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
-        let plan = plan_install(&[desired("skill-a")], &targets(&["codex", "claude-code"]), &Ledger::default(), &fs, 7);
+        let plan = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex", "claude-code"]),
+            &Ledger::default(),
+            &fs,
+            7,
+        );
         assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
         let ops = plan.describe();
         assert_eq!(ops.len(), 2, "{ops:?}");
         // The canonical farm points into the store...
-        assert_eq!(plan.ops[0], LinkOp::Create {
-            link: PathBuf::from(link(".agents/skills", "skill-a")),
-            target: "../../../store/gh/owner/repo@main/skill-a".to_string(),
-        });
+        assert_eq!(
+            plan.ops[0],
+            LinkOp::Create {
+                link: PathBuf::from(link(".agents/skills", "skill-a")),
+                target: "../../../store/gh/owner/repo@main/skill-a".to_string(),
+            }
+        );
         // ...and Claude Code points at the canonical entry, one hop from truth.
-        assert_eq!(plan.ops[1], LinkOp::Create {
-            link: PathBuf::from(link(".claude/skills", "skill-a")),
-            target: "../../.agents/skills/skill-a".to_string(),
-        });
+        assert_eq!(
+            plan.ops[1],
+            LinkOp::Create {
+                link: PathBuf::from(link(".claude/skills", "skill-a")),
+                target: "../../.agents/skills/skill-a".to_string(),
+            }
+        );
         // Every created link is recorded, so we own exactly what we made.
         assert_eq!(plan.ledger.len(), 2);
         match &plan.ledger[0] {
@@ -616,10 +752,15 @@ mod tests {
 
     #[test]
     fn applying_the_same_install_twice_changes_nothing() {
-        let mut fs = FakeFs::default()
-            .with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
+        let mut fs = FakeFs::default().with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
         let ledger = Ledger::default();
-        let first = plan_install(&[desired("skill-a")], &targets(&["codex", "claude-code"]), &ledger, &fs, 1);
+        let first = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex", "claude-code"]),
+            &ledger,
+            &fs,
+            1,
+        );
         fs.apply(&first);
         let mut ledger_after = ledger.clone();
         for op in &first.ledger {
@@ -627,23 +768,48 @@ mod tests {
                 ledger_after.upsert(row.clone());
             }
         }
-        let second = plan_install(&[desired("skill-a")], &targets(&["codex", "claude-code"]), &ledger_after, &fs, 2);
-        assert!(second.is_empty(), "second plan must be empty: {:?}", second.describe());
+        let second = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex", "claude-code"]),
+            &ledger_after,
+            &fs,
+            2,
+        );
+        assert!(
+            second.is_empty(),
+            "second plan must be empty: {:?}",
+            second.describe()
+        );
     }
 
     #[test]
     fn a_link_we_did_not_create_is_a_conflict_never_a_silent_takeover() {
         let fs = FakeFs::default()
             .with("/store/gh/owner/repo@main/skill-a", Probe::Directory)
-            .with(link(".claude/skills", "skill-a"), Probe::Symlink {
-                target: "/home/me/my-own".to_string(),
-                dangling: false,
-            });
-        let plan = plan_install(&[desired("skill-a")], &targets(&["claude-code"]), &Ledger::default(), &fs, 1);
+            .with(
+                link(".claude/skills", "skill-a"),
+                Probe::Symlink {
+                    target: "/home/me/my-own".to_string(),
+                    dangling: false,
+                },
+            );
+        let plan = plan_install(
+            &[desired("skill-a")],
+            &targets(&["claude-code"]),
+            &Ledger::default(),
+            &fs,
+            1,
+        );
         assert_eq!(plan.conflicts.len(), 1);
         assert_eq!(plan.conflicts[0].kind, ConflictKind::UnmanagedLink);
-        assert_eq!(plan.conflicts[0].link, PathBuf::from(link(".claude/skills", "skill-a")));
-        assert!(plan.ops.is_empty(), "nothing is written when a conflict is reported");
+        assert_eq!(
+            plan.conflicts[0].link,
+            PathBuf::from(link(".claude/skills", "skill-a"))
+        );
+        assert!(
+            plan.ops.is_empty(),
+            "nothing is written when a conflict is reported"
+        );
     }
 
     #[test]
@@ -651,7 +817,13 @@ mod tests {
         let fs = FakeFs::default()
             .with("/store/gh/owner/repo@main/skill-a", Probe::Directory)
             .with(link(".agents/skills", "skill-a"), Probe::Directory);
-        let plan = plan_install(&[desired("skill-a")], &targets(&["codex"]), &Ledger::default(), &fs, 1);
+        let plan = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex"]),
+            &Ledger::default(),
+            &fs,
+            1,
+        );
         assert_eq!(plan.conflicts.len(), 1);
         assert_eq!(plan.conflicts[0].kind, ConflictKind::Occupied);
         assert!(plan.ops.is_empty());
@@ -677,19 +849,32 @@ mod tests {
         };
         let fs = FakeFs::default()
             .with("/store/gh/owner/repo@main/skill-a", Probe::Directory)
-            .with(link(".agents/skills", "skill-a"), Probe::Symlink {
-                target: "../old".to_string(),
-                dangling: true,
-            });
+            .with(
+                link(".agents/skills", "skill-a"),
+                Probe::Symlink {
+                    target: "../old".to_string(),
+                    dangling: true,
+                },
+            );
         let plan = plan_install(&[desired("skill-a")], &targets(&["codex"]), &ours, &fs, 2);
         assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
-        assert!(matches!(plan.ops[0], LinkOp::Replace { .. }), "{:?}", plan.ops);
+        assert!(
+            matches!(plan.ops[0], LinkOp::Replace { .. }),
+            "{:?}",
+            plan.ops
+        );
     }
 
     #[test]
     fn disabling_unlinks_and_keeps_the_content_and_enabling_restores_it() {
         let mut fs = FakeFs::default().with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
-        let installed = plan_install(&[desired("skill-a")], &targets(&["codex", "claude-code"]), &Ledger::default(), &fs, 1);
+        let installed = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex", "claude-code"]),
+            &Ledger::default(),
+            &fs,
+            1,
+        );
         fs.apply(&installed);
         let mut ledger = Ledger::default();
         for op in &installed.ledger {
@@ -711,7 +896,10 @@ mod tests {
                 ledger.upsert(row.clone());
             }
         }
-        assert_eq!(ledger.state_of("owner-repo", &skill("skill-a", "").id), Some(LinkState::Disabled));
+        assert_eq!(
+            ledger.state_of("owner-repo", &skill("skill-a", "").id),
+            Some(LinkState::Disabled)
+        );
         // Content is untouched, so enabling is instant and needs no fetch.
         assert!(fs.probe(Path::new("/store/gh/owner/repo@main/skill-a")) != Probe::Missing);
 
@@ -723,7 +911,13 @@ mod tests {
     #[test]
     fn disabling_twice_is_a_no_op() {
         let mut fs = FakeFs::default().with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
-        let installed = plan_install(&[desired("skill-a")], &targets(&["codex"]), &Ledger::default(), &fs, 1);
+        let installed = plan_install(
+            &[desired("skill-a")],
+            &targets(&["codex"]),
+            &Ledger::default(),
+            &fs,
+            1,
+        );
         fs.apply(&installed);
         let mut ledger = Ledger::default();
         for op in &installed.ledger {
@@ -731,7 +925,9 @@ mod tests {
                 ledger.upsert(row.clone());
             }
         }
-        let selector = Selector::Source { source_id: "owner-repo".to_string() };
+        let selector = Selector::Source {
+            source_id: "owner-repo".to_string(),
+        };
         let first = plan_set_state(&ledger, &selector, false, &fs, 2);
         for op in &first.ledger {
             if let LedgerOp::Upsert(row) = op {
@@ -764,7 +960,9 @@ mod tests {
         });
         let plan = plan_set_state(
             &ledger,
-            &Selector::Source { source_id: "owner-repo".to_string() },
+            &Selector::Source {
+                source_id: "owner-repo".to_string(),
+            },
             true,
             &FakeFs::default(),
             2,
@@ -793,18 +991,35 @@ mod tests {
         }
         let mut fs = FakeFs::default();
         for name in ["alpha", "beta"] {
-            fs = fs.with(link(".agents/skills", name), Probe::Symlink {
-                target: "../../store/x".to_string(),
-                dangling: false,
-            });
+            fs = fs.with(
+                link(".agents/skills", name),
+                Probe::Symlink {
+                    target: "../../store/x".to_string(),
+                    dangling: false,
+                },
+            );
         }
-        let plan = plan_remove(&ledger, &Selector::Source { source_id: "owner-repo".to_string() }, &fs);
+        let plan = plan_remove(
+            &ledger,
+            &Selector::Source {
+                source_id: "owner-repo".to_string(),
+            },
+            &fs,
+        );
         assert_eq!(plan.ops.len(), 1);
-        assert_eq!(plan.ops[0], LinkOp::Remove {
-            link: PathBuf::from(link(".agents/skills", "alpha")),
-            expected: "../../store/x".to_string(),
-        });
-        assert_eq!(plan.ledger, vec![LedgerOp::Drop { link: PathBuf::from(link(".agents/skills", "alpha")) }]);
+        assert_eq!(
+            plan.ops[0],
+            LinkOp::Remove {
+                link: PathBuf::from(link(".agents/skills", "alpha")),
+                expected: "../../store/x".to_string(),
+            }
+        );
+        assert_eq!(
+            plan.ledger,
+            vec![LedgerOp::Drop {
+                link: PathBuf::from(link(".agents/skills", "alpha"))
+            }]
+        );
     }
 
     #[test]
@@ -822,15 +1037,27 @@ mod tests {
             hash: "h".to_string(),
             created_at: 1,
         });
-        let fs = FakeFs::default().with(link(".claude/skills", "alpha"), Probe::Symlink {
-            target: "/somewhere/else".to_string(),
-            dangling: false,
-        });
-        let plan = plan_remove(&ledger, &Selector::Source { source_id: "owner-repo".to_string() }, &fs);
+        let fs = FakeFs::default().with(
+            link(".claude/skills", "alpha"),
+            Probe::Symlink {
+                target: "/somewhere/else".to_string(),
+                dangling: false,
+            },
+        );
+        let plan = plan_remove(
+            &ledger,
+            &Selector::Source {
+                source_id: "owner-repo".to_string(),
+            },
+            &fs,
+        );
         assert_eq!(plan.conflicts.len(), 1);
         assert_eq!(plan.conflicts[0].kind, ConflictKind::Drifted);
         assert!(plan.ops.is_empty());
-        assert!(plan.ledger.is_empty(), "the row stays, so the drift is still known");
+        assert!(
+            plan.ledger.is_empty(),
+            "the row stays, so the drift is still known"
+        );
     }
 
     #[test]
@@ -849,7 +1076,13 @@ mod tests {
             created_at: 1,
         });
         let fs = FakeFs::default().with(link(".agents/skills", "alpha"), Probe::Directory);
-        let plan = plan_remove(&ledger, &Selector::Source { source_id: "owner-repo".to_string() }, &fs);
+        let plan = plan_remove(
+            &ledger,
+            &Selector::Source {
+                source_id: "owner-repo".to_string(),
+            },
+            &fs,
+        );
         assert_eq!(plan.conflicts.len(), 1);
         assert_eq!(plan.conflicts[0].kind, ConflictKind::Drifted);
     }
@@ -857,12 +1090,18 @@ mod tests {
     #[test]
     fn relative_links_survive_depth_and_never_escape_the_tree() {
         assert_eq!(
-            rel_link(Path::new("/repo/.claude/skills/a"), Path::new("/repo/.agents/skills/a")),
+            rel_link(
+                Path::new("/repo/.claude/skills/a"),
+                Path::new("/repo/.agents/skills/a")
+            ),
             "../../.agents/skills/a"
         );
         // Sibling skills: the link names the neighbour, not a path through the root.
         assert_eq!(
-            rel_link(Path::new("/repo/.agents/skills/a"), Path::new("/repo/.agents/skills/b")),
+            rel_link(
+                Path::new("/repo/.agents/skills/a"),
+                Path::new("/repo/.agents/skills/b")
+            ),
             "b"
         );
         assert_eq!(
@@ -888,7 +1127,13 @@ mod tests {
             style: LinkStyle::Copy,
         };
         let mut fs = FakeFs::default().with("/store/gh/owner/repo@main/skill-a", Probe::Directory);
-        let plan = plan_install(&[desired("skill-a")], &[copy_target.clone()], &Ledger::default(), &fs, 1);
+        let plan = plan_install(
+            &[desired("skill-a")],
+            &[copy_target.clone()],
+            &Ledger::default(),
+            &fs,
+            1,
+        );
         assert!(matches!(plan.ops[0], LinkOp::Copy { .. }), "{:?}", plan.ops);
         fs.apply(&plan);
         let mut ledger = Ledger::default();
@@ -898,7 +1143,11 @@ mod tests {
             }
         }
         let again = plan_install(&[desired("skill-a")], &[copy_target], &ledger, &fs, 2);
-        assert!(again.is_empty(), "an unchanged copy is not rewritten: {:?}", again.describe());
+        assert!(
+            again.is_empty(),
+            "an unchanged copy is not rewritten: {:?}",
+            again.describe()
+        );
     }
 
     #[test]

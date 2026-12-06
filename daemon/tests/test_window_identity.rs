@@ -15,7 +15,10 @@ fn every_window_source_uses_the_shared_identity_resolver() {
             "src/application/watch_events.rs",
             "the pushed window list and focus changes",
         ),
-        ("src/infrastructure/kwin_adapter.rs", "the KWin window query"),
+        (
+            "src/infrastructure/kwin_adapter.rs",
+            "the KWin window query",
+        ),
         (
             "src/infrastructure/hyprland_adapter.rs",
             "the Hyprland window query",

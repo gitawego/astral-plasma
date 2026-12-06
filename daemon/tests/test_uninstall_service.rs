@@ -14,14 +14,7 @@ fn install_fixture(root: &std::path::Path) -> (InstallPaths, UninstallPaths) {
     let exe = root.join("source/astral-plasma");
     fs::create_dir_all(exe.parent().unwrap()).unwrap();
     fs::write(&exe, b"#!/bin/sh\n").unwrap();
-    install(
-        InstallMethod::Managed,
-        "stable",
-        None,
-        &exe,
-        &install_paths,
-    )
-    .unwrap();
+    install(InstallMethod::Managed, "stable", None, &exe, &install_paths).unwrap();
 
     // Unit + desktop integration + state, as a real install would have.
     fs::create_dir_all(&uninstall_paths.systemd_dir).unwrap();
@@ -32,13 +25,17 @@ fn install_fixture(root: &std::path::Path) -> (InstallPaths, UninstallPaths) {
     .unwrap();
     fs::create_dir_all(&uninstall_paths.applications_dir).unwrap();
     fs::write(
-        uninstall_paths.applications_dir.join("astral-launcher.desktop"),
+        uninstall_paths
+            .applications_dir
+            .join("astral-launcher.desktop"),
         "[Desktop Entry]\n",
     )
     .unwrap();
     fs::create_dir_all(&uninstall_paths.wayland_sessions_dir).unwrap();
     fs::write(
-        uninstall_paths.wayland_sessions_dir.join("astral-plasma.desktop"),
+        uninstall_paths
+            .wayland_sessions_dir
+            .join("astral-plasma.desktop"),
         "[Desktop Entry]\n",
     )
     .unwrap();
@@ -66,9 +63,15 @@ fn an_uninstall_removes_what_it_installed_and_keeps_settings() {
 
     let report = uninstall(&paths, true, false).unwrap();
 
-    assert!(!install_paths.data_dir.exists(), "the managed layout must go");
+    assert!(
+        !install_paths.data_dir.exists(),
+        "the managed layout must go"
+    );
     assert!(!install_paths.bin_path.exists());
-    assert!(!paths.state_dir.exists(), "migration markers and logs are this install's");
+    assert!(
+        !paths.state_dir.exists(),
+        "migration markers and logs are this install's"
+    );
     assert!(
         paths.cache_dir.exists(),
         "a cache is not the install: voice models and quota snapshots are expensive to \
@@ -78,8 +81,14 @@ fn an_uninstall_removes_what_it_installed_and_keeps_settings() {
         !paths.systemd_dir.join(branding::SYSTEMD_UNIT).exists(),
         "a unit left behind would exec a binary that no longer exists"
     );
-    assert!(!paths.applications_dir.join("astral-launcher.desktop").exists());
-    assert!(!paths.wayland_sessions_dir.join("astral-plasma.desktop").exists());
+    assert!(!paths
+        .applications_dir
+        .join("astral-launcher.desktop")
+        .exists());
+    assert!(!paths
+        .wayland_sessions_dir
+        .join("astral-plasma.desktop")
+        .exists());
     assert!(
         !paths.bin_home.join(branding::BIN_FILE).exists(),
         "a dangling symlink on PATH is worse than no command"
@@ -98,7 +107,11 @@ fn an_uninstall_removes_what_it_installed_and_keeps_settings() {
         "the report must tell the user their settings were kept: {:?}",
         report.kept
     );
-    assert!(report.removed.iter().any(|r| r.contains("package")), "{:?}", report.removed);
+    assert!(
+        report.removed.iter().any(|r| r.contains("package")),
+        "{:?}",
+        report.removed
+    );
 }
 
 #[test]
@@ -147,7 +160,11 @@ fn user_data_inside_the_data_directory_survives() {
         !install_paths.data_dir.join("package").exists(),
         "the bundle is ours to remove"
     );
-    assert!(report.kept.iter().any(|k| k.contains("--purge")), "{:?}", report.kept);
+    assert!(
+        report.kept.iter().any(|k| k.contains("--purge")),
+        "{:?}",
+        report.kept
+    );
 }
 
 #[test]
@@ -160,7 +177,10 @@ fn a_package_owned_install_is_refused_and_names_the_right_command() {
         .unwrap();
 
     let err = uninstall(&paths, true, false).expect_err("pacman owns these files");
-    assert!(err.to_string().contains("pacman -Rns astral-plasma-bin"), "{err}");
+    assert!(
+        err.to_string().contains("pacman -Rns astral-plasma-bin"),
+        "{err}"
+    );
     assert!(
         install_paths.bin_path.exists(),
         "a refused uninstall must not remove anything"
@@ -203,5 +223,8 @@ fn the_users_own_quickshell_config_is_never_removed() {
         paths.quickshell_link.join("shell.qml").is_file(),
         "~/.config/quickshell is a user config path, not an Astral artifact"
     );
-    assert!(report.kept.iter().any(|k| k.contains("config path you own")));
+    assert!(report
+        .kept
+        .iter()
+        .any(|k| k.contains("config path you own")));
 }

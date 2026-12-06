@@ -11,6 +11,13 @@ Item {
     width: 1200
     height: 900
 
+    // The copilot window fills this in the shell; a component-only harness must
+    // seed it so the port-backed tokens resolve instead of reading undefined.
+    readonly property bool designSeeded: {
+        AssistantContext.design = { theme: Theme, colors: Colors };
+        return true;
+    }
+
     function readLocalFile(relUrl) {
         const xhr = new XMLHttpRequest();
         const bust = (relUrl.indexOf("?") < 0 ? "?v=" : "&v=") + Date.now() + Math.random();
@@ -265,7 +272,7 @@ Item {
         assert(!/drag\.target/.test(drawerSrc), "AssistantDrawer must not drag item coordinates: the surface is a real window");
         assert(!/clampPosition/.test(windowSrc), "AssistantWindow must not clamp positions: the compositor keeps windows on screen");
         assert(!/resetPosition/.test(windowSrc + drawerSrc), "no recenter/position-reset logic: the compositor owns window placement");
-        assert(/Colors\.glassPanelSubstrate/.test(drawerSrc),
+        assert(/colors\.glassPanelSubstrate/.test(drawerSrc),
             "AssistantDrawer must use the shared readable panel substrate");
         assert(!/Qt\.rgba\(0\.07, 0\.08, 0\.12, 0\.82\)/.test(drawerSrc),
             "the substrate recipe must live in Colors, not be re-inlined per surface");
@@ -278,7 +285,7 @@ Item {
         assert(inputBarSrc.length > 500, "assistant/components/ChatInputBar.qml must be readable");
         assert(/sendButton/.test(inputBarSrc), "ChatInputBar must declare sendButton");
         assert(/iconName:\s*sendButton\.isStreaming\s*\?\s*"stop"\s*:\s*"send"/.test(inputBarSrc), "ChatInputBar must bind send/stop icon dynamically");
-        assert(/Colors\.glassBorderSpecular/.test(inputBarSrc), "sendButton must have visible specular border");
+        assert(/colors\.glassBorderSpecular/.test(inputBarSrc), "sendButton must have visible specular border");
         assert(/submitMessage/.test(inputBarSrc), "ChatInputBar must submit message when clicked");
 
         // 13. Native Resize & Window Size Hints
@@ -623,7 +630,7 @@ Item {
         // 13. Liquid Glass Design System & Component Polishing Contract
         // Verify AssistantDrawer crashBanner liquid glass styling
         assert(/dbgMouse\.pressed\s*\?\s*0\.94/.test(assistantDrawerSrc), "crashBanner Debug button must have spring scale micro-physics");
-        assert(/Qt\.alpha\(Colors\.m3error,\s*0\.20\)/.test(assistantDrawerSrc), "crashBanner Debug button must use liquid glass translucent fill");
+        assert(/Qt\.alpha\(colors\.m3error,\s*0\.20\)/.test(assistantDrawerSrc), "crashBanner Debug button must use liquid glass translucent fill");
 
         // Verify SessionListDrawer + New button and action buttons
         const sessionSrc = readLocalFile("../modules/Astral/Apps/Assistant/components/SessionListDrawer.qml");
@@ -636,7 +643,7 @@ Item {
         const chatInputSrc = readLocalFile("../modules/Astral/Apps/Assistant/components/ChatInputBar.qml");
         assert(/sendMouse\.pressed\s*\?\s*0\.94/.test(chatInputSrc), "ChatInputBar send button must have spring scale micro-physics");
         assert(/attachMouse\.pressed\s*\?\s*0\.94/.test(chatInputSrc), "ChatInputBar attach button must have spring scale micro-physics");
-        assert(/Qt\.alpha\(Colors\.primary,\s*0\.18\)/.test(chatInputSrc), "ChatInputBar send button must use liquid glass primary fill");
+        assert(/Qt\.alpha\(colors\.primary,\s*0\.18\)/.test(chatInputSrc), "ChatInputBar send button must use liquid glass primary fill");
 
         // Verify ToolConfirmationCard liquid glass buttons
         const toolCardSrc = readLocalFile("../modules/Astral/Apps/Assistant/components/ToolConfirmationCard.qml");
@@ -699,7 +706,7 @@ Item {
 
         // Verify ChatView source contracts for font tokens and tool textFormat
         assert(/normalizeMarkdown\(modelData\.text/.test(chatViewSrc), "ChatView must bind bubbleText through normalizeMarkdown");
-        assert(/Theme\.fontBodySmall/.test(chatViewSrc), "ChatView must use Theme.fontBodySmall (13px) for bubbleText font size");
+        assert(/theme\.fontBodySmall/.test(chatViewSrc), "ChatView must use theme.fontBodySmall (13px) for bubbleText font size");
         assert(/isTool\s*\?\s*Text\.PlainText\s*:\s*Text\.MarkdownText/.test(chatViewSrc), "ChatView must render tool output as PlainText");
 
         // 26. Dropdown Outside-Click Dismissal Contract

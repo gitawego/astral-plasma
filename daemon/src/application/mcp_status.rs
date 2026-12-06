@@ -90,15 +90,16 @@ impl McpStatusReport {
             } else {
                 "-"
             };
-            out.push_str(&format!(
-                "  {mark} {:<18} {}\n",
-                agent.label, agent.detail
-            ));
+            out.push_str(&format!("  {mark} {:<18} {}\n", agent.label, agent.detail));
         }
         out.push_str(&format!("Summary: {}\n", self.summary));
         out.push_str(&format!(
             "All supported configured: {}\n",
-            if self.all_supported_configured { "yes" } else { "no" }
+            if self.all_supported_configured {
+                "yes"
+            } else {
+                "no"
+            }
         ));
         out
     }
@@ -160,9 +161,7 @@ pub fn inspect(home: &Path, cwd: &Path, port: u16) -> McpStatusReport {
             .all(|agent| agent.configured);
     let all_supported_configured = agents.iter().all(|agent| agent.configured);
     let summary = if server.state == "up" {
-        format!(
-            "server up · {configured_count} of {installed_count} installed agents configured"
-        )
+        format!("server up · {configured_count} of {installed_count} installed agents configured")
     } else if installed_count == 0 {
         "no supported agent detected".to_string()
     } else {
@@ -234,7 +233,10 @@ pub fn probe_server(port: u16) -> McpServerStatus {
                     return up(url, protocol, name, tools);
                 }
             }
-            wrong_service(url, format!("port {port} answered, but not as {SERVER_NAME}"))
+            wrong_service(
+                url,
+                format!("port {port} answered, but not as {SERVER_NAME}"),
+            )
         }
         Ok((status, _)) => wrong_service(url, format!("port {port} returned HTTP {status}")),
         Err(error) => {
@@ -280,9 +282,7 @@ fn down(url: String, detail: String) -> McpServerStatus {
         protocol: None,
         server_name: None,
         tools: Vec::new(),
-        detail: format!(
-            "{detail}; start the shell or `astral-plasma skills mcp --http`"
-        ),
+        detail: format!("{detail}; start the shell or `astral-plasma skills mcp --http`"),
     }
 }
 
@@ -328,25 +328,18 @@ fn probe_tools(port: u16, modern: bool) -> Vec<String> {
     }
     response_result(&body)
         .and_then(|result| {
-            result
-                .get("tools")
-                .and_then(Value::as_array)
-                .map(|tools| {
-                    tools
-                        .iter()
-                        .filter_map(|tool| tool.get("name").and_then(Value::as_str))
-                        .map(str::to_string)
-                        .collect()
-                })
+            result.get("tools").and_then(Value::as_array).map(|tools| {
+                tools
+                    .iter()
+                    .filter_map(|tool| tool.get("name").and_then(Value::as_str))
+                    .map(str::to_string)
+                    .collect()
+            })
         })
         .unwrap_or_default()
 }
 
-fn post_json(
-    port: u16,
-    body: &str,
-    headers: &[(&str, &str)],
-) -> Result<(u16, String), String> {
+fn post_json(port: u16, body: &str, headers: &[(&str, &str)]) -> Result<(u16, String), String> {
     let address = SocketAddr::from(([127, 0, 0, 1], port));
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_millis(800))
         .map_err(|error| format!("cannot connect to 127.0.0.1:{port}: {error}"))?;
@@ -404,7 +397,10 @@ fn response_result(body: &str) -> Option<Value> {
     } else {
         trimmed
     };
-    serde_json::from_str::<Value>(json).ok()?.get("result").cloned()
+    serde_json::from_str::<Value>(json)
+        .ok()?
+        .get("result")
+        .cloned()
 }
 
 fn astral_identity(result: &Value) -> Option<(String, Option<String>)> {
@@ -471,7 +467,9 @@ fn opencode_agent(home: &Path, cwd: &Path, port: u16) -> AgentMcpStatus {
         cwd.join("opencode.json"),
         cwd.join("opencode.jsonc"),
     ];
-    json_agent("opencode", "OpenCode", "opencode", &paths, "mcp", home, port)
+    json_agent(
+        "opencode", "OpenCode", "opencode", &paths, "mcp", home, port,
+    )
 }
 
 fn pi_agent(home: &Path, cwd: &Path, port: u16) -> AgentMcpStatus {
@@ -481,7 +479,15 @@ fn pi_agent(home: &Path, cwd: &Path, port: u16) -> AgentMcpStatus {
 
 fn cursor_agent(home: &Path, cwd: &Path, port: u16) -> AgentMcpStatus {
     let paths = vec![home.join(".cursor/mcp.json"), cwd.join(".cursor/mcp.json")];
-    json_agent("cursor", "Cursor", "cursor", &paths, "mcpServers", home, port)
+    json_agent(
+        "cursor",
+        "Cursor",
+        "cursor",
+        &paths,
+        "mcpServers",
+        home,
+        port,
+    )
 }
 
 fn gemini_agent(home: &Path, port: u16) -> AgentMcpStatus {
@@ -545,13 +551,7 @@ fn json_agent(
 
 fn codex_agent(home: &Path, port: u16) -> AgentMcpStatus {
     let path = home.join(".codex/config.toml");
-    let mut status = agent_base(
-        "codex",
-        "Codex",
-        "codex",
-        std::slice::from_ref(&path),
-        home,
-    );
+    let mut status = agent_base("codex", "Codex", "codex", std::slice::from_ref(&path), home);
     if let Ok(text) = fs::read_to_string(&path) {
         if let Some(found) = codex_find(&text, port) {
             status.configured = true;
@@ -610,8 +610,7 @@ fn finish_agent(mut status: AgentMcpStatus, _home: &Path) -> AgentMcpStatus {
 }
 
 fn find_in_maps(maps: &[&Value], port: u16) -> Option<(String, String, String)> {
-    maps.iter()
-        .find_map(|map| find_in_map(map, port))
+    maps.iter().find_map(|map| find_in_map(map, port))
 }
 
 fn find_in_map(map: &Value, port: u16) -> Option<(String, String, String)> {
@@ -632,12 +631,7 @@ fn server_match(server: &Value, port: u16) -> Option<(String, String)> {
         if let Some(command) = command.as_str() {
             parts.push(command.to_string());
         } else if let Some(command) = command.as_array() {
-            parts.extend(
-                command
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_string),
-            );
+            parts.extend(command.iter().filter_map(Value::as_str).map(str::to_string));
         }
     }
     if let Some(args) = server.get("args").and_then(Value::as_array) {
@@ -651,12 +645,10 @@ fn server_match(server: &Value, port: u16) -> Option<(String, String)> {
 
 fn is_ours_url(url: &str, port: u16) -> bool {
     let url = url.trim().trim_end_matches('/');
-    ["127.0.0.1", "localhost", "[::1]"]
-        .iter()
-        .any(|host| {
-            url.eq_ignore_ascii_case(&format!("http://{host}:{port}/mcp"))
-                || url.eq_ignore_ascii_case(&format!("https://{host}:{port}/mcp"))
-        })
+    ["127.0.0.1", "localhost", "[::1]"].iter().any(|host| {
+        url.eq_ignore_ascii_case(&format!("http://{host}:{port}/mcp"))
+            || url.eq_ignore_ascii_case(&format!("https://{host}:{port}/mcp"))
+    })
 }
 
 fn command_is_ours(parts: &[String]) -> bool {
@@ -671,9 +663,9 @@ fn codex_find(text: &str, port: u16) -> Option<(String, String, String)> {
     let mut command: Option<String> = None;
     let mut args: Vec<String> = Vec::new();
     let check = |section: &str,
-                     url: &mut Option<String>,
-                     command: &mut Option<String>,
-                     args: &mut Vec<String>|
+                 url: &mut Option<String>,
+                 command: &mut Option<String>,
+                 args: &mut Vec<String>|
      -> Option<(String, String, String)> {
         let entry = section
             .strip_prefix("mcp_servers.")
@@ -736,7 +728,9 @@ fn codex_find(text: &str, port: u16) -> Option<(String, String, String)> {
 fn toml_string(line: &str, key: &str) -> Option<String> {
     let rest = line.strip_prefix(key)?.trim_start();
     let rest = rest.strip_prefix('=')?.trim();
-    rest.strip_prefix('"')?.strip_suffix('"').map(str::to_string)
+    rest.strip_prefix('"')?
+        .strip_suffix('"')
+        .map(str::to_string)
 }
 
 fn toml_strings(line: &str) -> Vec<String> {
@@ -830,9 +824,7 @@ fn display_path(home: &Path, path: &Path) -> String {
 
 fn command_exists(binary: &str) -> bool {
     env::var_os("PATH")
-        .map(|paths| {
-            env::split_paths(&paths).any(|directory| directory.join(binary).is_file())
-        })
+        .map(|paths| env::split_paths(&paths).any(|directory| directory.join(binary).is_file()))
         .unwrap_or(false)
 }
 
@@ -919,10 +911,7 @@ fn remove_claude(path: &Path, entry: &str, cwd: &Path) -> Result<bool, String> {
     };
     let mut value: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     let mut changed = false;
-    if let Some(map) = value
-        .get_mut("mcpServers")
-        .and_then(Value::as_object_mut)
-    {
+    if let Some(map) = value.get_mut("mcpServers").and_then(Value::as_object_mut) {
         changed |= map.remove(entry).is_some();
     }
     let cwd_key = cwd.to_string_lossy().to_string();
@@ -1058,7 +1047,10 @@ impl McpInstallReport {
             ));
         }
         for installation in &self.skipped {
-            out.push_str(&format!("Skipped {}: {}\n", installation.label, installation.detail));
+            out.push_str(&format!(
+                "Skipped {}: {}\n",
+                installation.label, installation.detail
+            ));
         }
         if self.installed.is_empty() && self.skipped.is_empty() {
             out.push_str("Nothing to install.\n");
@@ -1071,12 +1063,7 @@ impl McpInstallReport {
 ///
 /// `all` only touches agents that are actually present; an explicit id may prepare a config for
 /// an agent that is not installed yet.
-pub fn install(
-    home: &Path,
-    cwd: &Path,
-    port: u16,
-    agent_filter: Option<&str>,
-) -> McpInstallReport {
+pub fn install(home: &Path, cwd: &Path, port: u16, agent_filter: Option<&str>) -> McpInstallReport {
     let report = inspect(home, cwd, port);
     let filter = agent_filter.unwrap_or("all");
     let mut installed = Vec::new();
@@ -1088,7 +1075,11 @@ pub fn install(
         }
         matched = true;
         if agent.configured {
-            skipped.push(installation(&agent, false, "already configured".to_string()));
+            skipped.push(installation(
+                &agent,
+                false,
+                "already configured".to_string(),
+            ));
             continue;
         }
         if filter == "all" && !agent.installed {

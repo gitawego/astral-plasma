@@ -6,6 +6,7 @@ import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/components"
 import "../modules/Astral/Kernel/services"
 import "../dock/components"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -77,13 +78,13 @@ Item {
         }
 
         // 3. Freedesktop SSOT Canonical Resolution via WindowService
-        if (typeof WindowService !== "undefined" && WindowService.canonicalAppId) {
-            const pCanon = WindowService.canonicalAppId(pDesk || pId);
-            const wCanon = WindowService.canonicalAppId(wDesk || wId || wCls);
+        if (typeof WindowPort !== "undefined" && WindowPort.canonicalAppId) {
+            const pCanon = WindowPort.canonicalAppId(pDesk || pId);
+            const wCanon = WindowPort.canonicalAppId(wDesk || wId || wCls);
             if (pCanon && wCanon && pCanon === wCanon) return true;
 
-            const pCanon2 = WindowService.canonicalAppId(pId || pDesk);
-            const wCanon2 = WindowService.canonicalAppId(wId || wCls || wDesk);
+            const pCanon2 = WindowPort.canonicalAppId(pId || pDesk);
+            const wCanon2 = WindowPort.canonicalAppId(wId || wCls || wDesk);
             if (pCanon2 && wCanon2 && pCanon2 === wCanon2) return true;
         }
 
@@ -91,11 +92,11 @@ Item {
     }
 
     readonly property var pinnedList: {
-        const _actId = WindowService.activeId;
-        const _actApp = WindowService.activeAppId;
-        const wins = WindowService.windows || [];
+        const _actId = WindowPort.activeId;
+        const _actApp = WindowPort.activeAppId;
+        const wins = WindowPort.windows || [];
         const pinned = Config.pinnedApps || [];
-        const pending = WindowService.pendingLaunches || [];
+        const pending = WindowPort.pendingLaunches || [];
         const result = [];
         const matchedWinIds = new Set();
 
@@ -173,11 +174,11 @@ Item {
     }
 
     readonly property var unpinnedList: {
-        const _actId = WindowService.activeId;
-        const _actApp = WindowService.activeAppId;
-        const wins = WindowService.windows || [];
+        const _actId = WindowPort.activeId;
+        const _actApp = WindowPort.activeAppId;
+        const wins = WindowPort.windows || [];
         const pinned = Config.pinnedApps || [];
-        const pending = WindowService.pendingLaunches || [];
+        const pending = WindowPort.pendingLaunches || [];
         const result = [];
         const matchedWinIds = new Set();
 
@@ -578,8 +579,8 @@ Item {
             // way: full-colour art, theme-tinted symbolic art, Material fallback.
             MaterialIcon {
                 anchors.centerIn: parent
-                iconName: WindowService.activeIconName
-                text: WindowService.activeMaterialIcon || "desktop_windows"
+                iconName: WindowPort.activeIconName
+                text: WindowPort.activeMaterialIcon || "desktop_windows"
                 size: root.appIconSize
                 color: Colors.primary
             }
@@ -596,7 +597,7 @@ Item {
             clip: true
             visible: height >= 36
 
-            readonly property string windowTitle: WindowService.activeTitle || "Desktop"
+            readonly property string windowTitle: WindowPort.activeTitle || "Desktop"
             property bool showingFirst: true
 
             TextMetrics {
@@ -974,7 +975,7 @@ Item {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
-                            WindowService.loadAppPreview(modelData);
+                            WindowPort.loadAppPreview(modelData);
                             const mapped = appDelegate.mapToItem(null, 0, appDelegate.height / 2);
                             const fallbackY = appsContainer.mapToItem(null, 0, appsContainer.height / 2).y;
                             const targetCenterY = (mapped && mapped.y > 50) ? mapped.y : fallbackY;
@@ -995,7 +996,7 @@ Item {
                                     if (modelData.windows && modelData.windows.length > 1) {
                                         // Multiple instances: cycle to next window
                                         let curIdx = -1;
-                                        const actIdStr = String(WindowService.activeId || "").replace(/[{}]/g, "");
+                                        const actIdStr = String(WindowPort.activeId || "").replace(/[{}]/g, "");
                                         for (let wIdx = 0; wIdx < modelData.windows.length; wIdx++) {
                                             const wIdStr = String(modelData.windows[wIdx].id || "").replace(/[{}]/g, "");
                                             if (modelData.windows[wIdx].isActive || (actIdStr && wIdStr === actIdStr)) {
@@ -1004,12 +1005,12 @@ Item {
                                             }
                                         }
                                         const nextIdx = (curIdx + 1) % modelData.windows.length;
-                                        WindowService.activateWindow(modelData.windows[nextIdx].id);
+                                        WindowPort.activateWindow(modelData.windows[nextIdx].id);
                                     } else {
-                                        WindowService.activateWindow(modelData.id);
+                                        WindowPort.activateWindow(modelData.id);
                                     }
                                 } else {
-                                    WindowService.launchApp(modelData.desktopFile || modelData.appId, modelData);
+                                    WindowPort.launchApp(modelData.desktopFile || modelData.appId, modelData);
                                 }
                                 Config.closeBottomPopout();
                             }
@@ -1089,7 +1090,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: root.iconS + 16
             implicitHeight: 16
-            visible: root.taskbarList.length > 0 && WindowService.tray.length > 0
+            visible: root.taskbarList.length > 0 && WindowPort.tray.length > 0
 
             Rectangle {
                 anchors.centerIn: parent
@@ -1112,7 +1113,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: root.iconS + 8
             radius: Math.round((root.iconS + 8) * 0.5)
-            visible: WindowService.tray.length > 0
+            visible: WindowPort.tray.length > 0
             subtle: true
             // No card: the tray is a column of icons, not another panel.
             bare: true
@@ -1131,7 +1132,7 @@ Item {
             }
 
             Repeater {
-                model: WindowService.tray
+                model: WindowPort.tray
 
                 delegate: Rectangle {
                     id: trayDelegate
@@ -1186,7 +1187,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
                             if (modelData.menuPath && modelData.menuPath.length > 0) {
-                                WindowService.loadTrayMenu(modelData);
+                                WindowPort.loadTrayMenu(modelData);
                                 const targetCenterY = trayDelegate.mapToItem(null, 0, trayDelegate.height / 2).y;
                                 Config.openBottomPopout("tray", targetCenterY);
                             }
@@ -1201,18 +1202,18 @@ Item {
                             const globalPt = trayDelegate.mapToItem(null, mouse.x, mouse.y);
                             if (mouse.button === Qt.RightButton) {
                                 if (modelData.menuPath && modelData.menuPath.length > 0) {
-                                    WindowService.loadTrayMenu(modelData);
+                                    WindowPort.loadTrayMenu(modelData);
                                     Config.openBottomPopout("tray", targetCenterY);
                                 } else {
-                                    WindowService.contextMenuTray(modelData.service, modelData.path, globalPt.x, globalPt.y);
+                                    WindowPort.contextMenuTray(modelData.service, modelData.path, globalPt.x, globalPt.y);
                                 }
                             } else {
                                 if (modelData.itemIsMenu && modelData.menuPath && modelData.menuPath.length > 0) {
-                                    WindowService.loadTrayMenu(modelData);
+                                    WindowPort.loadTrayMenu(modelData);
                                     Config.openBottomPopout("tray", targetCenterY);
                                 } else {
                                     Config.closeBottomPopout();
-                                    WindowService.activateTray(modelData.service, modelData.path, globalPt.x, globalPt.y);
+                                    WindowPort.activateTray(modelData.service, modelData.path, globalPt.x, globalPt.y);
                                 }
                             }
                         }

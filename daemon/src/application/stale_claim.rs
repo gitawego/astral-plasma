@@ -30,7 +30,11 @@ impl StaleClaimRelease {
         shortcuts: Arc<dyn ShortcutControlPort>,
         blur: Arc<dyn BlurControlPort>,
     ) -> Self {
-        Self { plasma, shortcuts, blur }
+        Self {
+            plasma,
+            shortcuts,
+            blur,
+        }
     }
 
     /// The session start's own release authority, wired to the desktop's ports.
@@ -48,9 +52,18 @@ impl StaleClaimRelease {
     /// or not anything is still running to serve it.
     pub fn records(&self) -> Vec<ClaimRecord> {
         vec![
-            ClaimRecord { resource: HandBack::Shortcuts, stamp: self.shortcuts.shortcut_claim() },
-            ClaimRecord { resource: HandBack::Blur, stamp: self.blur.blur_claim() },
-            ClaimRecord { resource: HandBack::Panels, stamp: self.plasma.panel_claim() },
+            ClaimRecord {
+                resource: HandBack::Shortcuts,
+                stamp: self.shortcuts.shortcut_claim(),
+            },
+            ClaimRecord {
+                resource: HandBack::Blur,
+                stamp: self.blur.blur_claim(),
+            },
+            ClaimRecord {
+                resource: HandBack::Panels,
+                stamp: self.plasma.panel_claim(),
+            },
         ]
     }
 
@@ -86,7 +99,10 @@ impl StaleClaimRelease {
 /// concurrently) can never matter: whichever runs second cannot bind over a
 /// previous boot's journal, and cannot be reverted by the other's release.
 pub fn release_stale_shortcuts(port: &dyn ShortcutControlPort) -> bool {
-    let records = [ClaimRecord { resource: HandBack::Shortcuts, stamp: port.shortcut_claim() }];
+    let records = [ClaimRecord {
+        resource: HandBack::Shortcuts,
+        stamp: port.shortcut_claim(),
+    }];
     let steps = plan_stale_hand_back(&records, session_identity::current_boot_id().as_deref());
     if steps.is_empty() {
         return false;

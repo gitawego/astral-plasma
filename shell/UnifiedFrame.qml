@@ -5,6 +5,7 @@ import "../modules/Astral/Kernel/theme"
 import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/components"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -41,7 +42,7 @@ Item {
     readonly property color glassFill: (typeof Colors !== "undefined" && Colors.glassSurface) ? Colors.glassSurface : Qt.rgba(0.06, 0.08, 0.12, 0.70)
     readonly property color glassBorder: (typeof Colors !== "undefined" && Colors.glassBorderSpecular) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.12)
     readonly property real modalRadius: root.filletR
-    readonly property bool hasMaximizedWindow: (typeof WindowService !== "undefined" && WindowService && (WindowService.hasMaximizedWindow || WindowService.hasActiveMaximized)) ? true : false
+    readonly property bool hasMaximizedWindow: ((WindowPort.hasMaximizedWindow || WindowPort.hasActiveMaximized)) ? true : false
     readonly property real cornerFilletR: root.filletR
 
     // layer.enabled disabled
@@ -98,7 +99,7 @@ Item {
 
     property real notifHeight: 74
 
-    readonly property bool hasNotification: (typeof NotificationService !== "undefined" && NotificationService && NotificationService.hasNotification) ? true : false
+    readonly property bool hasNotification: (typeof NotificationPort !== "undefined" && NotificationService && NotificationPort.hasNotification) ? true : false
     readonly property real topBorderRightLimit: root.hasNotification
         ? (root.width - 380 - root.filletR)
         : (root.width - root.borderT - root.cornerFilletR)

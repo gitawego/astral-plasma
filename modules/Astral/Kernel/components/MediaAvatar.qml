@@ -1,7 +1,7 @@
 import QtQuick
 import QtMultimedia
-import "../theme"
-import "../config"
+import "../tokens"
+import "../Host"
 
 Item {
     id: root
@@ -57,8 +57,8 @@ Item {
     readonly property string effectiveSource: {
         if (isFallbackActive) return fallbackSource;
         let src = root.source;
-        if (!src && typeof Config !== "undefined" && Config.mediaAvatar) {
-            src = Config.mediaAvatar;
+        if (!src && typeof KernelSettings !== "undefined" && KernelSettings.mediaAvatar) {
+            src = KernelSettings.mediaAvatar;
         }
         if (!src || src.trim() === "") return fallbackSource;
 
@@ -87,8 +87,8 @@ Item {
 
     function validateMediaSource() {
         let src = root.source;
-        if (!src && typeof Config !== "undefined" && Config.mediaAvatar) {
-            src = Config.mediaAvatar;
+        if (!src && typeof KernelSettings !== "undefined" && KernelSettings.mediaAvatar) {
+            src = KernelSettings.mediaAvatar;
         }
         if (!src || src.trim() === "") {
             triggerFallback();
@@ -116,14 +116,14 @@ Item {
 
     // Auto re-validate when Media Tab or dashboard becomes visible
     Connections {
-        target: typeof Config !== "undefined" ? Config : null
+        target: KernelSettings
         function onDashboardVisibleChanged() {
-            if (Config && Config.dashboardVisible && Config.activeDashboardTab === "media") {
+            if (KernelSettings.dashboardVisible && KernelSettings.activeDashboardTab === "media") {
                 root.validateMediaSource();
             }
         }
         function onActiveDashboardTabChanged() {
-            if (Config && Config.dashboardVisible && Config.activeDashboardTab === "media") {
+            if (KernelSettings.dashboardVisible && KernelSettings.activeDashboardTab === "media") {
                 root.validateMediaSource();
             }
         }

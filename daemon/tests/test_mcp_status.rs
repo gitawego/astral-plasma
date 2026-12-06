@@ -23,7 +23,11 @@ impl Fixture {
         let cwd = dir.path().join("repo");
         std::fs::create_dir_all(&home).unwrap();
         std::fs::create_dir_all(&cwd).unwrap();
-        Self { _dir: dir, home, cwd }
+        Self {
+            _dir: dir,
+            home,
+            cwd,
+        }
     }
 
     fn write(&self, path: &str, contents: &str) {
@@ -99,7 +103,10 @@ fn status_reads_every_supported_agent_and_uninstall_removes_only_our_entry() {
 
     let pi = fixture.read(".pi/agent/mcp.json");
     assert!(!pi.contains("astral-skills"), "{pi}");
-    assert!(pi.contains("example.com"), "the sibling entry survives: {pi}");
+    assert!(
+        pi.contains("example.com"),
+        "the sibling entry survives: {pi}"
+    );
 
     let opencode = fixture.read(".config/opencode/opencode.json");
     assert!(!opencode.contains("astral-skills"), "{opencode}");
@@ -107,7 +114,10 @@ fn status_reads_every_supported_agent_and_uninstall_removes_only_our_entry() {
 
     let codex = fixture.read(".codex/config.toml");
     assert!(!codex.contains("astral-skills"), "{codex}");
-    assert!(codex.contains("[mcp_servers.other]"), "the sibling section survives: {codex}");
+    assert!(
+        codex.contains("[mcp_servers.other]"),
+        "the sibling section survives: {codex}"
+    );
 
     let after = mcp_status::inspect(&fixture.home, &fixture.cwd, port());
     assert_eq!(after.configured_count, 0, "{:?}", after.agents);
@@ -211,7 +221,6 @@ fn mock_server(responses: Vec<&'static str>) -> (u16, thread::JoinHandle<()>) {
     (port, handle)
 }
 
-
 #[test]
 fn install_writes_an_agent_entry_and_is_idempotent() {
     let fixture = Fixture::new();
@@ -241,7 +250,10 @@ fn install_updates_an_entry_that_points_at_the_wrong_port() {
     );
     let before = mcp_status::inspect(&fixture.home, &fixture.cwd, port());
     let pi = before.agents.iter().find(|agent| agent.id == "pi").unwrap();
-    assert!(!pi.configured, "a different port is not this endpoint: {pi:?}");
+    assert!(
+        !pi.configured,
+        "a different port is not this endpoint: {pi:?}"
+    );
 
     let report = mcp_status::install(&fixture.home, &fixture.cwd, port(), Some("pi"));
     assert_eq!(report.installed.len(), 1, "{report:?}");

@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 import "DownloadSettingsMath.js" as SettingsMath
 
 /// Transfer settings, designed as a console rather than a settings page.
@@ -17,6 +16,11 @@ import "DownloadSettingsMath.js" as SettingsMath
 /// hub remains the canonical page.
 Rectangle {
     id: sheet
+
+    /// Design tokens from the downloads app's ThemePort.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     /// Injected by the downloads app: the shell's live download service and ports.
     property var downloads: null
@@ -40,16 +44,16 @@ Rectangle {
 
     readonly property int capacity: SettingsMath.capacity(sheet.parallelDownloads, sheet.splitParts)
     readonly property string speedText: SettingsMath.formatKbps(sheet.speedLimitKbps)
-    readonly property string engineVersion: (typeof DownloadService !== "undefined" && DownloadService
-        && sheet.downloads.ariaVersion) ? String(sheet.downloads.ariaVersion) : ""
+    readonly property string engineVersion: (sheet.downloads !== null && sheet.downloads.ariaVersion)
+        ? String(sheet.downloads.ariaVersion) : ""
 
     implicitWidth: 660
     implicitHeight: content.implicitHeight + sheet.pad * 2
-    radius: (typeof Theme !== "undefined") ? Theme.radiusGlassModal : 24
-    color: (typeof Colors !== "undefined") ? Colors.surfaceContainerHigh : "#2b2930"
+    radius: theme.radiusGlassModal !== undefined ? theme.radiusGlassModal : 24
+    color: colors.surfaceContainerHigh !== undefined ? colors.surfaceContainerHigh : "#2b2930"
     border.width: 1
-    border.color: (typeof Colors !== "undefined" && Colors.glassBorderSpecular)
-        ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.18)
+    border.color: (colors.glassBorderSpecular)
+        ? colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.18)
     clip: true
 
     // --- The single write path (same setters as Settings > Downloads) -------
@@ -81,7 +85,7 @@ Rectangle {
     }
 
     function pushToEngine() {
-        if (typeof DownloadService !== "undefined" && DownloadService
+        if (sheet.downloads !== null
                 && typeof sheet.downloads.applyEngineSettings === "function") {
             sheet.downloads.applyEngineSettings();
         }
@@ -126,17 +130,17 @@ Rectangle {
 
                     Text {
                         text: "Transfer settings"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontTitleSmall
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontTitleSmall
                         font.weight: Font.DemiBold
-                        color: Colors.textOnSurface
+                        color: colors.textOnSurface
                     }
 
                     Text {
                         text: "Applies to the running aria2 engine"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
                 }
 
@@ -146,10 +150,10 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: equation.implicitHeight + 24
-                radius: Theme.radiusMedium
-                color: Qt.alpha(Colors.primary, 0.09)
+                radius: theme.radiusMedium
+                color: Qt.alpha(colors.primary, 0.09)
                 border.width: 1
-                border.color: Qt.alpha(Colors.primary, 0.20)
+                border.color: Qt.alpha(colors.primary, 0.20)
 
                 RowLayout {
                     id: equation
@@ -164,64 +168,64 @@ Rectangle {
                         spacing: 0
                         Text {
                             text: String(sheet.parallelDownloads)
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 24
                             font.weight: Font.DemiBold
-                            color: Colors.primary
+                            color: colors.primary
                         }
                         Text {
                             text: "files at once"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 10
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
                     }
 
                     Text {
                         text: "×"
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 14
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
 
                     ColumnLayout {
                         spacing: 0
                         Text {
                             text: String(sheet.splitParts)
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 24
                             font.weight: Font.DemiBold
-                            color: Colors.primary
+                            color: colors.primary
                         }
                         Text {
                             text: "connections each"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 10
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
                     }
 
                     Text {
                         text: "="
-                        font.family: Theme.fontMonospace
+                        font.family: theme.fontMonospace
                         font.pixelSize: 14
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
 
                     ColumnLayout {
                         spacing: 0
                         Text {
                             text: String(sheet.capacity)
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 24
                             font.weight: Font.Bold
-                            color: Colors.textOnSurface
+                            color: colors.textOnSurface
                         }
                         Text {
                             text: "total connections"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 10
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
                     }
 
@@ -232,9 +236,9 @@ Rectangle {
                         Text {
                             Layout.alignment: Qt.AlignRight
                             text: (sheet.engineVersion !== "" ? "aria2 " + sheet.engineVersion : "aria2")
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 10
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
                     }
                 }
@@ -243,20 +247,20 @@ Rectangle {
             // ---- Destination ------------------------------------------------
             Text {
                 text: "DESTINATION"
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 10
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1.2
-                color: Colors.textOnSurfaceVariant
+                color: colors.textOnSurfaceVariant
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 44
-                radius: Theme.radiusMedium
-                color: Colors.surfaceContainer
+                radius: theme.radiusMedium
+                color: colors.surfaceContainer
                 border.width: 1
-                border.color: pathInput.activeFocus ? Colors.primary : Theme.borderSubtle
+                border.color: pathInput.activeFocus ? colors.primary : theme.borderSubtle
 
                 RowLayout {
                     anchors.fill: parent
@@ -272,8 +276,8 @@ Rectangle {
                             id: pathInput
                             anchors.fill: parent
                             text: sheet.dir
-                            color: Colors.textOnSurface
-                            font.family: Theme.fontMonospace
+                            color: colors.textOnSurface
+                            font.family: theme.fontMonospace
                             font.pixelSize: 12
                             selectByMouse: true
                             onEditingFinished: sheet.chooseDir(text)
@@ -284,9 +288,9 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: pathInput.text.length === 0
                             text: "~/Downloads"
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 12
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
                     }
 
@@ -294,15 +298,15 @@ Rectangle {
                         implicitWidth: browseText.implicitWidth + 14
                         implicitHeight: 26
                         radius: 13
-                        color: browseHover.hovered ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                        color: browseHover.hovered ? Qt.alpha(colors.primary, 0.16) : "transparent"
 
                         Text {
                             id: browseText
                             anchors.centerIn: parent
                             text: "Browse"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         HoverHandler { id: browseHover }
@@ -317,15 +321,15 @@ Rectangle {
                         implicitWidth: defaultText.implicitWidth + 10
                         implicitHeight: 26
                         radius: 13
-                        color: defaultHover.hovered ? Qt.alpha(Colors.textOnSurface, 0.08) : "transparent"
+                        color: defaultHover.hovered ? Qt.alpha(colors.textOnSurface, 0.08) : "transparent"
 
                         Text {
                             id: defaultText
                             anchors.centerIn: parent
                             text: "Default"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
-                            color: Colors.textOnSurfaceVariant
+                            color: colors.textOnSurfaceVariant
                         }
 
                         HoverHandler { id: defaultHover }
@@ -343,15 +347,15 @@ Rectangle {
 
             Text {
                 text: "Empty uses aria2's default (~/Downloads)"
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 10
-                color: Colors.textOnSurfaceVariant
+                color: colors.textOnSurfaceVariant
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.borderSubtle
+                color: theme.borderSubtle
             }
 
             // ---- Numeric knobs: two columns, one equation -------------------
@@ -365,11 +369,11 @@ Rectangle {
 
                     Text {
                         text: "PARALLEL DOWNLOADS"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.2
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
 
                     RowLayout {
@@ -380,15 +384,15 @@ Rectangle {
                             implicitHeight: 30
                             radius: 15
                             color: parMinus.containsMouse && sheet.parallelDownloads > 1
-                                ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                                ? Qt.alpha(colors.primary, 0.16) : "transparent"
                             border.width: 1
-                            border.color: sheet.parallelDownloads > 1 ? Theme.borderSubtle : "transparent"
+                            border.color: sheet.parallelDownloads > 1 ? theme.borderSubtle : "transparent"
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: "remove"
                                 size: 14
-                                color: Colors.textOnSurfaceVariant
+                                color: colors.textOnSurfaceVariant
                                 opacity: sheet.parallelDownloads > 1 ? 1 : 0.3
                             }
 
@@ -406,10 +410,10 @@ Rectangle {
                             Layout.preferredWidth: 34
                             horizontalAlignment: Text.AlignHCenter
                             text: String(sheet.parallelDownloads)
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 24
                             font.weight: Font.DemiBold
-                            color: Colors.textOnSurface
+                            color: colors.textOnSurface
                         }
 
                         Rectangle {
@@ -417,15 +421,15 @@ Rectangle {
                             implicitHeight: 30
                             radius: 15
                             color: parPlus.containsMouse && sheet.parallelDownloads < 16
-                                ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                                ? Qt.alpha(colors.primary, 0.16) : "transparent"
                             border.width: 1
-                            border.color: sheet.parallelDownloads < 16 ? Theme.borderSubtle : "transparent"
+                            border.color: sheet.parallelDownloads < 16 ? theme.borderSubtle : "transparent"
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: "add"
                                 size: 14
-                                color: Colors.textOnSurfaceVariant
+                                color: colors.textOnSurfaceVariant
                                 opacity: sheet.parallelDownloads < 16 ? 1 : 0.3
                             }
 
@@ -442,16 +446,16 @@ Rectangle {
 
                     Text {
                         text: "files at once"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
                 }
 
                 Rectangle {
                     implicitWidth: 1
                     Layout.fillHeight: true
-                    color: Theme.borderSubtle
+                    color: theme.borderSubtle
                 }
 
                 ColumnLayout {
@@ -460,11 +464,11 @@ Rectangle {
 
                     Text {
                         text: "CONNECTIONS PER DOWNLOAD"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.2
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
 
                     RowLayout {
@@ -475,15 +479,15 @@ Rectangle {
                             implicitHeight: 30
                             radius: 15
                             color: conMinus.containsMouse && sheet.splitParts > 1
-                                ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                                ? Qt.alpha(colors.primary, 0.16) : "transparent"
                             border.width: 1
-                            border.color: sheet.splitParts > 1 ? Theme.borderSubtle : "transparent"
+                            border.color: sheet.splitParts > 1 ? theme.borderSubtle : "transparent"
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: "remove"
                                 size: 14
-                                color: Colors.textOnSurfaceVariant
+                                color: colors.textOnSurfaceVariant
                                 opacity: sheet.splitParts > 1 ? 1 : 0.3
                             }
 
@@ -501,10 +505,10 @@ Rectangle {
                             Layout.preferredWidth: 34
                             horizontalAlignment: Text.AlignHCenter
                             text: String(sheet.splitParts)
-                            font.family: Theme.fontMonospace
+                            font.family: theme.fontMonospace
                             font.pixelSize: 24
                             font.weight: Font.DemiBold
-                            color: Colors.textOnSurface
+                            color: colors.textOnSurface
                         }
 
                         Rectangle {
@@ -512,15 +516,15 @@ Rectangle {
                             implicitHeight: 30
                             radius: 15
                             color: conPlus.containsMouse && sheet.splitParts < 16
-                                ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                                ? Qt.alpha(colors.primary, 0.16) : "transparent"
                             border.width: 1
-                            border.color: sheet.splitParts < 16 ? Theme.borderSubtle : "transparent"
+                            border.color: sheet.splitParts < 16 ? theme.borderSubtle : "transparent"
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: "add"
                                 size: 14
-                                color: Colors.textOnSurfaceVariant
+                                color: colors.textOnSurfaceVariant
                                 opacity: sheet.splitParts < 16 ? 1 : 0.3
                             }
 
@@ -537,9 +541,9 @@ Rectangle {
 
                     Text {
                         text: "per file"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
                 }
             }
@@ -547,7 +551,7 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.borderSubtle
+                color: theme.borderSubtle
             }
 
             // ---- Speed cap --------------------------------------------------
@@ -557,18 +561,18 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: "SPEED CAP"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 10
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1.2
-                    color: Colors.textOnSurfaceVariant
+                    color: colors.textOnSurfaceVariant
                 }
 
                 Text {
                     text: sheet.speedText
-                    font.family: Theme.fontMonospace
+                    font.family: theme.fontMonospace
                     font.pixelSize: 12
-                    color: sheet.speedLimitKbps > 0 ? Colors.primary : Colors.textOnSurface
+                    color: sheet.speedLimitKbps > 0 ? colors.primary : colors.textOnSurface
                 }
             }
 
@@ -585,7 +589,7 @@ Rectangle {
                     width: parent.width
                     height: 6
                     radius: 3
-                    color: Qt.alpha(Colors.textOnSurface, 0.18)
+                    color: Qt.alpha(colors.textOnSurface, 0.18)
                 }
 
                 Rectangle {
@@ -593,7 +597,7 @@ Rectangle {
                     width: speedTrack.width * speedArea.ratio
                     height: 6
                     radius: 3
-                    color: Colors.primary
+                    color: colors.primary
                 }
 
                 Rectangle {
@@ -602,9 +606,9 @@ Rectangle {
                     width: 16
                     height: 16
                     radius: 8
-                    color: Colors.primary
+                    color: colors.primary
                     border.width: 2
-                    border.color: Colors.surfaceContainerHigh
+                    border.color: colors.surfaceContainerHigh
                 }
 
                 MouseArea {
@@ -622,15 +626,15 @@ Rectangle {
 
             Text {
                 text: "0 = no limit · aria2 --max-overall-download-limit"
-                font.family: Theme.fontFamily
+                font.family: theme.fontFamily
                 font.pixelSize: 10
-                color: Colors.textOnSurfaceVariant
+                color: colors.textOnSurfaceVariant
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.borderSubtle
+                color: theme.borderSubtle
             }
 
             // ---- Screen-edge HUD -------------------------------------------
@@ -644,20 +648,20 @@ Rectangle {
 
                     Text {
                         text: "SCREEN-EDGE HUD"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.2
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
 
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: "Progress and speed around the screen while a download is running"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: Colors.textOnSurfaceVariant
+                        color: colors.textOnSurfaceVariant
                     }
                 }
 
@@ -666,7 +670,7 @@ Rectangle {
                     implicitWidth: 44
                     implicitHeight: 24
                     radius: 12
-                    color: sheet.borderEffect ? Colors.primary : Colors.surfaceContainerHighest
+                    color: sheet.borderEffect ? colors.primary : colors.surfaceContainerHighest
 
                     Rectangle {
                         width: 20
@@ -674,12 +678,12 @@ Rectangle {
                         radius: 10
                         y: 2
                         x: sheet.borderEffect ? 22 : 2
-                        color: sheet.borderEffect ? Colors.textOnPrimary : Colors.textOnSurfaceVariant
+                        color: sheet.borderEffect ? colors.textOnPrimary : colors.textOnSurfaceVariant
                         Behavior on x {
                             NumberAnimation {
-                                duration: Theme.animExpressiveFastSpatial
+                                duration: theme.animExpressiveFastSpatial
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                                easing.bezierCurve: theme.curveExpressiveFastSpatial
                             }
                         }
                     }

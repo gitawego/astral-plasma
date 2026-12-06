@@ -22,8 +22,8 @@ pub struct Inspection {
 
 /// Read an artifact and describe what installing it would mean.
 pub fn inspect(path: &Path) -> DynResult<Inspection> {
-    let bytes = std::fs::read(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let bytes =
+        std::fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let bundle = Bundle::from_ustar(&bytes)?;
     let manifest = bundle.validate()?;
     let has_native_files = bundle
@@ -67,9 +67,10 @@ mod tests {
         let app = workspace.path().join("src");
         create_app("io.github.alice.clock", Template::Surface, &app).unwrap();
         let manifest_path = app.join("manifest.json");
-        let manifest = std::fs::read_to_string(&manifest_path)
-            .unwrap()
-            .replace("\"permissions\": []", "\"permissions\": [\"windows.read\", \"network\"]");
+        let manifest = std::fs::read_to_string(&manifest_path).unwrap().replace(
+            "\"permissions\": []",
+            "\"permissions\": [\"windows.read\", \"network\"]",
+        );
         std::fs::write(&manifest_path, manifest).unwrap();
         let packed = pack_dir(&app, Some(workspace.path())).unwrap();
 
@@ -103,7 +104,10 @@ mod tests {
     fn every_permission_in_the_catalogue_has_words() {
         for permission in crate::domain::app_manifest::PERMISSIONS {
             let summary = permission_summary(permission);
-            assert_ne!(summary, "an unknown permission", "{permission} needs a summary");
+            assert_ne!(
+                summary, "an unknown permission",
+                "{permission} needs a summary"
+            );
         }
         assert_eq!(permission_summary("nonsense"), "an unknown permission");
     }

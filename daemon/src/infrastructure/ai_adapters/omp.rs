@@ -1,4 +1,7 @@
-use super::{extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive, scan_jsonl_recursive};
+use super::{
+    extract_model_from_json_line, extract_tokens_from_tail, scan_dirs_recursive,
+    scan_jsonl_recursive,
+};
 use crate::domain::ports::{ActiveSessionDescriptor, AgentSessionAdapter, SessionParseResult};
 use std::path::{Path, PathBuf};
 
@@ -35,7 +38,12 @@ impl AgentSessionAdapter for OmpAdapter {
         (s.contains(".omp") || s.contains("/omp/")) && s.ends_with(".jsonl")
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let mut model_prov = None;
 
         if let Some(tail_str) = tail {
@@ -45,7 +53,14 @@ impl AgentSessionAdapter for OmpAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { "omp".to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            "omp".to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -59,16 +74,26 @@ impl AgentSessionAdapter for OmpAdapter {
                         continue;
                     }
                     if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                        model_prov = Some((m, if prov.is_empty() { "omp".to_string() } else { prov }));
+                        model_prov = Some((
+                            m,
+                            if prov.is_empty() {
+                                "omp".to_string()
+                            } else {
+                                prov
+                            },
+                        ));
                         break;
                     }
                 }
             }
         }
 
-        let (model, prov) = model_prov.unwrap_or_else(|| ("omp-agent".to_string(), "omp".to_string()));
+        let (model, prov) =
+            model_prov.unwrap_or_else(|| ("omp-agent".to_string(), "omp".to_string()));
         let tokens = tail.and_then(extract_tokens_from_tail);
-        let is_completed = tail.map(|t| self.check_turn_completed(t, path)).unwrap_or(true);
+        let is_completed = tail
+            .map(|t| self.check_turn_completed(t, path))
+            .unwrap_or(true);
 
         Some(SessionParseResult {
             model_id: model,
@@ -79,14 +104,22 @@ impl AgentSessionAdapter for OmpAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let omp_sessions = home.join(".omp/agent/sessions");
         if omp_sessions.exists() {
             scan_jsonl_recursive(&omp_sessions, 3, &mut |p| {
                 if let Ok(meta) = p.metadata() {
                     if let Ok(mtime) = meta.modified() {
-                        let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                        let epoch = mtime
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as u64;
                         if now.saturating_sub(epoch) < max_age_ms {
                             sink.push(ActiveSessionDescriptor {
                                 path: p.to_path_buf(),
@@ -133,9 +166,12 @@ impl AgentSessionAdapter for OmpAdapter {
                     return false;
                 }
                 let msg = v.get("message");
-                let stop_reason = v.get("stopReason")
+                let stop_reason = v
+                    .get("stopReason")
                     .or_else(|| v.get("stop_reason"))
-                    .or_else(|| msg.and_then(|m| m.get("stopReason").or_else(|| m.get("stop_reason"))))
+                    .or_else(|| {
+                        msg.and_then(|m| m.get("stopReason").or_else(|| m.get("stop_reason")))
+                    })
                     .and_then(|s| s.as_str());
                 if let Some(reason) = stop_reason {
                     if reason == "stop" || reason == "end_turn" {
@@ -144,7 +180,8 @@ impl AgentSessionAdapter for OmpAdapter {
                         return false;
                     }
                 }
-                let role = v.get("role")
+                let role = v
+                    .get("role")
                     .or_else(|| msg.and_then(|m| m.get("role")))
                     .and_then(|r| r.as_str());
                 if role == Some("user") {

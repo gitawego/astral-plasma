@@ -59,7 +59,8 @@ impl ArtCache {
             Err(_) => return 0,
         };
 
-        let protected_name = protect.and_then(|path| path.file_name().map(|name| name.to_os_string()));
+        let protected_name =
+            protect.and_then(|path| path.file_name().map(|name| name.to_os_string()));
         let now = SystemTime::now();
         let mut survivors: Vec<(SystemTime, PathBuf)> = Vec::new();
         let mut removed = 0;

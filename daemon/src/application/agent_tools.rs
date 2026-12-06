@@ -156,7 +156,10 @@ impl AgentToolsUseCase {
                 Ok(json!({ "success": true, "title": title, "body": body }))
             }
             "crash_recent" | "crash-recent" | "crashes" => {
-                let limit = args.get(0).and_then(|s| s.parse::<usize>().ok()).unwrap_or(5);
+                let limit = args
+                    .get(0)
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(5);
                 let crashes = CrashMonitor::scan_recent_crashes(limit);
                 let list: Vec<Value> = crashes
                     .into_iter()

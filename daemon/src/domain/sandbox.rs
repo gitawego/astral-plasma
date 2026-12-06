@@ -139,23 +139,45 @@ pub fn plan(
         "--unshare-all",
         "--die-with-parent",
         "--new-session",
-        "--ro-bind", "/usr", "/usr",
-        "--ro-bind", "/lib", "/lib",
-        "--ro-bind", "/lib64", "/lib64",
-        "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
-        "--ro-bind", "/etc/fonts", "/etc/fonts",
+        "--ro-bind",
+        "/usr",
+        "/usr",
+        "--ro-bind",
+        "/lib",
+        "/lib",
+        "--ro-bind",
+        "/lib64",
+        "/lib64",
+        "--ro-bind-try",
+        "/etc/ld.so.cache",
+        "/etc/ld.so.cache",
+        "--ro-bind",
+        "/etc/fonts",
+        "/etc/fonts",
         // Measured in C.2: without the shared cache, fontconfig rebuilds one into the
         // app's fresh XDG_CACHE_HOME and startup goes 121 ms -> 569 ms.
-        "--ro-bind-try", "/var/cache/fontconfig", "/var/cache/fontconfig",
-        "--ro-bind-try", "/etc/xdg", "/etc/xdg",
+        "--ro-bind-try",
+        "/var/cache/fontconfig",
+        "/var/cache/fontconfig",
+        "--ro-bind-try",
+        "/etc/xdg",
+        "/etc/xdg",
         // Measured in C.2: without /sys, EGL cannot enumerate the GPU and rendering
         // silently falls back to software.
-        "--ro-bind-try", "/sys", "/sys",
-        "--dev", "/dev",
-        "--dev-bind-try", "/dev/dri", "/dev/dri",
-        "--proc", "/proc",
-        "--tmpfs", "/dev/shm",
-        "--tmpfs", "/tmp",
+        "--ro-bind-try",
+        "/sys",
+        "/sys",
+        "--dev",
+        "/dev",
+        "--dev-bind-try",
+        "/dev/dri",
+        "/dev/dri",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/dev/shm",
+        "--tmpfs",
+        "/tmp",
     ]
     .iter()
     .map(|arg| arg.to_string())
@@ -173,7 +195,11 @@ pub fn plan(
     };
 
     // The SDK: AppKit only, so `import Astral.Kernel` cannot resolve (spec §7.3).
-    bind(&mut argv, &paths.package_dir.join("Astral/AppKit"), &format!("{SDK_ROOT}/Astral/AppKit"));
+    bind(
+        &mut argv,
+        &paths.package_dir.join("Astral/AppKit"),
+        &format!("{SDK_ROOT}/Astral/AppKit"),
+    );
     bind(&mut argv, &paths.payload_dir, APP_ROOT);
     bind(&mut argv, &paths.palette_file, PALETTE_FILE);
     bind(&mut argv, &paths.wayland_socket, WAYLAND_SOCKET);
@@ -235,7 +261,10 @@ pub fn plan(
         ("ASTRAL_APP_ID".to_string(), app.id.clone()),
         ("ASTRAL_APK_TOKEN".to_string(), String::new()),
         ("ASTRAL_APP_TOKEN".to_string(), token.to_string()),
-        ("ASTRAL_APPKIT_PALETTE".to_string(), PALETTE_FILE.to_string()),
+        (
+            "ASTRAL_APPKIT_PALETTE".to_string(),
+            PALETTE_FILE.to_string(),
+        ),
         ("ASTRAL_BROKER".to_string(), BROKER_SOCKET.to_string()),
         ("LC_ALL".to_string(), "C.UTF-8".to_string()),
     ];
@@ -254,9 +283,13 @@ pub fn plan(
         argv.push(value.clone());
     }
 
-    argv.push("quickshell".into());
-    argv.push("-p".into());
-    argv.push(APP_ROOT.into());
+    if app.runtime == "native" {
+        argv.push(format!("{APP_ROOT}/{}", app.entry.root));
+    } else {
+        argv.push("quickshell".into());
+        argv.push("-p".into());
+        argv.push(APP_ROOT.into());
+    }
 
     Ok(SandboxPlan { argv, env })
 }
@@ -265,6 +298,44 @@ pub fn plan(
 mod tests {
     use super::*;
     use crate::domain::app_manifest::{Entry, Publisher};
+
+    fn native_manifest() -> Manifest {
+        let mut app = manifest("io.github.alice.native", &[]);
+        app.runtime = "native".to_string();
+        app.entry.root = "bin/app".to_string();
+        app
+    }
+
+    #[test]
+    fn a_native_app_runs_its_own_executable_in_the_same_sandbox() {
+        let dir = tempfile::tempdir().expect("temp");
+        let payload = dir.path().join("payload");
+        let package = dir.path().join("package");
+        let config = dir.path().join("config");
+        let cache = dir.path().join("cache");
+        let wayland = dir.path().join("wayland");
+        let broker = dir.path().join("broker.sock");
+        let palette = dir.path().join("palette.json");
+        for path in [&payload, &package.join("Astral/AppKit"), &config, &cache] {
+            std::fs::create_dir_all(path).expect("dir");
+        }
+        for path in [&wayland, &broker, &palette] {
+            std::fs::write(path, b"x").expect("file");
+        }
+        let paths = SandboxPaths {
+            package_dir: package,
+            payload_dir: payload,
+            config_dir: config,
+            cache_dir: cache,
+            broker_socket: broker,
+            palette_file: palette,
+            dbus_proxy_socket: None,
+            wayland_socket: wayland,
+        };
+        let plan = plan(&native_manifest(), &paths, &Grants::default(), "tok").expect("plan");
+        assert!(plan.argv.contains(&"/app/bin/app".to_string()));
+        assert!(!plan.argv.contains(&"quickshell".to_string()));
+    }
 
     fn manifest(id: &str, permissions: &[&str]) -> Manifest {
         Manifest {
@@ -290,7 +361,7 @@ mod tests {
             requires: Default::default(),
             permissions: permissions.iter().map(|p| p.to_string()).collect(),
             settings: None,
-        test_suites: Vec::new(),
+            test_suites: Vec::new(),
             integrations: Vec::new(),
             distribution: None,
         }
@@ -341,58 +412,118 @@ mod tests {
     #[test]
     fn the_plan_unshares_the_network_by_default() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         let text = joined(&plan.argv);
         assert!(text.contains("--unshare-all"));
-        assert!(!text.contains("--share-net"), "the network namespace stays removed");
+        assert!(
+            !text.contains("--share-net"),
+            "the network namespace stays removed"
+        );
     }
 
     #[test]
     fn a_network_grant_adds_the_shared_network() {
         let fixture = Fixture::new();
-        let grants = Grants { network: true, dbus_names: vec![] };
-        let plan = plan(&manifest("io.github.fixture", &["network"]), &fixture.paths, &grants, "t").unwrap();
+        let grants = Grants {
+            network: true,
+            dbus_names: vec![],
+        };
+        let plan = plan(
+            &manifest("io.github.fixture", &["network"]),
+            &fixture.paths,
+            &grants,
+            "t",
+        )
+        .unwrap();
         assert!(joined(&plan.argv).contains("--share-net"));
     }
 
     #[test]
     fn only_appkit_is_mounted_so_the_kernel_cannot_resolve() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         let text = joined(&plan.argv);
         assert!(text.contains("/sdk/Astral/AppKit"));
-        assert!(!text.contains("Astral/Kernel"), "the kernel is never mounted: {text}");
+        assert!(
+            !text.contains("Astral/Kernel"),
+            "the kernel is never mounted: {text}"
+        );
     }
 
     #[test]
     fn the_home_directory_is_never_exposed() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         let home = std::env::var("HOME").unwrap_or_default();
-        assert!(!joined(&plan.argv).contains(&home) || home.is_empty(), "no host home in the command");
+        assert!(
+            !joined(&plan.argv).contains(&home) || home.is_empty(),
+            "no host home in the command"
+        );
         assert!(plan.env.iter().any(|(k, v)| k == "HOME" && v == APP_HOME));
     }
 
     #[test]
     fn the_host_runtime_dir_is_not_exposed() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         let text = joined(&plan.argv);
         let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_default();
         if !runtime.is_empty() {
-            assert!(!text.contains(&runtime), "the session runtime dir is never bound");
+            assert!(
+                !text.contains(&runtime),
+                "the session runtime dir is never bound"
+            );
         }
-        assert!(plan.env.iter().any(|(k, v)| k == "WAYLAND_DISPLAY" && v == WAYLAND_SOCKET));
+        assert!(plan
+            .env
+            .iter()
+            .any(|(k, v)| k == "WAYLAND_DISPLAY" && v == WAYLAND_SOCKET));
     }
 
     #[test]
     fn the_environment_is_cleared_and_rebuilt() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         let text = joined(&plan.argv);
         assert!(text.contains("--clearenv"));
         let env: Vec<&str> = plan.env.iter().map(|(k, _)| k.as_str()).collect();
-        for key in ["HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "QML_IMPORT_PATH", "ASTRAL_APP_TOKEN"] {
+        for key in [
+            "HOME",
+            "XDG_RUNTIME_DIR",
+            "WAYLAND_DISPLAY",
+            "QML_IMPORT_PATH",
+            "ASTRAL_APP_TOKEN",
+        ] {
             assert!(env.contains(&key), "{key} must be set explicitly");
         }
     }
@@ -400,18 +531,37 @@ mod tests {
     #[test]
     fn the_measured_mounts_are_present() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
         // The three the P0 spike proved load-bearing (C.2).
         for required in ["/var/cache/fontconfig", "/sys", "/dev/dri"] {
-            assert!(joined(&plan.argv).contains(required), "{required} must be mounted");
+            assert!(
+                joined(&plan.argv).contains(required),
+                "{required} must be mounted"
+            );
         }
     }
 
     #[test]
     fn the_token_is_passed_once_and_identifies_the_app() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "tok-1").unwrap();
-        let token = plan.env.iter().find(|(k, _)| k == "ASTRAL_APP_TOKEN").unwrap();
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "tok-1",
+        )
+        .unwrap();
+        let token = plan
+            .env
+            .iter()
+            .find(|(k, _)| k == "ASTRAL_APP_TOKEN")
+            .unwrap();
         assert_eq!(token.1, "tok-1");
         let id = plan.env.iter().find(|(k, _)| k == "ASTRAL_APP_ID").unwrap();
         assert_eq!(id.1, "io.github.fixture");
@@ -432,10 +582,20 @@ mod tests {
             .iter()
             .position(|arg| arg == APP_HOME)
             .expect("home is planned");
-        assert_eq!(plan.argv[home_at - 1], "--dir", "home is created, not merely named");
-        assert!(plan.argv.windows(3).any(|w| w == ["--chmod", "0700", APP_HOME]));
         assert_eq!(
-            plan.env.iter().find(|(k, _)| k == "HOME").map(|(_, v)| v.as_str()),
+            plan.argv[home_at - 1],
+            "--dir",
+            "home is created, not merely named"
+        );
+        assert!(plan
+            .argv
+            .windows(3)
+            .any(|w| w == ["--chmod", "0700", APP_HOME]));
+        assert_eq!(
+            plan.env
+                .iter()
+                .find(|(k, _)| k == "HOME")
+                .map(|(_, v)| v.as_str()),
             Some(APP_HOME),
             "HOME is the sandbox's own directory"
         );
@@ -445,14 +605,29 @@ mod tests {
     fn a_missing_payload_is_refused_before_the_spawn() {
         let mut fixture = Fixture::new();
         fixture.paths.payload_dir = fixture.dir.path().join("nope");
-        let error = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap_err();
+        let error = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("missing"), "got: {error}");
     }
 
     #[test]
     fn the_command_ends_with_the_app() {
         let fixture = Fixture::new();
-        let plan = plan(&manifest("io.github.fixture", &[]), &fixture.paths, &Grants::default(), "t").unwrap();
-        assert_eq!(&plan.argv[plan.argv.len() - 3..], ["quickshell", "-p", APP_ROOT]);
+        let plan = plan(
+            &manifest("io.github.fixture", &[]),
+            &fixture.paths,
+            &Grants::default(),
+            "t",
+        )
+        .unwrap();
+        assert_eq!(
+            &plan.argv[plan.argv.len() - 3..],
+            ["quickshell", "-p", APP_ROOT]
+        );
     }
 }

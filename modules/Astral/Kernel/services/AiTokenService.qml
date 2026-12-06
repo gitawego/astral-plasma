@@ -25,6 +25,8 @@ Singleton {
     property string authenticatingEmail: ""
     property string authStatusMessage: ""
     property string lastAuthError: ""
+    property string loginStartEmail: ""
+    property bool loginStartedUnavailable: false
 
     function formatTokenCount(n) {
         if (!n || n <= 0) return "0";
@@ -191,6 +193,36 @@ Singleton {
             root.totalCachedTokens = d.global_cache_stats.cached_tokens || 0;
             root.totalInputTokens = d.global_cache_stats.uncached_input_tokens || 0;
         }
+
+        // The official CLI owns sign-in. Clear the waiting state once the active
+        // Gemini account has changed, or a previously unavailable one recovers.
+        if (root.isAuthenticating) {
+            const gemini = root.geminiProvider();
+            if (gemini && gemini.is_available) {
+                const newEmail = gemini.account_email || root.activeGeminiEmail || "";
+                const changed = root.loginStartEmail !== ""
+                    && newEmail !== ""
+                    && newEmail.toLowerCase() !== root.loginStartEmail.toLowerCase();
+                if (changed || root.loginStartedUnavailable) {
+                    root.isAuthenticating = false;
+                    root.authenticatingEmail = "";
+                    root.authStatusMessage = "Signed in: " + (newEmail || "Antigravity CLI");
+                    root.loginStartEmail = "";
+                    root.loginStartedUnavailable = false;
+                    loginResetTimer.stop();
+                }
+            }
+        }
+    }
+
+    function geminiProvider() {
+        const list = root.providers || [];
+        for (let i = 0; i < list.length; i++) {
+            const provider = list[i];
+            if (provider && (provider.provider_id === "gemini" || provider.provider === "gemini"))
+                return provider;
+        }
+        return null;
     }
 
     function formatCountdown(sec) {
@@ -280,61 +312,47 @@ Singleton {
         root.switchAccount("gemini", targetIdOrEmail);
     }
 
-    Process {
-        id: loginProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.isAuthenticating = false;
-                root.authenticatingEmail = "";
-                try {
-                    const text = this.text.trim();
-                    if (text) {
-                        const res = JSON.parse(text);
-                        if (res.success && res.identity) {
-                            root.activeGeminiEmail = res.identity;
-                            root.authStatusMessage = "Signed in: " + res.identity;
-                        }
-                    }
-                } catch (e) {
-                    console.warn("AiTokenService: login output parse error:", e);
-                }
-                root.refresh(true);
-            }
-        }
-    }
-
-    Process {
-        id: cancelProc
-    }
-
-    function cancelLogin() {
-        if (loginProc.running) {
-            loginProc.running = false;
-        }
-        root.isAuthenticating = false;
-        root.authenticatingEmail = "";
-        root.authStatusMessage = "Authentication cancelled";
-        cancelProc.command = ["pkill", "-f", "astral-plasma ai login"];
-        if (!cancelProc.running) {
-            cancelProc.running = true;
-        }
-        root.refresh(false);
-    }
-
+    /// Sign-in is owned by the official Antigravity CLI. Launch it in the user's
+    /// terminal; the shell never performs its own OAuth exchange or handles the
+    /// Antigravity client credentials.
     function loginGemini(emailHint) {
         if (root.isAuthenticating) return;
         root.isAuthenticating = true;
-        root.authenticatingEmail = (emailHint && emailHint.trim().length > 0) ? emailHint.trim() : "";
-        root.authStatusMessage = "Waiting for browser sign-in...";
+        // The official CLI chooses which Google account is signed in; the email
+        // hint is not a selector and must not mark an unrelated row as active.
+        root.authenticatingEmail = "";
+        root.authStatusMessage = "Complete sign-in in the Antigravity CLI window, then press Refresh.";
         root.lastAuthError = "";
-        let cmd = [root.daemonBin, "ai", "login", "gemini"];
-        if (root.authenticatingEmail.length > 0) {
-            cmd.push(root.authenticatingEmail);
+        const gemini = root.geminiProvider();
+        root.loginStartEmail = root.activeGeminiEmail || "";
+        root.loginStartedUnavailable = !(gemini && gemini.is_available);
+
+        const term = (typeof Config !== "undefined" && Config.aiTerminal) ? Config.aiTerminal : "ghostty";
+        Quickshell.execDetached([term, "-e", "agy"]);
+        loginResetTimer.restart();
+    }
+
+    Timer {
+        id: loginResetTimer
+        interval: 180000
+        repeat: false
+        onTriggered: {
+            if (!root.isAuthenticating) return;
+            root.isAuthenticating = false;
+            root.authStatusMessage = "Still waiting for sign-in — complete it in the Antigravity CLI, then press Refresh.";
+            root.loginStartEmail = "";
+            root.loginStartedUnavailable = false;
         }
-        loginProc.command = cmd;
-        if (!loginProc.running) {
-            loginProc.running = true;
-        }
+    }
+
+    function cancelLogin() {
+        root.isAuthenticating = false;
+        root.authenticatingEmail = "";
+        root.authStatusMessage = "Authentication cancelled";
+        root.loginStartEmail = "";
+        root.loginStartedUnavailable = false;
+        loginResetTimer.stop();
+        root.refresh(false);
     }
 
     Process {

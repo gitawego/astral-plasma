@@ -1,6 +1,6 @@
 import QtQuick
 
-// Test suite for ActiveAppsOverview integrated search:
+// Test suite for OverviewApp integrated search:
 // Verifies filtering across open windows and installed apps,
 // ranking priority, keyboard navigation, and execution routing.
 Item {
@@ -31,7 +31,7 @@ Item {
         }
     }
 
-    // Search model test harness matching ActiveAppsOverview logic
+    // Search model test harness matching OverviewApp logic
     QtObject {
         id: searchHarness
 
@@ -422,27 +422,27 @@ Item {
         assert(searchHarness.searchResults.some(r => r.type === "command" && r.data.id === "wallpaper"),
             "searchResults for 'wallpaper' must include the Wallpaper command");
 
-        // ---- 16. Structural verification of ActiveAppsOverview.qml ------------
-        const surface = readLocalFile("../shell/ActiveAppsOverview.qml");
-        assert(surface.length > 1000, "ActiveAppsOverview.qml must be readable");
+        // ---- 16. Structural verification of OverviewApp.qml ------------
+        const surface = readLocalFile("../modules/Astral/Apps/Overview/OverviewApp.qml");
+        assert(surface.length > 1000, "OverviewApp.qml must be readable");
         assert(/TextInput/.test(surface),
-            "ActiveAppsOverview must contain a TextInput for search input");
+            "OverviewApp must contain a TextInput for search input");
         assert(/matchingWindows/.test(surface),
-            "ActiveAppsOverview must define matchingWindows");
+            "OverviewApp must define matchingWindows");
         assert(/matchingInstalledApps/.test(surface),
-            "ActiveAppsOverview must define matchingInstalledApps");
+            "OverviewApp must define matchingInstalledApps");
         assert(/searchResults/.test(surface),
-            "ActiveAppsOverview must define searchResults");
+            "OverviewApp must define searchResults");
         assert(/commandItems/.test(surface),
-            "ActiveAppsOverview must define commandItems");
+            "OverviewApp must define commandItems");
         assert(/isCommandMode/.test(surface),
-            "ActiveAppsOverview must define isCommandMode");
+            "OverviewApp must define isCommandMode");
         assert(/matchingCommands/.test(surface),
-            "ActiveAppsOverview must define matchingCommands");
+            "OverviewApp must define matchingCommands");
         assert(/executeCommand\(/.test(surface),
-            "ActiveAppsOverview must define executeCommand()");
-        assert(/openCommandLauncher/.test(surface),
-            "ActiveAppsOverview must route commands to Config.openCommandLauncher");
+            "OverviewApp must define executeCommand()");
+        assert(/dispatchIntent\("launcher\.open"/.test(surface),
+            "OverviewApp must route commands through the launcher.open intent");
 
         console.log("PASS: Active apps overview search tests passed");
         Qt.exit(0);

@@ -34,12 +34,18 @@ pub fn parse_semver(v: &str) -> Option<(u32, u32, u32)> {
     if parts.is_empty() {
         return None;
     }
-    let major: u32 = parts[0].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
-    let minor: u32 = parts.get(1)
+    let major: u32 = parts[0]
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()?;
+    let minor: u32 = parts
+        .get(1)
         .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
-    let patch: u32 = parts.get(2)
+    let patch: u32 = parts
+        .get(2)
         .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
@@ -56,11 +62,14 @@ pub fn is_version_compatible(detected: &str, required: &str) -> bool {
 
 impl DoctorReport {
     pub fn new(checks: Vec<DependencyCheck>) -> Self {
-        let all_required_satisfied = checks.iter().all(|c| !c.required || c.status == CheckStatus::Pass);
+        let all_required_satisfied = checks
+            .iter()
+            .all(|c| !c.required || c.status == CheckStatus::Pass);
         let summary = if all_required_satisfied {
             "All required dependencies are satisfied! Astral Plasma is ready to run.".to_string()
         } else {
-            "Some required dependencies are missing or outdated. Please review the errors above.".to_string()
+            "Some required dependencies are missing or outdated. Please review the errors above."
+                .to_string()
         };
         Self {
             checks,
@@ -83,7 +92,8 @@ impl DoctorReport {
         ];
 
         for cat in &categories {
-            let cat_checks: Vec<&DependencyCheck> = self.checks.iter().filter(|c| c.category == *cat).collect();
+            let cat_checks: Vec<&DependencyCheck> =
+                self.checks.iter().filter(|c| c.category == *cat).collect();
             if cat_checks.is_empty() {
                 continue;
             }
@@ -96,19 +106,23 @@ impl DoctorReport {
                     CheckStatus::Fail => "\x1b[31m[✗]\x1b[0m",
                 };
 
-                let req_badge = if check.required {
-                    ""
-                } else {
-                    " (optional)"
-                };
+                let req_badge = if check.required { "" } else { " (optional)" };
 
-                out.push_str(&format!("  {} {}{}: {}\n", badge, check.name, req_badge, check.message));
+                out.push_str(&format!(
+                    "  {} {}{}: {}\n",
+                    badge, check.name, req_badge, check.message
+                ));
 
                 if let Some(ref path) = check.binary_path {
                     out.push_str(&format!("      Path:    {}\n", path));
                 }
-                if let (Some(ref det), Some(ref req)) = (&check.detected_version, &check.required_version) {
-                    out.push_str(&format!("      Version: {} (minimum required: >= {})\n", det, req));
+                if let (Some(ref det), Some(ref req)) =
+                    (&check.detected_version, &check.required_version)
+                {
+                    out.push_str(&format!(
+                        "      Version: {} (minimum required: >= {})\n",
+                        det, req
+                    ));
                 } else if let Some(ref det) = check.detected_version {
                     out.push_str(&format!("      Version: {}\n", det));
                 }

@@ -23,9 +23,7 @@ Item {
     }
 
     function run() {
-        const port = Qt.createQmlObject(
-            'import QtQuick; import "../modules/Astral/Kernel/Host"; MetricsPort { }',
-            testRoot, "metrics");
+        const port = MetricsPort;
         port.operationFailed.connect(function (operation, reason) {
             failures.push({ operation: operation, reason: reason });
         });
@@ -33,7 +31,7 @@ Item {
         // ---- defaults are zero, not invented --------------------------------
         assert(port.cpuUsage === 0 && port.ramUsage === 0, "no telemetry until the shell samples");
         assert(port.gpus.length === 0, "no GPUs until the shell reports them");
-        assert(port.gpuHistory(0).length === 0, "no history without a sampler");
+        assert(port.getGpuHistory(0).length === 0, "no history without a sampler");
         assert(failures.some(function (item) { return item.operation === "gpuHistory"; }),
             "asking for history without a sampler is reported");
 
@@ -65,7 +63,7 @@ Item {
         // ---- history and GPU selection ---------------------------------------
         port.gpuHistoryImpl = function (index) { return [{ t: 1, value: 0.2 + index }]; };
         port.selectGpuImpl = function (index) { port.selectedGpuIndex = index; };
-        const history = port.gpuHistory(1);
+        const history = port.getGpuHistory(1);
         assert(history.length === 1 && history[0].value === 1.2, "history is sampled per GPU");
         assert(port.selectGpu(0), "a GPU can be selected");
 
@@ -75,7 +73,6 @@ Item {
         assert(failures.some(function (item) { return item.operation === "registerClient"; }),
             "and is reported");
 
-        port.destroy();
         console.log("PASS: All metrics port tests passed!");
         Qt.exit(0);
     }

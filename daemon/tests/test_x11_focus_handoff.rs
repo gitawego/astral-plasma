@@ -21,11 +21,20 @@ fn wine_window_classes_are_recognised_by_their_executable_suffix() {
 #[test]
 fn x11_focus_is_released_only_while_a_wine_window_holds_it_but_is_not_active() {
     // The leak: Wine keeps Xwayland's focus while a native app is active.
-    assert!(should_release_x11_focus("cloudmusic.exe", "ai.opencode.desktop"));
-    assert!(should_release_x11_focus("cloudmusic.exe", "com.mitchellh.ghostty"));
+    assert!(should_release_x11_focus(
+        "cloudmusic.exe",
+        "ai.opencode.desktop"
+    ));
+    assert!(should_release_x11_focus(
+        "cloudmusic.exe",
+        "com.mitchellh.ghostty"
+    ));
 
     // The Wine window is the active window: it must keep the focus.
-    assert!(!should_release_x11_focus("cloudmusic.exe", "cloudmusic.exe"));
+    assert!(!should_release_x11_focus(
+        "cloudmusic.exe",
+        "cloudmusic.exe"
+    ));
 
     // A native window holds the X11 focus: nothing to release.
     assert!(!should_release_x11_focus("ghostty", "ghostty"));

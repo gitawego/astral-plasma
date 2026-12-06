@@ -26,8 +26,14 @@ use astral_plasma::infrastructure::avatar_fs::{forget_import, import_image};
 
 #[test]
 fn normalize_strips_scheme_and_whitespace() {
-    assert_eq!(normalize_local_path("  /home/u/pics/gojo.png  "), "/home/u/pics/gojo.png");
-    assert_eq!(normalize_local_path("file:///home/u/pics/gojo.png"), "/home/u/pics/gojo.png");
+    assert_eq!(
+        normalize_local_path("  /home/u/pics/gojo.png  "),
+        "/home/u/pics/gojo.png"
+    );
+    assert_eq!(
+        normalize_local_path("file:///home/u/pics/gojo.png"),
+        "/home/u/pics/gojo.png"
+    );
     // Trim happens first, then the scheme: a space after `file://` stays part of the path.
     assert_eq!(normalize_local_path(" file:// /a.png"), " /a.png");
     assert_eq!(normalize_local_path(""), "");
@@ -37,11 +43,20 @@ fn normalize_strips_scheme_and_whitespace() {
 #[test]
 fn dir_containment_is_boundary_safe() {
     let dir = "/home/u/.config/astral-plasma";
-    assert!(is_path_in_dir("/home/u/.config/astral-plasma/host-avatar.png", dir));
+    assert!(is_path_in_dir(
+        "/home/u/.config/astral-plasma/host-avatar.png",
+        dir
+    ));
     assert!(is_path_in_dir("/home/u/.config/astral-plasma", dir));
-    assert!(is_path_in_dir("file:///home/u/.config/astral-plasma/x.png", dir));
+    assert!(is_path_in_dir(
+        "file:///home/u/.config/astral-plasma/x.png",
+        dir
+    ));
     // Sibling dir sharing the name prefix must NOT match.
-    assert!(!is_path_in_dir("/home/u/.config/astral-plasmaEVIL/x.png", dir));
+    assert!(!is_path_in_dir(
+        "/home/u/.config/astral-plasmaEVIL/x.png",
+        dir
+    ));
     assert!(!is_path_in_dir("/home/u/Downloads/gojo.png", dir));
     assert!(!is_path_in_dir("", dir));
     assert!(!is_path_in_dir("/any/path", ""));
@@ -82,15 +97,36 @@ fn target_path_names_owned_copies() {
 #[test]
 fn ownership_recognizes_only_our_direct_children() {
     let base = "/home/u/.config/astral-plasma";
-    assert!(is_owned_import_path(&format!("{base}/host-avatar.png"), base));
-    assert!(is_owned_import_path(&format!("{base}/media-avatar.gif"), base));
-    assert!(is_owned_import_path(&format!("file://{base}/media-avatar.gif"), base));
+    assert!(is_owned_import_path(
+        &format!("{base}/host-avatar.png"),
+        base
+    ));
+    assert!(is_owned_import_path(
+        &format!("{base}/media-avatar.gif"),
+        base
+    ));
+    assert!(is_owned_import_path(
+        &format!("file://{base}/media-avatar.gif"),
+        base
+    ));
     assert!(is_owned_import_path(&format!("{base}/host-avatar"), base)); // extensionless import
-    // Anything else in the config dir is off-limits.
-    assert!(!is_owned_import_path(&format!("{base}/settings.json"), base));
-    assert!(!is_owned_import_path(&format!("{base}/evil-host-avatar.png"), base));
-    assert!(!is_owned_import_path(&format!("{base}/sub/host-avatar.png"), base));
-    assert!(!is_owned_import_path("/home/u/Downloads/host-avatar.png", base));
+                                                                         // Anything else in the config dir is off-limits.
+    assert!(!is_owned_import_path(
+        &format!("{base}/settings.json"),
+        base
+    ));
+    assert!(!is_owned_import_path(
+        &format!("{base}/evil-host-avatar.png"),
+        base
+    ));
+    assert!(!is_owned_import_path(
+        &format!("{base}/sub/host-avatar.png"),
+        base
+    ));
+    assert!(!is_owned_import_path(
+        "/home/u/Downloads/host-avatar.png",
+        base
+    ));
     assert!(!is_owned_import_path(base, base)); // the dir itself
 }
 
@@ -110,7 +146,10 @@ fn plan_import_copies_keeps_and_rejects() {
     // Outside -> copy.
     assert_eq!(
         plan_import("/home/u/gojo.png", "host", base).unwrap(),
-        ImportPlan::Copy { from: "/home/u/gojo.png".into(), to: "/cfg/host-avatar.png".into() }
+        ImportPlan::Copy {
+            from: "/home/u/gojo.png".into(),
+            to: "/cfg/host-avatar.png".into()
+        }
     );
     // Inside -> keep as-is.
     assert_eq!(
@@ -118,8 +157,14 @@ fn plan_import_copies_keeps_and_rejects() {
         ImportPlan::Keep("/cfg/host-avatar.png".into())
     );
     // Blank -> keep blank (reset semantics, nothing to copy).
-    assert_eq!(plan_import("", "host", base).unwrap(), ImportPlan::Keep(String::new()));
-    assert_eq!(plan_import("   ", "media", base).unwrap(), ImportPlan::Keep(String::new()));
+    assert_eq!(
+        plan_import("", "host", base).unwrap(),
+        ImportPlan::Keep(String::new())
+    );
+    assert_eq!(
+        plan_import("   ", "media", base).unwrap(),
+        ImportPlan::Keep(String::new())
+    );
 }
 
 #[test]
@@ -153,7 +198,10 @@ fn import_copies_real_file_and_reports_target() {
     let copied = std::fs::read(&stored).expect("imported copy must exist");
     assert_eq!(copied, b"avatar-bytes", "copy must preserve content");
     // Source stays intact (import, not move).
-    assert!(std::fs::read(&src).is_ok(), "import must not consume the source");
+    assert!(
+        std::fs::read(&src).is_ok(),
+        "import must not consume the source"
+    );
 }
 
 #[test]
@@ -163,7 +211,10 @@ fn import_missing_source_falls_back_to_original_path() {
     let missing = "/definitely/not/here.png";
 
     let stored = import_image(missing, "host", &base).expect("must not hard-fail");
-    assert_eq!(stored, missing, "a failed copy must store the original path");
+    assert_eq!(
+        stored, missing,
+        "a failed copy must store the original path"
+    );
     assert!(!std::fs::exists(&format!("{base}/host-avatar.png")).unwrap_or(false));
 }
 
@@ -207,8 +258,14 @@ fn forget_removes_owned_copy_only() {
     assert!(!std::fs::exists(&owned).unwrap_or(true));
 
     let user_str = user_file.to_string_lossy().to_string();
-    assert!(!forget_import(&user_str, &base), "user originals must never be removed");
-    assert!(std::fs::read(&user_file).is_ok(), "user original must stay intact");
+    assert!(
+        !forget_import(&user_str, &base),
+        "user originals must never be removed"
+    );
+    assert!(
+        std::fs::read(&user_file).is_ok(),
+        "user original must stay intact"
+    );
 
     // Idempotent: forgetting again (already gone) is a harmless no-failure.
     assert!(!forget_import(&owned, &base));
@@ -245,8 +302,8 @@ fn cli_import_image_prints_stored_json() {
         .expect("run daemon");
     assert!(out.status.success(), "import-image must exit 0");
 
-    let v: serde_json::Value =
-        serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("stdout must be JSON");
+    let v: serde_json::Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim())
+        .expect("stdout must be JSON");
     assert_eq!(v["success"], true);
     let stored = v["stored"].as_str().expect("stored must be a string path");
     let target = format!("{base}/host-avatar.png");
@@ -260,12 +317,18 @@ fn cli_import_image_falls_back_to_source_on_missing_file() {
     let base = tmp.path().join("cfg").to_string_lossy().to_string();
 
     let out = std::process::Command::new(daemon_bin())
-        .args(["config", "import-image", "/missing/asset.png", "media", &base])
+        .args([
+            "config",
+            "import-image",
+            "/missing/asset.png",
+            "media",
+            &base,
+        ])
         .output()
         .expect("run daemon");
     assert!(out.status.success());
-    let v: serde_json::Value =
-        serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("stdout must be JSON");
+    let v: serde_json::Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim())
+        .expect("stdout must be JSON");
     assert_eq!(v["success"], true);
     assert_eq!(v["stored"], "/missing/asset.png");
 }
@@ -283,8 +346,8 @@ fn cli_forget_image_reports_removal() {
         .output()
         .expect("run daemon");
     assert!(out.status.success());
-    let v: serde_json::Value =
-        serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("stdout must be JSON");
+    let v: serde_json::Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim())
+        .expect("stdout must be JSON");
     assert_eq!(v["removed"], true);
     assert!(!std::fs::exists(&owned).unwrap_or(true));
 
@@ -295,8 +358,8 @@ fn cli_forget_image_reports_removal() {
         .args(["config", "forget-image", &foreign.to_string_lossy(), &base])
         .output()
         .expect("run daemon");
-    let v: serde_json::Value =
-        serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("stdout must be JSON");
+    let v: serde_json::Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim())
+        .expect("stdout must be JSON");
     assert_eq!(v["removed"], false);
     assert!(std::fs::read(&foreign).is_ok());
 }

@@ -67,10 +67,11 @@ Item {
 
         // Every interface surface routes through Config.exitShell().
         const config = readLocalFile("../modules/Astral/Kernel/config/Config.qml");
+        const adapter = readLocalFile("../modules/Astral/Kernel/config/ConfigPersistence.qml");
         assert(/function exitShell\(\)/.test(config),
             "Config must expose exitShell()");
-        assert(/\[root\.daemonBin,\s*"shell",\s*"exit"\]/.test(config),
-            "exitShell must call the daemon's shell exit");
+        assert(/\[Config\.daemonBin,\s*"shell",\s*"exit"\]/.test(adapter),
+            "exitShell must call the daemon's shell exit through the adapter");
 
         const settings = readLocalFile("../settings_gui/pages/SystemPage.qml");
         assert(/Exit Astral Plasma/.test(settings) && /Config\.exitShell\(\)/.test(settings),

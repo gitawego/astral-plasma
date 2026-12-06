@@ -1,6 +1,6 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import "../theme"
+import "../tokens"
 
 // The single icon-archetype renderer: full-colour art is drawn as-is, symbolic
 // art is tinted with `color`. Every icon surface (dock, popouts, settings,

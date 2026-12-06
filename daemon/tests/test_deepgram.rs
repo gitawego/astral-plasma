@@ -41,7 +41,9 @@ async fn streams_interim_partials_then_final() {
     );
 
     // Fake Deepgram: auth check, drain upload, interim + final, close.
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
     let port = listener.local_addr().unwrap().port();
     let seen_auth = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
     let seen_auth_server = std::sync::Arc::clone(&seen_auth);
@@ -86,9 +88,11 @@ async fn streams_interim_partials_then_final() {
             r#"{"type":"Results","channel":{"alternatives":[{"transcript":"hello"}]},"is_final":false}"#,
             r#"{"type":"Results","channel":{"alternatives":[{"transcript":"Hello world."}]},"is_final":true,"speech_final":true}"#,
         ] {
-            ws.send(tokio_tungstenite::tungstenite::Message::Text(payload.into()))
-                .await
-                .expect("send");
+            ws.send(tokio_tungstenite::tungstenite::Message::Text(
+                payload.into(),
+            ))
+            .await
+            .expect("send");
         }
         ws.close(None).await.expect("close");
     });
@@ -133,7 +137,11 @@ async fn streams_interim_partials_then_final() {
             _ => None,
         })
         .collect();
-    assert_eq!(partials, vec!["hello"], "engine-streamed interim must surface, verbatim");
+    assert_eq!(
+        partials,
+        vec!["hello"],
+        "engine-streamed interim must surface, verbatim"
+    );
     assert!(
         events.iter().any(|e| matches!(e, VoiceEvent::Final(_))),
         "a Final must close the stream"
@@ -147,7 +155,9 @@ async fn missing_key_is_a_setup_gap() {
     let cfg = VoiceSessionConfig::from_settings(&VoiceSettings::default());
     let adapter = astral_plasma::infrastructure::deepgram_stt_adapter::DeepgramAdapter::new();
     let mut events = Vec::new();
-    let err = adapter.run_session(&cfg, &mut |e| events.push(e)).unwrap_err();
+    let err = adapter
+        .run_session(&cfg, &mut |e| events.push(e))
+        .unwrap_err();
     assert!(
         err.to_string().contains("API key"),
         "must name the missing key, got: {err}"

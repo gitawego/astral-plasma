@@ -4,7 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 
 pub const ASTRAL_DESKTOP_TOOLS_NAME: &str = "astral-desktop-tools";
-pub const ASTRAL_DESKTOP_TOOLS_DESC: &str = "Inspect & control windows, switch workspaces, query telemetry, and trigger crash diagnosis";
+pub const ASTRAL_DESKTOP_TOOLS_DESC: &str =
+    "Inspect & control windows, switch workspaces, query telemetry, and trigger crash diagnosis";
 
 pub const ASTRAL_DESKTOP_TOOLS_SKILL_MD: &str = r#"---
 name: astral-desktop-tools
@@ -94,10 +95,22 @@ impl SkillService {
         let home_path = PathBuf::from(&home);
 
         // 1. ~/.config/astral-plasma/skills/<skill_name>
-        dirs.push(home_path.join(".config").join("astral-plasma").join("skills").join(skill_name));
+        dirs.push(
+            home_path
+                .join(".config")
+                .join("astral-plasma")
+                .join("skills")
+                .join(skill_name),
+        );
 
         // 2. ~/.gemini/antigravity/skills/<skill_name>
-        dirs.push(home_path.join(".gemini").join("antigravity").join("skills").join(skill_name));
+        dirs.push(
+            home_path
+                .join(".gemini")
+                .join("antigravity")
+                .join("skills")
+                .join(skill_name),
+        );
 
         // 3. ~/.agents/skills/<skill_name>
         dirs.push(home_path.join(".agents").join("skills").join(skill_name));
@@ -121,7 +134,10 @@ impl SkillService {
         }
 
         // Also check if current workspace has .agents/skills/<name>/SKILL.md
-        let local_skill = PathBuf::from(".agents").join("skills").join(name).join("SKILL.md");
+        let local_skill = PathBuf::from(".agents")
+            .join("skills")
+            .join(name)
+            .join("SKILL.md");
         if local_skill.exists() {
             let loc_str = local_skill.to_string_lossy().to_string();
             if !locations.contains(&loc_str) {

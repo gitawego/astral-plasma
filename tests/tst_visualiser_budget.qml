@@ -134,8 +134,8 @@ Item {
             testRoot.assert(src.length > 0, name + ".qml must be readable");
             for (const raw of ["bands", "energy", "beat", "bass", "treble"]) {
                 testRoot.assert(
-                    src.indexOf("AudioVisualizer." + raw) < 0,
-                    name + " must read AudioVisualizer.display" + raw[0].toUpperCase() + raw.substring(1) +
+                    src.indexOf("AudioPort." + raw) < 0,
+                    name + " must read AudioPort.display" + raw[0].toUpperCase() + raw.substring(1) +
                         " instead of the raw stream value"
                 );
             }
@@ -159,7 +159,7 @@ Item {
                     name + " animates " + prop + " with a Qt animation; data-driven values must not be re-animated"
                 );
             }
-            if (src.indexOf("AudioVisualizer.display") !== -1) {
+            if (src.indexOf("AudioPort.display") !== -1) {
                 mirrored++;
             }
         }

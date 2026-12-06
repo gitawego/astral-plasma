@@ -648,7 +648,7 @@ Item {
         // so comparing it here would compare `undefined` to `undefined`. What is
         // testable live is the decision, above; what the reader must see is the
         // contract that the error tone is what renders it.
-        assert(/root\.languageIsUncertain\s*\?\s*Colors\.m3error/.test(languageStripSrc),
+        assert(/root\.languageIsUncertain\s*\?\s*colors\.m3error/.test(languageStripSrc),
             "a doubtful reading is a warning and must be tinted with the error tone");
 
         // And it must be correctable: the label is the only reading the user can
@@ -1087,7 +1087,7 @@ Item {
             "the destination chip must ask for the voice section, not just the AI page");
         assert(!/openSettings\("ai"\)/.test(stripSrc),
             "the chip must name its section, not just the page");
-        assert(/Theme\.radiusGlassItem/.test(stripSrc),
+        assert(/theme\.radiusGlassItem/.test(stripSrc),
             "the strip radius must come from the design-system token");
         // Design contracts for the setup notice. The underline ran across the
         // whole sentence and the error tone painted all of it, which is what
@@ -1095,7 +1095,7 @@ Item {
         // destination chip and the warning mark alone carries the error tone.
         assert(!/font\.underline/.test(stripSrc),
             "the notice must not underline its sentence; the destination chip is the affordance");
-        assert(!/showingSetupMessage\s*\?\s*Colors\.m3error/.test(stripSrc),
+        assert(!/showingSetupMessage\s*\?\s*colors\.m3error/.test(stripSrc),
             "the notice text must not be painted in the error tone");
         // A second 1px ring inside the composer's ring reads as a box drawn
         // inside the panel (LESSONS.md 9.1): a resting container keeps the
@@ -1104,11 +1104,11 @@ Item {
             "the strip must not draw a second perimeter ring inside the composer");
         assert(/id: noticeAction\b/.test(stripSrc),
             "the setup notice must render its destination as an explicit chip");
-        assert(/Theme\.fontMonospace/.test(stripSrc),
+        assert(/theme\.fontMonospace/.test(stripSrc),
             "the destination chip must use the shell's machine-path type for the settings path");
         // Motion must use the Theme tokens, never hardcoded durations or linear
         // easing (AGENTS.md 2, DESIGN.md 2.2).
-        assert(/Theme\.animExpressive/.test(stripSrc), "the strip must animate with expressive tokens");
+        assert(/theme\.animExpressive/.test(stripSrc), "the strip must animate with expressive tokens");
         assert(!/Easing\.Linear/.test(stripSrc), "linear easing is forbidden for spatial UI");
         assert(!/duration:\s*\d{3,}/.test(stripSrc), "hardcoded durations are forbidden; use Theme tokens");
         // Honest rendering: no placeholder shimmer, no synthesized progress.

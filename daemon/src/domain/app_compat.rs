@@ -76,10 +76,7 @@ pub enum CompatIssue {
         host_level: u32,
     },
     /// The app was built against a level this platform has retired.
-    Retired {
-        app_level: u32,
-        host_floor: u32,
-    },
+    Retired { app_level: u32, host_floor: u32 },
     /// The app needs a newer QML runtime than the one running.
     QuickshellTooOld {
         required: String,
@@ -237,7 +234,7 @@ mod tests {
             requires: Default::default(),
             permissions: Vec::new(),
             settings: None,
-        test_suites: Vec::new(),
+            test_suites: Vec::new(),
             integrations: Vec::new(),
             distribution: None,
         }
@@ -296,11 +293,12 @@ mod tests {
 
     #[test]
     fn a_newer_quickshell_satisfies_the_floor() {
-        assert!(check(&manifest(1, Some("0.3.0")), &host(1, 1, Some("0.3.2")))
-            .is_compatible());
-        assert!(check(&manifest(1, Some("0.4.0")), &host(1, 1, Some("0.3.2")))
-            .issue()
-            .is_some());
+        assert!(check(&manifest(1, Some("0.3.0")), &host(1, 1, Some("0.3.2"))).is_compatible());
+        assert!(
+            check(&manifest(1, Some("0.4.0")), &host(1, 1, Some("0.3.2")))
+                .issue()
+                .is_some()
+        );
     }
 
     #[test]

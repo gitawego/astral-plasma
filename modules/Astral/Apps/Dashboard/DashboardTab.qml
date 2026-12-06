@@ -1,10 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
-import "../../Kernel/components/motion"
-import "../../Kernel/theme"
-import "../../Kernel/components"
-import "../../Kernel/services"
+import Astral.Kernel 1.0
 
 Item {
     id: root
@@ -15,6 +12,12 @@ Item {
     property var session: null
     property var shellState: null
     property var intents: null
+    /// Injected list-model port; empty until the first shell fetch lands.
+    property var weather: null
+    /// Design tokens from the app's ThemePort (`design.theme` / `design.colors`).
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     implicitWidth: 940
     implicitHeight: 312
@@ -68,8 +71,8 @@ Item {
             if (p.startsWith("file://")) return p;
             return "file://" + p;
         }
-        if (typeof Theme !== "undefined" && Theme.defaultHostAvatar && Theme.defaultHostAvatar !== "") {
-            return Theme.defaultHostAvatar;
+        if (theme.defaultHostAvatar && theme.defaultHostAvatar !== "") {
+            return theme.defaultHostAvatar;
         }
         return "../../Kernel/theme/assets/dino.png";
     }
@@ -138,7 +141,7 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: Theme.spaceMedium
+        spacing: theme.spaceMedium
 
         // ========================================================
         // LEFT SECTION (2 rows: Row 0 has Weather + Host Card; Row 1 has Clock + Calendar + Sliders)
@@ -146,7 +149,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Theme.spaceMedium
+            spacing: theme.spaceMedium
 
             // ROW 0: Weather + Host Profile
             RowLayout {
@@ -155,13 +158,13 @@ Item {
                 Layout.minimumHeight: 104
                 Layout.maximumHeight: 104
                 Layout.fillHeight: false
-                spacing: Theme.spaceMedium
+                spacing: theme.spaceMedium
 
                 // Card 1: Weather Widget (~260px)
                 Card {
                     Layout.preferredWidth: 260
                     Layout.fillHeight: true
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
 
                     RowLayout {
                         anchors.fill: parent
@@ -169,9 +172,9 @@ Item {
                         spacing: 16
 
                         MaterialIcon {
-                            text: WeatherService.weatherIcon || "wb_sunny"
+                            text: (root.weather && root.weather.weatherIcon) ? root.weather.weatherIcon : "wb_sunny"
                             size: 46
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         Column {
@@ -179,22 +182,22 @@ Item {
                             spacing: 3
 
                             Text {
-                                text: WeatherService.temp || "18°C"
-                                font.family: Theme.fontFamily
+                                text: (root.weather && root.weather.temp) ? root.weather.temp : "18°C"
+                                font.family: theme.fontFamily
                                 font.pixelSize: 26
                                 font.weight: Font.DemiBold
-                                color: Colors.textMain
+                                color: colors.textMain
                                 style: Text.Outline
-                                styleColor: Colors.glassTextHalo
+                                styleColor: colors.glassTextHalo
                             }
 
                             Text {
-                                text: WeatherService.condition || "Clear"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBodyMedium
-                                color: Colors.textMuted
+                                text: (root.weather && root.weather.condition) ? root.weather.condition : "Clear"
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontBodyMedium
+                                color: colors.textMuted
                                 style: Text.Outline
-                                styleColor: Colors.glassTextHalo
+                                styleColor: colors.glassTextHalo
                             }
                         }
                     }
@@ -204,7 +207,7 @@ Item {
                 Card {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
 
                     RowLayout {
                         anchors.fill: parent
@@ -216,7 +219,7 @@ Item {
                             id: avatarCircle
                             width: 64
                             height: 64
-                            radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : 32
+                            radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : 32
                             color: root.hostAvatarBackgroundColor
                             clip: true
 
@@ -227,7 +230,7 @@ Item {
                             Rectangle {
                                 id: avatarMask
                                 anchors.fill: parent
-                                radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : width / 2
+                                radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : width / 2
                                 color: "white"
                                 visible: false
                                 layer.enabled: true
@@ -261,10 +264,10 @@ Item {
                             Rectangle {
                                 id: avatarBorder
                                 anchors.fill: parent
-                                radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : width / 2
+                                radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : width / 2
                                 color: "transparent"
                                 visible: root.hostAvatarBorderVisible
-                                border.color: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? Colors.primary : Theme.borderSubtle
+                                border.color: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? colors.primary : theme.borderSubtle
                                 border.width: root.hostAvatarBorderVisible ? 1 : 0
                             }
                         }
@@ -276,18 +279,18 @@ Item {
 
                             Row {
                                 spacing: 8
-                                Text { text: "󰣇"; font.family: "JetBrainsMono Nerd Font"; color: Colors.primary; font.pixelSize: 14 }
-                                Text { text: ": " + ((root.metrics && root.metrics.distroName) || "CachyOS Linux"); font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium; color: Colors.textOnSurface }
+                                Text { text: "󰣇"; font.family: "JetBrainsMono Nerd Font"; color: colors.primary; font.pixelSize: 14 }
+                                Text { text: ": " + ((root.metrics && root.metrics.distroName) || "CachyOS Linux"); font.family: theme.fontFamily; font.pixelSize: 13; font.weight: Font.Medium; color: colors.textOnSurface }
                             }
                             Row {
                                 spacing: 8
-                                Text { text: "󰨇"; font.family: "JetBrainsMono Nerd Font"; color: Colors.primary; font.pixelSize: 14 }
-                                Text { text: ": " + ((root.metrics && root.metrics.compositor) || "KDE Plasma 6 (KWin)"); font.family: Theme.fontFamily; font.pixelSize: 12; color: Colors.textOnSurfaceVariant }
+                                Text { text: "󰨇"; font.family: "JetBrainsMono Nerd Font"; color: colors.primary; font.pixelSize: 14 }
+                                Text { text: ": " + ((root.metrics && root.metrics.compositor) || "KDE Plasma 6 (KWin)"); font.family: theme.fontFamily; font.pixelSize: 12; color: colors.textOnSurfaceVariant }
                             }
                             Row {
                                 spacing: 8
-                                Text { text: "󰥔"; font.family: "JetBrainsMono Nerd Font"; color: Colors.primary; font.pixelSize: 14 }
-                                Text { text: ": " + (root.metrics.uptime || "up 2 hours, 15 minutes"); font.family: Theme.fontFamily; font.pixelSize: 12; color: Colors.textOnSurfaceVariant }
+                                Text { text: "󰥔"; font.family: "JetBrainsMono Nerd Font"; color: colors.primary; font.pixelSize: 14 }
+                                Text { text: ": " + (root.metrics.uptime || "up 2 hours, 15 minutes"); font.family: theme.fontFamily; font.pixelSize: 12; color: colors.textOnSurfaceVariant }
                             }
                         }
                     }
@@ -301,13 +304,13 @@ Item {
                 Layout.minimumHeight: 196
                 Layout.maximumHeight: 196
                 Layout.fillHeight: false
-                spacing: Theme.spaceMedium
+                spacing: theme.spaceMedium
 
                 // Card 3: DateTime Clock (~104px)
                 Card {
                     Layout.preferredWidth: 104
                     Layout.fillHeight: true
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
 
                     Column {
                         anchors.centerIn: parent
@@ -316,41 +319,41 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Qt.formatDateTime(root.currentDate, "HH")
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 26
                             font.weight: Font.DemiBold
-                            color: Colors.textMain
+                            color: colors.textMain
                             style: Text.Outline
-                            styleColor: Colors.glassTextHalo
+                            styleColor: colors.glassTextHalo
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "•••"
                             font.pixelSize: 10
-                            color: Colors.primary
+                            color: colors.primary
                             style: Text.Outline
-                            styleColor: Colors.glassTextHalo
+                            styleColor: colors.glassTextHalo
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Qt.formatDateTime(root.currentDate, "mm")
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 26
                             font.weight: Font.DemiBold
-                            color: Colors.textMain
+                            color: colors.textMain
                             style: Text.Outline
-                            styleColor: Colors.glassTextHalo
+                            styleColor: colors.glassTextHalo
                         }
                         Item { width: 1; height: 6 }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Qt.formatDateTime(root.currentDate, "ddd, d MMM")
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Medium
-                            color: Colors.textMuted
+                            color: colors.textMuted
                             style: Text.Outline
-                            styleColor: Colors.glassTextHalo
+                            styleColor: colors.glassTextHalo
                         }
                     }
                 }
@@ -360,7 +363,7 @@ Item {
                     id: calendarCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
 
                     Item {
                         id: calWidget
@@ -447,12 +450,12 @@ Item {
                                     Text {
                                         width: calWidget.cellWidth
                                         text: modelData
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: calWidget.fontSize
                                         font.weight: Font.DemiBold
-                                        color: Colors.onSurfaceVariant
+                                        color: colors.onSurfaceVariant
                                         style: Text.Outline
-                                        styleColor: Colors.glassTextHalo
+                                        styleColor: colors.glassTextHalo
                                         horizontalAlignment: Text.AlignHCenter
                                     }
                                 }
@@ -492,9 +495,9 @@ Item {
                                             anchors.centerIn: parent
                                             width: 32
                                             height: 26
-                                            radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : 13
+                                            radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : 13
                                             visible: isToday
-                                            color: Colors.primary
+                                            color: colors.primary
                                         }
 
                                         // Hover halo for the interactive date cell.
@@ -504,16 +507,16 @@ Item {
                                             anchors.centerIn: parent
                                             width: 32
                                             height: 26
-                                            radius: (typeof Theme !== "undefined" && Theme.material && Theme.material.surfaceStyle === "neon_cyber") ? 0 : 13
+                                            radius: (theme.material && theme.material.surfaceStyle === "neon_cyber") ? 0 : 13
                                             visible: dayHover.containsMouse && !isToday
-                                            color: dayHover.pressed ? Qt.alpha(Colors.primary, 0.32)
-                                                                   : Qt.alpha(Colors.primary, 0.18)
+                                            color: dayHover.pressed ? Qt.alpha(colors.primary, 0.32)
+                                                                   : Qt.alpha(colors.primary, 0.18)
                                             opacity: dayHover.containsMouse ? 1.0 : 0.0
                                             Behavior on opacity {
                                                 NumberAnimation {
-                                                    duration: Theme.animExpressiveFastEffects
+                                                    duration: theme.animExpressiveFastEffects
                                                     easing.type: Easing.BezierSpline
-                                                    easing.bezierCurve: Theme.curveExpressiveFastEffects
+                                                    easing.bezierCurve: theme.curveExpressiveFastEffects
                                                 }
                                             }
                                         }
@@ -521,10 +524,10 @@ Item {
                                         Text {
                                             anchors.centerIn: parent
                                             text: dayNum
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: calWidget.fontSize
                                             font.weight: isToday ? Font.Bold : (isCurrMonth ? Font.DemiBold : Font.Normal)
-                                            color: isToday ? Colors.textOnPrimary : (isCurrMonth ? Colors.textOnSurface : Qt.alpha(Colors.textOnSurfaceVariant, 0.45))
+                                            color: isToday ? colors.textOnPrimary : (isCurrMonth ? colors.textOnSurface : Qt.alpha(colors.textOnSurfaceVariant, 0.45))
                                         }
 
                                         MouseArea {
@@ -548,7 +551,7 @@ Item {
                     id: telemetryCard
                     Layout.preferredWidth: 100
                     Layout.fillHeight: true
-                    radius: Theme.radiusGlassCard
+                    radius: theme.radiusGlassCard
                     interactive: true
                     hovered: teleHover.containsMouse
 
@@ -579,16 +582,16 @@ Item {
                                 ? (Math.round(root.metrics.cpuUsage * 100) + "% · " + Math.round(root.metrics.ramUsage * 100) + "% · " + Math.round(root.metrics.diskUsage * 100) + "%")
                                 : ""
                             opacity: teleHover.containsMouse ? 1.0 : 0.0
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 10
                             font.weight: Font.Medium
-                            color: Colors.primary
+                            color: colors.primary
                             style: Text.Outline
-                            styleColor: Colors.glassTextHalo
+                            styleColor: colors.glassTextHalo
                             horizontalAlignment: Text.AlignHCenter
 
                             Behavior on opacity {
-                                NumberAnimation { duration: Theme.animExpressiveFastEffects }
+                                NumberAnimation { duration: theme.animExpressiveFastEffects }
                             }
                         }
 
@@ -608,7 +611,7 @@ Item {
                                 barWidth: 12
                                 nerdGlyph: "󰻠"
                                 iconText: "cpu"
-                                fillColor: root.metrics.cpuUsage > 0.85 ? Colors.error : Colors.primary
+                                fillColor: root.metrics.cpuUsage > 0.85 ? colors.error : colors.primary
                                 tooltipText: "CPU: " + Math.round(root.metrics.cpuUsage * 100) + "%"
                                 height: 130
                             }
@@ -619,7 +622,7 @@ Item {
                                 barWidth: 12
                                 nerdGlyph: "󰍛"
                                 iconText: "memory"
-                                fillColor: root.metrics.ramUsage > 0.85 ? Colors.error : Colors.secondary
+                                fillColor: root.metrics.ramUsage > 0.85 ? colors.error : colors.secondary
                                 tooltipText: "RAM: " + Math.round(root.metrics.ramUsage * 100) + "%"
                                 height: 130
                             }
@@ -630,7 +633,7 @@ Item {
                                 barWidth: 12
                                 nerdGlyph: "󰋊"
                                 iconText: "hard_drive"
-                                fillColor: root.metrics.diskUsage > 0.85 ? Colors.error : (typeof Colors.tertiary !== "undefined" ? Colors.tertiary : Colors.primary)
+                                fillColor: root.metrics.diskUsage > 0.85 ? colors.error : (typeof colors.tertiary !== "undefined" ? colors.tertiary : colors.primary)
                                 tooltipText: "Disk: " + Math.round(root.metrics.diskUsage * 100) + "%"
                                 height: 130
                             }
@@ -652,14 +655,14 @@ Item {
             id: mediaCard
             Layout.preferredWidth: 220
             Layout.fillHeight: true
-            radius: Theme.radiusGlassCard
+            radius: theme.radiusGlassCard
             clip: true
 
             readonly property string style: root.shellState ? root.shellState.mediaVisualizerStyle : "radial"
             readonly property bool isSpeakerStyle: style === "speaker" || style === "heatmap"
-            readonly property bool isCyberpunk: (typeof Theme !== "undefined" && Theme.isCyberpunk)
-            readonly property bool showOrbitalRing: (typeof Theme !== "undefined" ? Theme.mediaOrbitalRing : true)
-            readonly property bool isCircularCover: (typeof Theme !== "undefined" ? Theme.mediaCircularCover : true)
+            readonly property bool isCyberpunk: (theme.isCyberpunk)
+            readonly property bool showOrbitalRing: (true ? theme.mediaOrbitalRing : true)
+            readonly property bool isCircularCover: (true ? theme.mediaCircularCover : true)
 
             // Visualizer Switcher Pill Button (Top-Right of Media Card - Hidden in Cyberpunk)
             LiquidGlassButton {
@@ -742,7 +745,7 @@ Item {
                             // Background arc track
                             ctx.beginPath();
                             ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-                            ctx.strokeStyle = Qt.alpha(Colors.outline, 0.22);
+                            ctx.strokeStyle = Qt.alpha(colors.outline, 0.22);
                             ctx.lineWidth = 3.5;
                             ctx.stroke();
 
@@ -750,7 +753,7 @@ Item {
                             if (prog > 0) {
                                 ctx.beginPath();
                                 ctx.arc(cx, cy, r, -0.5 * Math.PI, -0.5 * Math.PI + Math.min(1.0, prog) * 2 * Math.PI);
-                                ctx.strokeStyle = Colors.primary;
+                                ctx.strokeStyle = colors.primary;
                                 ctx.lineWidth = 3.5;
                                 ctx.lineCap = "round";
                                 ctx.stroke();
@@ -767,29 +770,29 @@ Item {
                         Item {
                             anchors.top: parent.top; anchors.left: parent.left
                             width: 8; height: 8
-                            Rectangle { anchors.top: parent.top; anchors.left: parent.left; width: 8; height: 1; color: Colors.primary }
-                            Rectangle { anchors.top: parent.top; anchors.left: parent.left; width: 1; height: 8; color: Colors.primary }
+                            Rectangle { anchors.top: parent.top; anchors.left: parent.left; width: 8; height: 1; color: colors.primary }
+                            Rectangle { anchors.top: parent.top; anchors.left: parent.left; width: 1; height: 8; color: colors.primary }
                         }
                         // Top-Right Bracket
                         Item {
                             anchors.top: parent.top; anchors.right: parent.right
                             width: 8; height: 8
-                            Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 8; height: 1; color: Colors.primary }
-                            Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 1; height: 8; color: Colors.primary }
+                            Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 8; height: 1; color: colors.primary }
+                            Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 1; height: 8; color: colors.primary }
                         }
                         // Bottom-Left Bracket
                         Item {
                             anchors.bottom: parent.bottom; anchors.left: parent.left
                             width: 8; height: 8
-                            Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 8; height: 1; color: Colors.primary }
-                            Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; height: 8; color: Colors.primary }
+                            Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 8; height: 1; color: colors.primary }
+                            Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; height: 8; color: colors.primary }
                         }
                         // Bottom-Right Bracket
                         Item {
                             anchors.bottom: parent.bottom; anchors.right: parent.right
                             width: 8; height: 8
-                            Rectangle { anchors.bottom: parent.bottom; anchors.right: parent.right; width: 8; height: 1; color: Colors.primary }
-                            Rectangle { anchors.bottom: parent.bottom; anchors.right: parent.right; width: 1; height: 8; color: Colors.primary }
+                            Rectangle { anchors.bottom: parent.bottom; anchors.right: parent.right; width: 8; height: 1; color: colors.primary }
+                            Rectangle { anchors.bottom: parent.bottom; anchors.right: parent.right; width: 1; height: 8; color: colors.primary }
                         }
                     }
 
@@ -811,7 +814,7 @@ Item {
                                 && Number(root.media.audioBeat || 0) > 0.05
                             animated: root.isTargetVisible && audioLive
                             duration: 80
-                            bezier: Theme.curveExpressiveFastEffects
+                            bezier: theme.curveExpressiveFastEffects
                             target: audioLive && root.isTargetVisible
                                 ? (1.0 + Math.min(mediaCard.isCyberpunk ? 0.04 : 0.12,
                                                  Number(root.media.audioBeat || 0) * (mediaCard.isCyberpunk ? 0.04 : 0.10)))
@@ -832,13 +835,13 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: mediaCard.isCircularCover ? width / 2 : 0
-                            color: mediaCard.isCyberpunk ? Qt.rgba(0.04, 0.04, 0.08, 0.95) : Colors.primaryContainer
+                            color: mediaCard.isCyberpunk ? Qt.rgba(0.04, 0.04, 0.08, 0.95) : colors.primaryContainer
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: "music_note"
                                 size: mediaCard.isCircularCover ? 32 : 36
-                                color: mediaCard.isCyberpunk ? Colors.primary : Colors.onPrimaryContainer
+                                color: mediaCard.isCyberpunk ? colors.primary : colors.onPrimaryContainer
                             }
                         }
 
@@ -846,7 +849,7 @@ Item {
                         Item {
                             anchors.fill: parent
                             visible: root.media.artUrl.length > 0 && dashCoverImg.status === Image.Ready
-                            rotation: (typeof Theme !== "undefined" && !Theme.mediaVinylSpin) ? 0 : (coverPacer.phase * 360)
+                            rotation: (!theme.mediaVinylSpin) ? 0 : (coverPacer.phase * 360)
 
                             Item {
                                 anchors.centerIn: parent
@@ -855,7 +858,7 @@ Item {
 
                                 MotionPacer {
                                     id: coverPacer
-                                    running: (typeof Theme !== "undefined" ? Theme.mediaVinylSpin : true) && root.isTargetVisible && root.media.isPlaying
+                                    running: (true ? theme.mediaVinylSpin : true) && root.isTargetVisible && root.media.isPlaying
                                     period: 22000
                                 }
 
@@ -866,8 +869,8 @@ Item {
                                     fillMode: Image.PreserveAspectCrop
                                     // Serve the cover at the shared artwork budget, not at
                                     // whatever resolution the provider gave us.
-                                    sourceSize.width: Theme.mediaArtPreviewEdge
-                                    sourceSize.height: Theme.mediaArtPreviewEdge
+                                    sourceSize.width: theme.mediaArtPreviewEdge
+                                    sourceSize.height: theme.mediaArtPreviewEdge
                                 }
                             }
 
@@ -883,7 +886,7 @@ Item {
                             anchors.fill: parent
                             radius: mediaCard.isCircularCover ? width / 2 : 0
                             color: "transparent"
-                            border.color: mediaCard.isCyberpunk ? Colors.primary : Qt.rgba(1, 1, 1, 0.15)
+                            border.color: mediaCard.isCyberpunk ? colors.primary : Qt.rgba(1, 1, 1, 0.15)
                             border.width: 1
                         }
                     }
@@ -903,12 +906,12 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: parent.width - 16
                     text: root.media.title || "No Media Playing"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
-                    color: Colors.onSurface
+                    color: colors.onSurface
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -921,12 +924,12 @@ Item {
                     Layout.preferredWidth: parent.width - 16
                     visible: (root.media !== null) && root.media.album && root.media.album.length > 0
                     text: (root.media !== null) ? (root.media.album || "") : ""
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
                     font.weight: Font.Medium
-                    color: Colors.onSurfaceVariant
+                    color: colors.onSurfaceVariant
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -941,11 +944,11 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: parent.width - 16
                     text: root.media.artist || "Unknown Artist"
-                    font.family: Theme.fontFamily
+                    font.family: theme.fontFamily
                     font.pixelSize: 11
-                    color: Qt.alpha(Colors.onSurfaceVariant, 0.75)
+                    color: Qt.alpha(colors.onSurfaceVariant, 0.75)
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -974,8 +977,8 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         height: 3
-                        color: Qt.alpha(Colors.primary, 0.15)
-                        border.color: Qt.alpha(Colors.primary, 0.30)
+                        color: Qt.alpha(colors.primary, 0.15)
+                        border.color: Qt.alpha(colors.primary, 0.30)
                         border.width: 1
                     }
 
@@ -985,7 +988,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 3
                         width: Math.max(0, Math.min(parent.width, parent.width * cyberProgressBar.effectiveProgress))
-                        color: Colors.primary
+                        color: colors.primary
                     }
 
                     // Playhead Indicator (Magenta tick)
@@ -995,7 +998,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 3
                         height: 9
-                        color: Colors.secondary
+                        color: colors.secondary
                         opacity: ((root.media !== null) && root.media.canSeek) ? 1.0 : 0.60
                     }
 

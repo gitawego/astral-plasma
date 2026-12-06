@@ -4,6 +4,7 @@ import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/theme"
 import QtQuick
 import QtQuick.Layouts
+import Astral.Kernel.Host 1.0
 
 /**
  * Settings surface for on-device and cloud speech-to-text voice dictation.
@@ -68,18 +69,18 @@ SettingsPage {
     readonly property var voiceVocabulary: testMode ? testVoiceVocabulary : ((typeof Config !== "undefined" && Config.voiceVocabulary) ? Config.voiceVocabulary : [])
     readonly property int voiceSilenceHangoverMs: testMode ? testVoiceSilenceHangoverMs : ((typeof Config !== "undefined" && Config.voiceSilenceHangoverMs) ? Config.voiceSilenceHangoverMs : 2000)
     readonly property int voiceMaxUtteranceSeconds: testMode ? testVoiceMaxUtteranceSeconds : ((typeof Config !== "undefined" && Config.voiceMaxUtteranceSeconds) ? Config.voiceMaxUtteranceSeconds : 30)
-    readonly property var voiceStatus: testMode ? testVoiceStatus : ((typeof AssistantService !== "undefined") ? AssistantService.voiceStatus : null)
+    readonly property var voiceStatus: testMode ? testVoiceStatus : ((typeof AssistantPort !== "undefined") ? AssistantPort.voiceStatus : null)
     readonly property bool voiceStatusCurrent: voiceStatus !== null && (!voiceStatus.engine || voiceStatus.engine === root.voiceEngine)
     readonly property bool voiceEngineAvailable: voiceStatusCurrent && voiceStatus.engine_available === true
     readonly property bool voiceModelPresent: voiceStatusCurrent && (!voiceStatus.model || voiceStatus.model === root.voiceModel) && voiceStatus.model_present === true
     readonly property bool voiceReady: voiceStatusCurrent && voiceStatus.setup_complete === true
-    readonly property real voiceModelInstallProgress: testMode ? testVoiceModelInstallProgress : ((typeof AssistantService !== "undefined") ? (AssistantService.voiceModelInstallProgress || 0) : 0)
-    readonly property bool voiceModelInstalling: testMode ? testVoiceModelInstalling : ((typeof AssistantService !== "undefined") ? (AssistantService.voiceModelInstalling === true) : false)
+    readonly property real voiceModelInstallProgress: testMode ? testVoiceModelInstallProgress : ((typeof AssistantPort !== "undefined") ? (AssistantPort.voiceModelInstallProgress || 0) : 0)
+    readonly property bool voiceModelInstalling: testMode ? testVoiceModelInstalling : ((typeof AssistantPort !== "undefined") ? (AssistantPort.voiceModelInstalling === true) : false)
     readonly property bool voiceVadModelPresent: testMode ? testVoiceVadModelPresent : ((voiceStatus !== null && voiceStatus.vad_model_present === true))
-    readonly property bool voiceVadInstalling: testMode ? testVoiceVadInstalling : ((typeof AssistantService !== "undefined") ? (AssistantService.voiceVadInstalling === true) : false)
-    readonly property real voiceVadInstallProgress: testMode ? testVoiceVadInstallProgress : ((typeof AssistantService !== "undefined") ? (AssistantService.voiceVadInstallProgress || 0) : 0)
-    readonly property var voiceMicCheckResult: testMode ? testVoiceMicCheckResult : ((typeof AssistantService !== "undefined") ? AssistantService.voiceMicCheckResult : null)
-    readonly property bool voiceMicChecking: testMode ? testVoiceMicChecking : ((typeof AssistantService !== "undefined") ? (AssistantService.voiceMicChecking === true) : false)
+    readonly property bool voiceVadInstalling: testMode ? testVoiceVadInstalling : ((typeof AssistantPort !== "undefined") ? (AssistantPort.voiceVadInstalling === true) : false)
+    readonly property real voiceVadInstallProgress: testMode ? testVoiceVadInstallProgress : ((typeof AssistantPort !== "undefined") ? (AssistantPort.voiceVadInstallProgress || 0) : 0)
+    readonly property var voiceMicCheckResult: testMode ? testVoiceMicCheckResult : ((typeof AssistantPort !== "undefined") ? AssistantPort.voiceMicCheckResult : null)
+    readonly property bool voiceMicChecking: testMode ? testVoiceMicChecking : ((typeof AssistantPort !== "undefined") ? (AssistantPort.voiceMicChecking === true) : false)
     readonly property string voiceMicCheckSummary: {
         if (voiceMicChecking)
             return "Listening… speak normally";
@@ -214,9 +215,9 @@ SettingsPage {
                 testVoiceModel = "nova-3";
         } else if (typeof Config !== "undefined") {
             Config.setVoiceEngine(id);
-            if (typeof AssistantService !== "undefined") {
+            if (typeof AssistantPort !== "undefined") {
                 const targetModel = (id === "sherpa-onnx") ? "sherpa-sensevoice-small" : (id === "deepgram" ? "nova-3" : "ggml-small");
-                AssistantService.refreshVoiceStatus(id, targetModel);
+                AssistantPort.refreshVoiceStatus(id, targetModel);
             }
         }
     }
@@ -299,32 +300,32 @@ SettingsPage {
     }
 
     function installVoiceModel() {
-        if (!testMode && typeof AssistantService !== "undefined")
-            AssistantService.installVoiceModel(root.voiceModel);
+        if (!testMode && typeof AssistantPort !== "undefined")
+            AssistantPort.installVoiceModel(root.voiceModel);
 
     }
 
     function removeVoiceModel() {
-        if (!testMode && typeof AssistantService !== "undefined")
-            AssistantService.removeVoiceModel(root.voiceModel);
+        if (!testMode && typeof AssistantPort !== "undefined")
+            AssistantPort.removeVoiceModel(root.voiceModel);
 
     }
 
     function installVoiceVadModel() {
-        if (!testMode && typeof AssistantService !== "undefined")
-            AssistantService.installVoiceVadModel();
+        if (!testMode && typeof AssistantPort !== "undefined")
+            AssistantPort.installVoiceVadModel();
 
     }
 
     function runMicCheck() {
-        if (!testMode && typeof AssistantService !== "undefined")
-            AssistantService.runMicCheck();
+        if (!testMode && typeof AssistantPort !== "undefined")
+            AssistantPort.runMicCheck();
 
     }
 
     function refreshVoiceStatus() {
-        if (!testMode && typeof AssistantService !== "undefined")
-            AssistantService.refreshVoiceStatus(root.voiceEngine, root.voiceModel);
+        if (!testMode && typeof AssistantPort !== "undefined")
+            AssistantPort.refreshVoiceStatus(root.voiceEngine, root.voiceModel);
 
     }
 

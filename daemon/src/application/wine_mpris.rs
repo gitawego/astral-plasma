@@ -13,7 +13,8 @@ use crate::domain::wine_media::WineMediaInfo;
 use crate::infrastructure::media::registry::WinePlayerRegistry;
 
 /// The bridge holder shared with the supervisor: `None` until it attaches.
-pub type WineMprisSlot = std::sync::Arc<std::sync::RwLock<Option<std::sync::Arc<WineMprisService>>>>;
+pub type WineMprisSlot =
+    std::sync::Arc<std::sync::RwLock<Option<std::sync::Arc<WineMprisService>>>>;
 
 /// The bus name the Wine player is published under.
 pub const WINE_MPRIS_BUS_NAME: &str = "org.mpris.MediaPlayer2.cloudmusic";
@@ -61,7 +62,12 @@ impl WineMprisRoot {
 
     async fn raise(&self) {
         let _ = tokio::process::Command::new("qdbus6")
-            .args(["org.kde.KWin", "/WindowsRunner", "org.kde.krunner1.Match", ""])
+            .args([
+                "org.kde.KWin",
+                "/WindowsRunner",
+                "org.kde.krunner1.Match",
+                "",
+            ])
             .output()
             .await;
     }
@@ -139,7 +145,10 @@ async fn describe_caller(sender: Option<&zbus::names::UniqueName<'_>>) -> String
 }
 
 async fn log_mpris_call(method: &str, sender: Option<&zbus::names::UniqueName<'_>>) {
-    eprintln!("[mpris] {method} requested by {}", describe_caller(sender).await);
+    eprintln!(
+        "[mpris] {method} requested by {}",
+        describe_caller(sender).await
+    );
 }
 
 #[derive(Clone)]
@@ -167,13 +176,20 @@ impl WineMprisPlayer {
         let mut map = HashMap::new();
 
         let track_path_suffix = if !st.track_id.is_empty() {
-            let clean: String = st.track_id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            let clean: String = st
+                .track_id
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
             clean
         } else {
             format!("track_{}", st.seq)
         };
 
-        if let Ok(track_id) = ObjectPath::try_from(format!("/org/mpris/MediaPlayer2/Track/{}", track_path_suffix)) {
+        if let Ok(track_id) = ObjectPath::try_from(format!(
+            "/org/mpris/MediaPlayer2/Track/{}",
+            track_path_suffix
+        )) {
             if let Ok(val) = Value::from(track_id).try_into_owned() {
                 map.insert("mpris:trackid".to_string(), val);
             }
@@ -258,11 +274,18 @@ impl WineMprisPlayer {
     }
 
     async fn next(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
-        eprintln!("[mpris] Next requested by {}", describe_caller(header.sender()).await);
+        eprintln!(
+            "[mpris] Next requested by {}",
+            describe_caller(header.sender()).await
+        );
         let (player_id, _is_playing) = {
             let mut st = self.state.lock().await;
             st.position_micros = 0;
-            st.last_play_instant = if st.is_playing { Some(Instant::now()) } else { None };
+            st.last_play_instant = if st.is_playing {
+                Some(Instant::now())
+            } else {
+                None
+            };
             (st.player_id.clone(), st.is_playing)
         };
         let reg = WinePlayerRegistry::new();
@@ -271,11 +294,18 @@ impl WineMprisPlayer {
     }
 
     async fn previous(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
-        eprintln!("[mpris] Previous requested by {}", describe_caller(header.sender()).await);
+        eprintln!(
+            "[mpris] Previous requested by {}",
+            describe_caller(header.sender()).await
+        );
         let (player_id, _is_playing) = {
             let mut st = self.state.lock().await;
             st.position_micros = 0;
-            st.last_play_instant = if st.is_playing { Some(Instant::now()) } else { None };
+            st.last_play_instant = if st.is_playing {
+                Some(Instant::now())
+            } else {
+                None
+            };
             (st.player_id.clone(), st.is_playing)
         };
         let reg = WinePlayerRegistry::new();
@@ -402,10 +432,9 @@ impl WineMprisService {
             )
             .await?;
         if reply != zbus::fdo::RequestNameReply::PrimaryOwner {
-            return Err(format!(
-                "could not become the owner of {WINE_MPRIS_BUS_NAME}: {reply:?}"
-            )
-            .into());
+            return Err(
+                format!("could not become the owner of {WINE_MPRIS_BUS_NAME}: {reply:?}").into(),
+            );
         }
 
         Ok(Self {
@@ -520,7 +549,8 @@ impl WineMprisService {
                         let reg = WinePlayerRegistry::new();
                         let ad = reg.find_adapter(&pid, "");
                         ad.resolve_metadata(&target_t, &target_a)
-                    }).await;
+                    })
+                    .await;
 
                     if let Ok(meta) = meta_res {
                         let mut changed = false;
@@ -543,7 +573,9 @@ impl WineMprisService {
                         }
 
                         if changed {
-                            if let Ok(emitter) = SignalEmitter::new(&conn, "/org/mpris/MediaPlayer2") {
+                            if let Ok(emitter) =
+                                SignalEmitter::new(&conn, "/org/mpris/MediaPlayer2")
+                            {
                                 let _ = player.metadata_changed(&emitter).await;
                             }
                             let st = state.lock().await;
@@ -620,7 +652,6 @@ impl WineMprisService {
     }
 }
 
-
 /// Pauses any other MPRIS player currently in the Playing state on the session bus.
 pub async fn pause_other_mpris_players() {
     let out = match tokio::process::Command::new("busctl")
@@ -635,7 +666,9 @@ pub async fn pause_other_mpris_players() {
     for line in text.lines() {
         let trimmed = line.trim();
         if let Some(first) = trimmed.split_whitespace().next() {
-            if first.starts_with("org.mpris.MediaPlayer2.") && first != "org.mpris.MediaPlayer2.cloudmusic" {
+            if first.starts_with("org.mpris.MediaPlayer2.")
+                && first != "org.mpris.MediaPlayer2.cloudmusic"
+            {
                 if let Ok(prop) = tokio::process::Command::new("busctl")
                     .args([
                         "--user",
@@ -651,7 +684,11 @@ pub async fn pause_other_mpris_players() {
                     let val = String::from_utf8_lossy(&prop.stdout);
                     if val.contains("Playing") {
                         let _ = tokio::process::Command::new("qdbus6")
-                            .args([first, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player.Pause"])
+                            .args([
+                                first,
+                                "/org/mpris/MediaPlayer2",
+                                "org.mpris.MediaPlayer2.Player.Pause",
+                            ])
                             .output()
                             .await;
                     }
@@ -661,10 +698,10 @@ pub async fn pause_other_mpris_players() {
     }
 }
 
-use std::path::{Path, PathBuf};
-use crate::infrastructure::media::netease_adapter::NetEaseAdapter;
 use crate::domain::media::WinePlayerPort;
 use crate::domain::wine_media::WineTrackMeta;
+use crate::infrastructure::media::netease_adapter::NetEaseAdapter;
+use std::path::{Path, PathBuf};
 
 /// Parses window caption and resource class across ANY Wine music app (NetEase, QQ Music, Spotify, Foobar2000, etc.).
 pub fn parse_wine_media(caption: &str, cls: &str) -> Option<WineMediaInfo> {
@@ -790,7 +827,10 @@ mod tests {
         let result = find_track_in_playing_list(base_dir, "New notes").expect("Must find track");
         assert_eq!(result.0, 194010);
         assert_eq!(result.1, "2681067724");
-        assert_eq!(result.2, "http://p3.music.126.net/SM9I8flDSW7Eps_Z7uvPZg==/109951170540389548.jpg");
+        assert_eq!(
+            result.2,
+            "http://p3.music.126.net/SM9I8flDSW7Eps_Z7uvPZg==/109951170540389548.jpg"
+        );
     }
 
     #[test]

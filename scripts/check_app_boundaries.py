@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """Enforce the app boundary: what an app may import.
 
-Spec section 6.2. The short version, and the reason this exists at all: an app that
-imports `Kernel/config` gets its **own** singleton instance (spec C.9), so every
-read is a stale copy - and an app that imports `Kernel/services` or another app can
-reach past the host contract entirely. Neither is a style issue; both produce
-surfaces that render with the wrong state or bypass the intent bus.
+Spec section 6.2. The short version: an app talks to the host through injected
+ports, not through the kernel's internals. `Kernel/config` reads bypass `ShellState`,
+`Kernel/services` reaches past the host contract, and the relative
+`Kernel/theme` / `Kernel/components` paths couple an app to the kernel's directory
+layout. The module URI `Astral.Kernel 1.0` is the supported alias for design
+primitives; theme *tokens* are injected as `ThemePort` (`design`).
 
 Rules for `modules/Astral/Apps/**`:
 
 1. `Kernel/config` is forbidden for **every** app — use the injected `shellState`
-   and `intents`. A `typeof` guard does not help: the stale copy is the problem.
+   and `intents`. A `typeof` guard does not help: the app has no such context.
 2. `Kernel/services` is forbidden for **non-official** apps, which may only use
    `Astral.AppKit`. Official embedded apps are trusted (`spec 7.1`) and may use
    the kernel's ports, because that is how a session surface reads windows.
 3. Another app's directory is forbidden — cross-app work goes through intents.
-4. `Astral.Kernel` (the module URI) is forbidden; `Astral.AppKit` is the public SDK.
+4. The relative `Kernel/theme` / `Kernel/components` imports are forbidden. Every
+   bundled app reads tokens from the injected `ThemePort` and primitives from
+   `Astral.Kernel 1.0`; `KernelTokens` backs the pure-Qt token shims the module
+   registers. `Astral.AppKit` is the public SDK.
 5. Direct `Config.` reads are forbidden, including behind `typeof` guards.
 6. Every intent an app requests in the shell (`intents.request("x")`) must have a handler
    registered in `shell.qml`. An unregistered intent is silently dropped — the same shape of
@@ -29,8 +33,8 @@ Rules for `modules/Astral/Apps/**`:
    `status`, and the transport glyph and the audio visualiser were dead for days while
    every test passed (spec C.31).
 
-Allowed: Qt*, Quickshell*, `Astral.AppKit`, `Kernel/theme`, `Kernel/components`
-(design primitives), and anything inside the app's own directory.
+Allowed: Qt*, Quickshell*, `Astral.AppKit`, `Astral.Kernel` (design primitives),
+`Kernel/services` for official apps, and anything inside the app's own directory.
 
 Usage:
     check_app_boundaries.py            # report violations, exit 1 if any
@@ -60,6 +64,7 @@ HOST = pathlib.Path("modules/Astral/Kernel/Host")
 #: Port module -> the injection property an app receives it as.
 PORTS = {
     "ShellState.qml": "shellState",
+    "ThemePort.qml": "design",
     "MediaPort.qml": "media",
     "SessionPort.qml": "session",
     "WorkspacesPort.qml": "workspaces",
@@ -219,8 +224,11 @@ def check_file(path: pathlib.Path, app_dir: pathlib.Path, official: bool) -> lis
         if match:
             target = match.group("path")
             normalised = target.replace("\\", "/")
-            if "Astral.Kernel" in normalised:
-                problems.append(f"{path}:{number}: imports the private kernel module ({target})")
+            if "Kernel/theme" in normalised or "Kernel/components" in normalised:
+                problems.append(
+                    f"{path}:{number}: imports the kernel's relative path ({target}) - "
+                    f"use the injected ThemePort and 'Astral.Kernel 1.0'"
+                )
             if "Kernel/config" in normalised:
                 problems.append(
                     f"{path}:{number}: imports {target} - use the injected shellState"

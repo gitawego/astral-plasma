@@ -64,7 +64,12 @@ fn finish(
 }
 
 fn probe_spawn(secs: u64) -> DynResult<MicCheck> {
-    let args = pw_record_args(CaptureTarget::Source, SPEECH_SAMPLE_RATE, SPEECH_CHANNELS, 32);
+    let args = pw_record_args(
+        CaptureTarget::Source,
+        SPEECH_SAMPLE_RATE,
+        SPEECH_CHANNELS,
+        32,
+    );
     let mut child = crate::infrastructure::whisper_stt_adapter::spawn_capture(&args)
         .map_err(|e| -> DynError { format!("Cannot open the microphone: {e}").into() })?;
     let mut stdout = child
@@ -105,12 +110,20 @@ fn probe_spawn(secs: u64) -> DynResult<MicCheck> {
     }
     let _ = child.kill();
     let _ = child.wait();
-    Ok(finish("pw-record", "default source".to_string(), secs, started, frames, peak, &clip_samples))
+    Ok(finish(
+        "pw-record",
+        "default source".to_string(),
+        secs,
+        started,
+        frames,
+        peak,
+        &clip_samples,
+    ))
 }
 
 fn probe_native(secs: u64) -> DynResult<MicCheck> {
     use crate::infrastructure::whisper_stt_adapter::{
-        ChannelFrameRead, FrameRead, open_native_input,
+        open_native_input, ChannelFrameRead, FrameRead,
     };
     let wanted = std::env::var(INPUT_DEVICE_ENV).unwrap_or_default();
     let (stream, rx, device) = open_native_input(SPEECH_SAMPLE_RATE)?;
@@ -149,9 +162,20 @@ fn probe_native(secs: u64) -> DynResult<MicCheck> {
     let label = if wanted.trim().is_empty() {
         format!("native: {device}")
     } else {
-        format!("native: {device} (matched '{wanted}')", wanted = wanted.trim())
+        format!(
+            "native: {device} (matched '{wanted}')",
+            wanted = wanted.trim()
+        )
     };
-    Ok(finish("native", label, secs, started, frames, peak, &clip_samples))
+    Ok(finish(
+        "native",
+        label,
+        secs,
+        started,
+        frames,
+        peak,
+        &clip_samples,
+    ))
 }
 
 #[cfg(test)]
@@ -194,7 +218,11 @@ mod tests {
         std::env::remove_var(CAPTURE_BIN_ENV);
         assert_eq!(report.backend, "pw-record");
         assert!(report.frames > 40, "two seconds must yield frames");
-        assert!(report.peak_rms > 0.05, "tone peak must register: {}", report.peak_rms);
+        assert!(
+            report.peak_rms > 0.05,
+            "tone peak must register: {}",
+            report.peak_rms
+        );
         assert_eq!(report.verdict, crate::domain::voice::MicVerdict::Ok);
     }
 
@@ -227,6 +255,10 @@ mod tests {
         let report = report.unwrap();
         std::env::remove_var(CAPTURE_BIN_ENV);
         assert_eq!(report.verdict, crate::domain::voice::MicVerdict::Silent);
-        assert!(report.advice.contains("Unmute") || report.advice.contains("muted") || report.advice.contains("nothing"));
+        assert!(
+            report.advice.contains("Unmute")
+                || report.advice.contains("muted")
+                || report.advice.contains("nothing")
+        );
     }
 }

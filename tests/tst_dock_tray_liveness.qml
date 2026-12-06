@@ -119,11 +119,11 @@ Item {
         // The dock renders every tray item the daemon pushes - no hidden status
         // filter, no silent cap - so an icon that is running is an icon visible.
         assert(
-            dockSource.indexOf("model: WindowService.tray") >= 0,
+            dockSource.indexOf("model: WindowPort.tray") >= 0,
             "the dock tray must be driven by the pushed tray list"
         );
         assert(
-            dockSource.indexOf("visible: WindowService.tray.length > 0") >= 0,
+            dockSource.indexOf("visible: WindowPort.tray.length > 0") >= 0,
             "the tray must render whenever the daemon reports items"
         );
         assert(

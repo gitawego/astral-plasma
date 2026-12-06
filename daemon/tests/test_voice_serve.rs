@@ -27,7 +27,11 @@ fn daemon_bin() -> PathBuf {
         dir.pop();
     }
     let candidate = dir.join("astral-plasma");
-    assert!(candidate.is_file(), "daemon binary not found at {}", candidate.display());
+    assert!(
+        candidate.is_file(),
+        "daemon binary not found at {}",
+        candidate.display()
+    );
     candidate
 }
 
@@ -46,9 +50,13 @@ fn write_script(path: &std::path::Path, body: &str) {
 fn serve_request(sock: &std::path::Path, language: &str, model: &str, wav: &[u8]) -> String {
     let mut stream = UnixStream::connect(sock).expect("connect to voice serve");
     let header = serde_json::json!({"language": language, "model": model, "duration_ms": 100});
-    stream.write_all(header.to_string().as_bytes()).expect("header");
+    stream
+        .write_all(header.to_string().as_bytes())
+        .expect("header");
     stream.write_all(b"\n").expect("newline");
-    stream.write_all(&(wav.len() as u64).to_le_bytes()).expect("len");
+    stream
+        .write_all(&(wav.len() as u64).to_le_bytes())
+        .expect("len");
     stream.write_all(wav).expect("wav");
     stream.flush().expect("flush");
     let mut reader = BufReader::new(stream);
@@ -128,15 +136,27 @@ PY
         w.extend_from_slice(&[0u8; 320]);
         w
     };
-    assert_eq!(serve_request(&sock, "en", "ggml-tiny", &wav), "served transcript");
-    assert_eq!(serve_request(&sock, "fr", "ggml-tiny", &wav), "served transcript");
+    assert_eq!(
+        serve_request(&sock, "en", "ggml-tiny", &wav),
+        "served transcript"
+    );
+    assert_eq!(
+        serve_request(&sock, "fr", "ggml-tiny", &wav),
+        "served transcript"
+    );
 
     // One backend for both languages: the model was loaded once, not per request.
     let log = std::fs::read_to_string(&hits).unwrap_or_default();
-    assert_eq!(log.lines().filter(|l| l.starts_with("model=")).count(), 1,
-        "the backend must start once per model, not per request: {log}");
-    assert_eq!(log.lines().filter(|l| *l == "hit lang=").count(), 2,
-        "both requests must reach the same backend: {log}");
+    assert_eq!(
+        log.lines().filter(|l| l.starts_with("model=")).count(),
+        1,
+        "the backend must start once per model, not per request: {log}"
+    );
+    assert_eq!(
+        log.lines().filter(|l| *l == "hit lang=").count(),
+        2,
+        "both requests must reach the same backend: {log}"
+    );
 
     // Idle shutdown was configured at 30 s; kill here rather than waiting.
     serve.kill().expect("kill serve");
@@ -209,7 +229,10 @@ fn serve_rejects_a_missing_model_honestly() {
     stream.flush().unwrap();
     let mut buf = Vec::new();
     stream.read_to_end(&mut buf).unwrap();
-    assert!(buf.is_empty(), "a missing model must produce no text, not invented text");
+    assert!(
+        buf.is_empty(),
+        "a missing model must produce no text, not invented text"
+    );
     serve.kill().expect("kill");
     let _ = serve.wait();
 }

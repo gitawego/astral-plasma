@@ -37,7 +37,10 @@ pub fn parse_pi_version(version_output: &str) -> Option<String> {
     let version = token.trim_matches(|c| c == '.' || c == '-');
     let numbers = version.split('-').next().unwrap_or("");
     let parts: Vec<&str> = numbers.split('.').collect();
-    let numeric = parts.len() >= 2 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
+    let numeric = parts.len() >= 2
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
     numeric.then(|| version.to_string())
 }
 
@@ -300,8 +303,11 @@ mod tests {
     use super::*;
 
     fn temp_settings(name: &str, contents: &str) -> PathBuf {
-        let path = std::env::temp_dir()
-            .join(format!("astral-pi-settings-{}-{}.json", std::process::id(), name));
+        let path = std::env::temp_dir().join(format!(
+            "astral-pi-settings-{}-{}.json",
+            std::process::id(),
+            name
+        ));
         std::fs::write(&path, contents).expect("write temp settings");
         path
     }
@@ -317,23 +323,37 @@ mod tests {
 
     #[test]
     fn test_pi_package_matching_is_exact() {
-        let exact = temp_settings("exact", r#"{"packages":["npm:pi-web-access","npm:pi-subagents"]}"#);
-        assert!(PiPackages::from_settings(&exact).subagents,
-            "npm:pi-subagents must be recognised");
+        let exact = temp_settings(
+            "exact",
+            r#"{"packages":["npm:pi-web-access","npm:pi-subagents"]}"#,
+        );
+        assert!(
+            PiPackages::from_settings(&exact).subagents,
+            "npm:pi-subagents must be recognised"
+        );
         std::fs::remove_file(&exact).ok();
 
-        let trap = temp_settings("trap", r#"{"packages":["npm:pi-subagents-extra","not-a-package"]}"#);
-        assert!(!PiPackages::from_settings(&trap).subagents,
-            "a lookalike package name must not satisfy the pi-subagents requirement");
+        let trap = temp_settings(
+            "trap",
+            r#"{"packages":["npm:pi-subagents-extra","not-a-package"]}"#,
+        );
+        assert!(
+            !PiPackages::from_settings(&trap).subagents,
+            "a lookalike package name must not satisfy the pi-subagents requirement"
+        );
         std::fs::remove_file(&trap).ok();
 
         let broken = temp_settings("broken", "{not json");
-        assert!(!PiPackages::from_settings(&broken).subagents,
-            "malformed settings must not panic or report packages");
+        assert!(
+            !PiPackages::from_settings(&broken).subagents,
+            "malformed settings must not panic or report packages"
+        );
         std::fs::remove_file(&broken).ok();
 
-        assert!(!PiPackages::from_settings(Path::new("/nonexistent/settings.json")).subagents,
-            "missing settings file must not panic");
+        assert!(
+            !PiPackages::from_settings(Path::new("/nonexistent/settings.json")).subagents,
+            "missing settings file must not panic"
+        );
     }
 
     #[test]
@@ -348,21 +368,30 @@ mod tests {
                     "check_pi_packages must reflect live settings.json when present"
                 );
             } else {
-                assert!(!packages.subagents, "Missing settings must report no packages configured");
+                assert!(
+                    !packages.subagents,
+                    "Missing settings must report no packages configured"
+                );
             }
         }
     }
 
     #[test]
     fn test_pi_supports_mcp_probes_builtin_cli() {
-        assert!(!RuntimeProvisioner::pi_supports_mcp(None),
-            "no pi binary means no MCP support");
-        assert!(!RuntimeProvisioner::pi_supports_mcp(Some(Path::new("/nonexistent/pi"))),
-            "a missing binary must report no MCP support");
+        assert!(
+            !RuntimeProvisioner::pi_supports_mcp(None),
+            "no pi binary means no MCP support"
+        );
+        assert!(
+            !RuntimeProvisioner::pi_supports_mcp(Some(Path::new("/nonexistent/pi"))),
+            "a missing binary must report no MCP support"
+        );
         let pi = RuntimeProvisioner::locate_pi();
         if let Some(ref pi_path) = pi {
-            assert!(RuntimeProvisioner::pi_supports_mcp(Some(pi_path.as_path())),
-                "pi ships built-in MCP: `pi mcp --help` must succeed when pi is installed");
+            assert!(
+                RuntimeProvisioner::pi_supports_mcp(Some(pi_path.as_path())),
+                "pi ships built-in MCP: `pi mcp --help` must succeed when pi is installed"
+            );
         }
     }
 }

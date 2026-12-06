@@ -4,6 +4,7 @@ import "../modules/Astral/Kernel/theme"
 import "../modules/Astral/Kernel/config"
 import "../menus"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -92,7 +93,7 @@ Item {
             isDangerous: true
             onClicked: {
                 if (menuCard.targetApp && menuCard.targetApp.id) {
-                    WindowService.closeWindow(menuCard.targetApp.id);
+                    WindowPort.closeWindow(menuCard.targetApp.id);
                 }
                 root.hide();
             }
@@ -104,7 +105,7 @@ Item {
             materialIcon: "play_arrow"
             onClicked: {
                 if (menuCard.targetApp) {
-                    WindowService.launchApp(menuCard.targetApp.desktopFile || menuCard.targetApp.appId);
+                    WindowPort.launchApp(menuCard.targetApp.desktopFile || menuCard.targetApp.appId);
                 }
                 root.hide();
             }

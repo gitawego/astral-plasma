@@ -4,9 +4,7 @@
 //! fake tool that speaks the same CLI contract, so the daemon's switching and
 //! record handling are verified without network access or a published release.
 
-use astral_plasma::application::appimage_service::{
-    apply_update, check_update, AppImagePaths,
-};
+use astral_plasma::application::appimage_service::{apply_update, check_update, AppImagePaths};
 use astral_plasma::application::update_service::{UpdatePaths, UpdateService};
 use astral_plasma::domain::install_record::{InstallMethod, InstallRecord};
 use astral_plasma::domain::update_state::{AppImageUpdateState, UpdateState, STATE_SCHEMA};
@@ -64,7 +62,10 @@ fn installed_fixture(root: &Path) -> (AppImagePaths, PathBuf, PathBuf) {
     let old_payload = paths.app_dir.join("0.1.3");
     fs::create_dir_all(old_payload.join("usr/bin")).unwrap();
     write_executable(&old_payload.join("AppRun"), "#!/bin/sh\nexit 0\n");
-    write_executable(&old_payload.join("usr/bin/astral-plasma"), "#!/bin/sh\nexit 0\n");
+    write_executable(
+        &old_payload.join("usr/bin/astral-plasma"),
+        "#!/bin/sh\nexit 0\n",
+    );
     fs::write(old_payload.join("version"), "0.1.3\n").unwrap();
 
     fs::create_dir_all(&paths.app_dir).unwrap();
@@ -160,17 +161,19 @@ fn update_service_exposes_the_appimage_candidate_and_applies_it() {
     assert_eq!(status.install_method, "appimage");
     assert!(status.can_apply);
     assert_eq!(
-        status.candidate.as_ref().map(|candidate| candidate.version.as_str()),
+        status
+            .candidate
+            .as_ref()
+            .map(|candidate| candidate.version.as_str()),
         Some("0.2.0")
     );
 
     let outcome = service.apply(|| true).unwrap();
     assert_eq!(outcome.version, "0.2.0");
     assert!(outcome.restart_requested);
-    let restart = astral_plasma::domain::update_state::RestartRequest::read(
-        &update_paths.restart_path,
-    )
-    .unwrap();
+    let restart =
+        astral_plasma::domain::update_state::RestartRequest::read(&update_paths.restart_path)
+            .unwrap();
     assert!(restart.already_in_place);
     assert_eq!(restart.target_version, "0.2.0");
     assert_eq!(

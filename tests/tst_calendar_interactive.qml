@@ -137,10 +137,10 @@ Item {
         assert(/onClicked:\s*calWidget\.openDateForCell\(index\)/.test(dashSrc),
             "calendar click must route through calWidget.openDateForCell(index)");
         assert(/Accessible\.name/.test(dashSrc), "calendar cells must expose an Accessible.name");
-        assert(/Theme\.animExpressiveFastEffects/.test(dashSrc),
-            "calendar hover halo must use Theme.animExpressiveFastEffects (no hardcoded durations)");
-        assert(/Theme\.curveExpressiveFastEffects/.test(dashSrc),
-            "calendar hover halo must use Theme.curveExpressiveFastEffects");
+        assert(/theme\.animExpressiveFastEffects/.test(dashSrc),
+            "calendar hover halo must use theme.animExpressiveFastEffects (no hardcoded durations)");
+        assert(/theme\.curveExpressiveFastEffects/.test(dashSrc),
+            "calendar hover halo must use theme.curveExpressiveFastEffects");
         assert(/root\.session\.openCalendar\(iso\)/.test(dashSrc),
             "calendar click must call root.session.openCalendar(iso)");
 

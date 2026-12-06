@@ -5,6 +5,7 @@ import "../modules/Astral/Kernel/theme"
 import "../modules/Astral/Kernel/components"
 import "../modules/Astral/Kernel/config"
 import "../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 /// Dedicated download manager: a real desktop window, not a drawer.
 ///
@@ -52,7 +53,7 @@ FloatingWindow {
 
     /// Opens the window with the engine-settings panel showing (IPC / tests).
     function openSettings() {
-        if (downloads) downloads.settingsOpen = true;
+        if (downloadsLoader.item) downloadsLoader.item.settingsOpen = true;
     }
 
     /// Brings an already-open window back to the foreground.
@@ -63,9 +64,9 @@ FloatingWindow {
     /// the title and that app id so a browser tab named "Astral Downloads"
     /// can never be activated by mistake.
     function raiseWindow() {
-        if (typeof WindowService === "undefined" || !WindowService) return;
-        if (typeof WindowService.activateWindowByTitle === "function") {
-            WindowService.activateWindowByTitle(root.title);
+        if (typeof WindowPort.activateWindowByTitle !== "function") return;
+        if (typeof WindowPort.activateWindowByTitle === "function") {
+            WindowPort.activateWindowByTitle(root.title);
         }
     }
 
@@ -79,9 +80,9 @@ FloatingWindow {
     // A closed window reopens on the task list, not on whatever sub-sheet was
     // left open the last time.
     onVisibleChanged: {
-        if (!visible && downloads) {
-            downloads.settingsOpen = false;
-            downloads.addDialogOpen = false;
+        if (!visible && downloadsLoader.item) {
+            downloadsLoader.item.settingsOpen = false;
+            downloadsLoader.item.addDialogOpen = false;
         }
     }
 
@@ -107,6 +108,7 @@ FloatingWindow {
         // The downloads UI is an app: the window instantiates the shell-declared component,
         // so it shares the shell's kernel registration and palette (spec C.18).
         Loader {
+            id: downloadsLoader
             anchors.fill: parent
             sourceComponent: root.appComponent
 

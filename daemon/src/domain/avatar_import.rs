@@ -66,7 +66,11 @@ pub fn import_target_path(src: &str, kind: &str, base_dir: &str) -> String {
         return s;
     }
     let base = normalize_local_path(base_dir);
-    format!("{}/{kind}-avatar{}", base.trim_end_matches('/'), path_extension(&s))
+    format!(
+        "{}/{kind}-avatar{}",
+        base.trim_end_matches('/'),
+        path_extension(&s)
+    )
 }
 
 /// True only for files this feature generated: `<kind>-avatar[.ext]`
@@ -126,7 +130,9 @@ pub enum ForgetPlan {
 /// anything else is rejected before it can reach the filesystem.
 pub fn plan_import(src: &str, kind: &str, base_dir: &str) -> Result<ImportPlan, String> {
     if !AVATAR_KINDS.contains(&kind) {
-        return Err(format!("unknown avatar kind '{kind}' (expected one of {AVATAR_KINDS:?})"));
+        return Err(format!(
+            "unknown avatar kind '{kind}' (expected one of {AVATAR_KINDS:?})"
+        ));
     }
     let s = normalize_local_path(src);
     if s.is_empty() {
@@ -136,7 +142,10 @@ pub fn plan_import(src: &str, kind: &str, base_dir: &str) -> Result<ImportPlan, 
     if target == s {
         Ok(ImportPlan::Keep(s))
     } else {
-        Ok(ImportPlan::Copy { from: s, to: target })
+        Ok(ImportPlan::Copy {
+            from: s,
+            to: target,
+        })
     }
 }
 

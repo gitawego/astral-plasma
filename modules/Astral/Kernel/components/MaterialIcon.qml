@@ -1,6 +1,6 @@
 import QtQuick
-import "../theme"
-import "../config"
+import "../tokens"
+import "../Host"
 
 Item {
     id: root
@@ -279,7 +279,7 @@ Item {
         if (root.iconName && (root.iconName.startsWith("/") || root.iconName.startsWith("file://"))) {
             return root.iconName.startsWith("file://") ? root.iconName : ("file://" + root.iconName);
         }
-        return (root.iconName !== "" && typeof Config !== "undefined" && typeof Config.iconUrl === "function") ? Config.iconUrl(root.iconName) : "";
+        return (root.iconName !== "" && typeof KernelSettings !== "undefined" && typeof KernelSettings.iconUrl === "function") ? KernelSettings.iconUrl(root.iconName) : "";
     }
 
     // App icons go through the shared archetype renderer: full-colour art is

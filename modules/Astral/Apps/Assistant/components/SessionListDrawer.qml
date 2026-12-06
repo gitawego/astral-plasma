@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     signal sessionSelected(string sessionId)
     signal newSessionRequested()
@@ -12,12 +19,12 @@ Rectangle {
 
     implicitWidth: 280
     radius: 0
-    color: Colors.isDarkMode ? Qt.rgba(0.02, 0.03, 0.06, 0.30) : Qt.rgba(0.96, 0.97, 0.99, 0.35)
+    color: colors.isDarkMode ? Qt.rgba(0.02, 0.03, 0.06, 0.30) : Qt.rgba(0.96, 0.97, 0.99, 0.35)
     border.width: 0
     clip: true
 
-    readonly property var allSessions: (typeof AssistantService !== "undefined" && AssistantContext.assistant.sessions) ? AssistantContext.assistant.sessions : []
-    readonly property string activeId: (typeof AssistantService !== "undefined") ? AssistantContext.assistant.activeSessionId : ""
+    readonly property var allSessions: (AssistantContext.assistant != null && AssistantContext.assistant.sessions) ? AssistantContext.assistant.sessions : []
+    readonly property string activeId: (AssistantContext.assistant != null) ? AssistantContext.assistant.activeSessionId : ""
 
     property string searchQuery: ""
 
@@ -59,15 +66,15 @@ Rectangle {
             MaterialIcon {
                 iconName: "history"
                 size: 20
-                color: Colors.primary
+                color: colors.primary
             }
 
             Text {
                 text: "Chat Sessions"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontTitleSmall
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontTitleSmall
                 font.weight: Font.DemiBold
-                color: Colors.m3onSurface
+                color: colors.m3onSurface
                 Layout.fillWidth: true
             }
 
@@ -78,12 +85,12 @@ Rectangle {
                 implicitWidth: newChatRow.implicitWidth + 20
                 radius: 14
                 color: newChatMouse.containsMouse 
-                    ? Qt.alpha(Colors.primary, 0.22) 
-                    : Qt.alpha(Colors.primary, 0.10)
+                    ? Qt.alpha(colors.primary, 0.22) 
+                    : Qt.alpha(colors.primary, 0.10)
                 border.width: 1
                 border.color: newChatMouse.containsMouse 
-                    ? Colors.primary 
-                    : Qt.alpha(Colors.primary, 0.35)
+                    ? colors.primary 
+                    : Qt.alpha(colors.primary, 0.35)
                 scale: newChatMouse.pressed ? 0.95 : (newChatMouse.containsMouse ? 1.03 : 1.0)
 
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
@@ -98,15 +105,15 @@ Rectangle {
                     MaterialIcon {
                         iconName: "add"
                         size: 14
-                        color: Colors.primary
+                        color: colors.primary
                     }
 
                     Text {
                         text: "New"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
-                        color: Colors.primary
+                        color: colors.primary
                     }
                 }
 
@@ -116,7 +123,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (typeof AssistantService !== "undefined") {
+                        if (AssistantContext.assistant != null) {
                             AssistantContext.assistant.createNewSession();
                         }
                         root.newSessionRequested();
@@ -131,15 +138,15 @@ Rectangle {
                 radius: 14
                 scale: closeMouse.pressed ? 0.90 : (closeMouse.containsMouse ? 1.06 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: closeMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                color: closeMouse.containsMouse ? colors.glassCardHover : "transparent"
                 border.width: closeMouse.containsMouse ? 1 : 0
-                border.color: Colors.glassBorderSpecular
+                border.color: colors.glassBorderSpecular
 
                 MaterialIcon {
                     anchors.centerIn: parent
                     iconName: "chevron_left"
                     size: 16
-                    color: closeMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant
+                    color: closeMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant
                 }
 
                 MouseArea {
@@ -159,18 +166,18 @@ Rectangle {
                     anchors.right: parent.right
                     implicitWidth: collapseTipText.implicitWidth + 14
                     implicitHeight: collapseTipText.implicitHeight + 8
-                    radius: Theme.radiusSmall
-                    color: Colors.surfaceContainerHighest
-                    border.color: Colors.outlineVariant
+                    radius: theme.radiusSmall
+                    color: colors.surfaceContainerHighest
+                    border.color: colors.outlineVariant
                     border.width: 1
 
                     Text {
                         id: collapseTipText
                         anchors.centerIn: parent
                         text: "Collapse Sidebar (Ctrl+H)"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: Colors.onSurface
+                        color: colors.onSurface
                     }
                 }
             }
@@ -181,9 +188,9 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: 32
             radius: 8
-            color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.60) : Qt.rgba(0.94, 0.95, 0.98, 0.70)
+            color: (colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.60) : Qt.rgba(0.94, 0.95, 0.98, 0.70)
             border.width: 1
-            border.color: searchInput.activeFocus ? Colors.primary : Colors.glassBorderSpecular
+            border.color: searchInput.activeFocus ? colors.primary : colors.glassBorderSpecular
 
             RowLayout {
                 anchors.fill: parent
@@ -194,24 +201,24 @@ Rectangle {
                 MaterialIcon {
                     iconName: "search"
                     size: 14
-                    color: Colors.m3onSurfaceVariant
+                    color: colors.m3onSurfaceVariant
                 }
 
                 TextInput {
                     id: searchInput
                     Layout.fillWidth: true
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodySmall
-                    color: Colors.m3onSurface
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodySmall
+                    color: colors.m3onSurface
                     clip: true
                     onTextChanged: root.searchQuery = text
 
                     Text {
                         anchors.fill: parent
                         text: "Search sessions..."
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBodySmall
-                        color: Colors.m3onSurfaceVariant
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontBodySmall
+                        color: colors.m3onSurfaceVariant
                         opacity: 0.6
                         visible: !searchInput.text
                     }
@@ -229,7 +236,7 @@ Rectangle {
                         anchors.centerIn: parent
                         iconName: "close"
                         size: 12
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                     }
 
                     MouseArea {
@@ -271,16 +278,16 @@ Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             iconName: "forum"
                             size: 28
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                             opacity: 0.5
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: root.searchQuery ? "No matching sessions" : "No previous sessions yet"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 12
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                             opacity: 0.8
                         }
                     }
@@ -298,12 +305,12 @@ Rectangle {
                         readonly property bool isActive: modelData.id === root.activeId
 
                         color: isActive
-                            ? Qt.alpha(Colors.primary, 0.16)
-                            : (cardMouse.containsMouse ? Colors.glassCardHover : Colors.glassCard)
+                            ? Qt.alpha(colors.primary, 0.16)
+                            : (cardMouse.containsMouse ? colors.glassCardHover : colors.glassCard)
                         border.width: 1
                         border.color: isActive
-                            ? Qt.alpha(Colors.primary, 0.50)
-                            : Colors.glassBorderSpecular
+                            ? Qt.alpha(colors.primary, 0.50)
+                            : colors.glassBorderSpecular
 
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -315,7 +322,7 @@ Rectangle {
                             cursorShape: Qt.PointingHandCursor
                             z: 0
                             onClicked: {
-                                if (typeof AssistantService !== "undefined") {
+                                if (AssistantContext.assistant != null) {
                                     AssistantContext.assistant.loadSession(modelData.id);
                                 }
                                 root.sessionSelected(modelData.id);
@@ -334,7 +341,7 @@ Rectangle {
                                 width: 4
                                 implicitHeight: 28
                                 radius: 2
-                                color: sessionCard.isActive ? Colors.primary : "transparent"
+                                color: sessionCard.isActive ? colors.primary : "transparent"
                             }
 
                             ColumnLayout {
@@ -348,10 +355,10 @@ Rectangle {
 
                                     Text {
                                         text: modelData.title || "Untitled Chat"
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 12
                                         font.weight: sessionCard.isActive ? Font.Bold : Font.DemiBold
-                                        color: sessionCard.isActive ? Colors.primary : Colors.m3onSurface
+                                        color: sessionCard.isActive ? colors.primary : colors.m3onSurface
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -361,15 +368,15 @@ Rectangle {
                                         implicitHeight: 18
                                         implicitWidth: countText.implicitWidth + 10
                                         radius: 9
-                                        color: Qt.alpha(Colors.m3onSurface, 0.08)
+                                        color: Qt.alpha(colors.m3onSurface, 0.08)
 
                                         Text {
                                             id: countText
                                             anchors.centerIn: parent
                                             text: (modelData.message_count || 0) + " msg"
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: 9
-                                            color: Colors.m3onSurfaceVariant
+                                            color: colors.m3onSurfaceVariant
                                         }
                                     }
                                 }
@@ -377,9 +384,9 @@ Rectangle {
                                 // Preview snippet
                                 Text {
                                     text: modelData.last_preview || "No messages"
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 10
-                                    color: Colors.m3onSurfaceVariant
+                                    color: colors.m3onSurfaceVariant
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                     opacity: 0.8
@@ -388,9 +395,9 @@ Rectangle {
                                 // Timestamp
                                 Text {
                                     text: root.formatTime(modelData.updated_at)
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 9
-                                    color: Colors.m3onSurfaceVariant
+                                    color: colors.m3onSurfaceVariant
                                     opacity: 0.6
                                 }
                             }
@@ -404,9 +411,9 @@ Rectangle {
                                 radius: 13
                                 scale: delMouse.pressed ? 0.90 : (delMouse.containsMouse ? 1.08 : 1.0)
                                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                                color: delMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.18) : "transparent"
+                                color: delMouse.containsMouse ? Qt.alpha(colors.m3error, 0.18) : "transparent"
                                 border.width: delMouse.containsMouse ? 1 : 0
-                                border.color: delMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.40) : "transparent"
+                                border.color: delMouse.containsMouse ? Qt.alpha(colors.m3error, 0.40) : "transparent"
                                 opacity: (cardMouse.containsMouse || delMouse.containsMouse) ? 1.0 : 0.0
 
                                 Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -415,7 +422,7 @@ Rectangle {
                                     anchors.centerIn: parent
                                     iconName: "delete"
                                     size: 14
-                                    color: delMouse.containsMouse ? Colors.m3error : Colors.m3onSurfaceVariant
+                                    color: delMouse.containsMouse ? colors.m3error : colors.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -426,7 +433,7 @@ Rectangle {
                                     z: 10
                                     onClicked: mouse => {
                                         mouse.accepted = true;
-                                        if (typeof AssistantService !== "undefined") {
+                                        if (AssistantContext.assistant != null) {
                                             AssistantContext.assistant.deleteSession(modelData.id);
                                         }
                                     }

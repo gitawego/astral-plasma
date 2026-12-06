@@ -11,6 +11,7 @@ import "../modules/Astral/Kernel/components"
 import "../modules/Astral/Kernel/services"
 import "../dock/popouts"
 import "../notifications"
+import Astral.Kernel.Host 1.0
 
 PanelWindow {
     id: root
@@ -800,7 +801,7 @@ PanelWindow {
     // Configuration and Tokens
     readonly property real borderT: Config.borderThickness
     readonly property real filletR: (typeof Theme !== "undefined" && Theme.filletRounding !== undefined) ? Theme.filletRounding : Config.borderRounding
-    readonly property bool hasMaximizedWindow: (typeof WindowService !== "undefined" && WindowService && (WindowService.hasMaximizedWindow || WindowService.hasActiveMaximized)) ? true : false
+    readonly property bool hasMaximizedWindow: ((WindowPort.hasMaximizedWindow || WindowPort.hasActiveMaximized)) ? true : false
     readonly property real cornerFilletR: root.filletR
     readonly property real dockW: Config.dockWidth + 6
     readonly property real iconS: Config.dockIconSize
@@ -1507,13 +1508,13 @@ PanelWindow {
     }
 
     Connections {
-        target: (typeof DownloadService !== "undefined") ? DownloadService : null
+        target: (typeof DownloadPort !== "undefined") ? DownloadPort : null
         function onDownloadFinished(gid, name) {
             // Toggle off→on so back-to-back finishes re-trigger the flash.
             downloadFlashState.showFlash = false;
             downloadFlashState.showFlash = true;
-            if (typeof NotificationService !== "undefined") {
-                NotificationService.show(
+            if (typeof NotificationPort !== "undefined") {
+                NotificationPort.show(
                     "Download finished",
                     name || gid,
                     "download",
@@ -1523,8 +1524,8 @@ PanelWindow {
             }
         }
         function onDownloadFailed(gid, name) {
-            if (typeof NotificationService !== "undefined") {
-                NotificationService.show(
+            if (typeof NotificationPort !== "undefined") {
+                NotificationPort.show(
                     "Download failed",
                     (name || gid) + " — retry from the Downloads tab",
                     "error",
@@ -1541,25 +1542,25 @@ PanelWindow {
         x: Math.max(0, root.width - width)
         y: 0
         z: 1000
-        visible: NotificationService.hasNotification
+        visible: NotificationPort.hasNotification
         onVisibleChanged: root.flushCommitPump(400)
-        summary: NotificationService.currentSummary
-        body: NotificationService.currentBody
-        appName: NotificationService.currentAppName
-        materialIcon: NotificationService.currentIcon
-        iconSource: (NotificationService.currentIcon && (NotificationService.currentIcon.indexOf("/") !== -1 || NotificationService.currentIcon.indexOf("file:") !== -1)) ? NotificationService.currentIcon : ""
-        imageSource: (NotificationService.currentImage && NotificationService.currentImage.length > 0) ? NotificationService.currentImage : ((NotificationService.currentIcon && (NotificationService.currentIcon.indexOf("/") !== -1 || NotificationService.currentIcon.indexOf("file:") !== -1)) ? NotificationService.currentIcon : "")
-        actions: NotificationService.currentActions
-        defaultAction: NotificationService.defaultAction
-        timeoutMs: NotificationService.timeoutMs
+        summary: NotificationPort.currentSummary
+        body: NotificationPort.currentBody
+        appName: NotificationPort.currentAppName
+        materialIcon: NotificationPort.currentIcon
+        iconSource: (NotificationPort.currentIcon && (NotificationPort.currentIcon.indexOf("/") !== -1 || NotificationPort.currentIcon.indexOf("file:") !== -1)) ? NotificationPort.currentIcon : ""
+        imageSource: (NotificationPort.currentImage && NotificationPort.currentImage.length > 0) ? NotificationPort.currentImage : ((NotificationPort.currentIcon && (NotificationPort.currentIcon.indexOf("/") !== -1 || NotificationPort.currentIcon.indexOf("file:") !== -1)) ? NotificationPort.currentIcon : "")
+        actions: NotificationPort.currentActions
+        defaultAction: NotificationPort.defaultAction
+        timeoutMs: NotificationPort.timeoutMs
         onDefaultActionInvoked: {
-            NotificationService.invokeDefaultAction();
+            NotificationPort.invokeDefaultAction();
         }
         onActionInvoked: action => {
-            NotificationService.invokeAction(action);
+            NotificationPort.invokeAction(action);
         }
         onClosed: {
-            NotificationService.dismiss();
+            NotificationPort.dismiss();
         }
     }
 
@@ -1583,26 +1584,26 @@ PanelWindow {
         cornerFilletR: root.cornerFilletR
         effectEnabled: (typeof Config !== "undefined" && Config.downloadsBorderEffect !== undefined)
             ? Config.downloadsBorderEffect : true
-        cornerBusy: (typeof NotificationService !== "undefined" && NotificationService.hasNotification) ? true : false
-        totalProgress: (typeof DownloadService !== "undefined") ? DownloadService.totalProgress : 0.0
-        totalCompletedBytes: (typeof DownloadService !== "undefined") ? DownloadService.totalCompletedBytes : 0
-        totalBytes: (typeof DownloadService !== "undefined") ? DownloadService.totalBytes : 0
-        totalSpeed: (typeof DownloadService !== "undefined") ? DownloadService.totalSpeed : 0
-        sessionMaxSpeed: (typeof DownloadService !== "undefined") ? DownloadService.sessionMaxSpeed : 0
-        sessionMinSpeed: (typeof DownloadService !== "undefined") ? DownloadService.sessionMinSpeed : 0
-        activeCount: (typeof DownloadService !== "undefined") ? DownloadService.activeCount : 0
-        indeterminate: (typeof DownloadService !== "undefined") ? DownloadService.indeterminate : false
-        hudText: (typeof DownloadService !== "undefined") ? DownloadService.hudText : ""
+        cornerBusy: (typeof NotificationPort !== "undefined" && NotificationPort.hasNotification) ? true : false
+        totalProgress: (typeof DownloadPort !== "undefined") ? DownloadPort.totalProgress : 0.0
+        totalCompletedBytes: (typeof DownloadPort !== "undefined") ? DownloadPort.totalCompletedBytes : 0
+        totalBytes: (typeof DownloadPort !== "undefined") ? DownloadPort.totalBytes : 0
+        totalSpeed: (typeof DownloadPort !== "undefined") ? DownloadPort.totalSpeed : 0
+        sessionMaxSpeed: (typeof DownloadPort !== "undefined") ? DownloadPort.sessionMaxSpeed : 0
+        sessionMinSpeed: (typeof DownloadPort !== "undefined") ? DownloadPort.sessionMinSpeed : 0
+        activeCount: (typeof DownloadPort !== "undefined") ? DownloadPort.activeCount : 0
+        indeterminate: (typeof DownloadPort !== "undefined") ? DownloadPort.indeterminate : false
+        hudText: (typeof DownloadPort !== "undefined") ? DownloadPort.hudText : ""
         hasError: {
-            if (typeof DownloadService === "undefined" || !DownloadService.stoppedTasks) return false;
-            const stopped = DownloadService.stoppedTasks;
+            if (typeof DownloadPort === "undefined" || !DownloadPort.stoppedTasks) return false;
+            const stopped = DownloadPort.stoppedTasks;
             for (let i = 0; i < stopped.length; i++) {
                 if (stopped[i] && (stopped[i].status === "error" || stopped[i].status === "Error")) return true;
             }
             return false;
         }
         showCompleteFlash: downloadFlashState.showFlash
-        isPaused: (typeof DownloadService !== "undefined") ? DownloadService.isPaused : false
+        isPaused: (typeof DownloadPort !== "undefined") ? DownloadPort.isPaused : false
     }
 
     // 6. LEFT DOCK CONTENT

@@ -1,5 +1,7 @@
-use astral_plasma::domain::doctor::{is_version_compatible, parse_semver, CheckStatus, DependencyCheck, DoctorReport};
 use astral_plasma::application::doctor_service::DoctorService;
+use astral_plasma::domain::doctor::{
+    is_version_compatible, parse_semver, CheckStatus, DependencyCheck, DoctorReport,
+};
 
 #[test]
 fn test_semver_parsing_standard() {
@@ -69,23 +71,23 @@ fn test_doctor_report_status_evaluation() {
 
     let report = DoctorReport::new(checks);
     assert!(report.all_required_satisfied);
-    assert!(report.summary.contains("All required dependencies are satisfied"));
+    assert!(report
+        .summary
+        .contains("All required dependencies are satisfied"));
 
     // Required fail -> overall fail
-    let checks_fail = vec![
-        DependencyCheck {
-            name: "Quickshell".to_string(),
-            category: "Core Display Engine".to_string(),
-            required: true,
-            status: CheckStatus::Fail,
-            installed: false,
-            detected_version: None,
-            required_version: Some("0.3.0".to_string()),
-            binary_path: None,
-            message: "Missing".to_string(),
-            recommendation: Some("Install quickshell".to_string()),
-        },
-    ];
+    let checks_fail = vec![DependencyCheck {
+        name: "Quickshell".to_string(),
+        category: "Core Display Engine".to_string(),
+        required: true,
+        status: CheckStatus::Fail,
+        installed: false,
+        detected_version: None,
+        required_version: Some("0.3.0".to_string()),
+        binary_path: None,
+        message: "Missing".to_string(),
+        recommendation: Some("Install quickshell".to_string()),
+    }];
 
     let report_fail = DoctorReport::new(checks_fail);
     assert!(!report_fail.all_required_satisfied);
@@ -94,20 +96,18 @@ fn test_doctor_report_status_evaluation() {
 
 #[test]
 fn test_doctor_report_terminal_rendering() {
-    let checks = vec![
-        DependencyCheck {
-            name: "Quickshell".to_string(),
-            category: "Core Display Engine".to_string(),
-            required: true,
-            status: CheckStatus::Pass,
-            installed: true,
-            detected_version: Some("0.3.1".to_string()),
-            required_version: Some("0.3.0".to_string()),
-            binary_path: Some("/usr/bin/quickshell".to_string()),
-            message: "OK".to_string(),
-            recommendation: None,
-        },
-    ];
+    let checks = vec![DependencyCheck {
+        name: "Quickshell".to_string(),
+        category: "Core Display Engine".to_string(),
+        required: true,
+        status: CheckStatus::Pass,
+        installed: true,
+        detected_version: Some("0.3.1".to_string()),
+        required_version: Some("0.3.0".to_string()),
+        binary_path: Some("/usr/bin/quickshell".to_string()),
+        message: "OK".to_string(),
+        recommendation: None,
+    }];
     let report = DoctorReport::new(checks);
     let output = report.render_terminal();
     assert!(output.contains("ASTRAL PLASMA SYSTEM DOCTOR"));
@@ -120,8 +120,11 @@ fn test_doctor_report_terminal_rendering() {
 fn test_live_diagnostics_collection() {
     let service = DoctorService::new();
     let report = service.run_diagnostics();
-    assert!(!report.checks.is_empty(), "Doctor must perform at least one check");
-    
+    assert!(
+        !report.checks.is_empty(),
+        "Doctor must perform at least one check"
+    );
+
     // Quickshell check must be present
     let qs_check = report.checks.iter().find(|c| c.name == "Quickshell");
     assert!(qs_check.is_some(), "Quickshell check must exist");
@@ -136,7 +139,10 @@ fn test_live_diagnostics_collection() {
 
     // Download Manager (aria2) check must be present
     let aria_check = report.checks.iter().find(|c| c.name.contains("aria2"));
-    assert!(aria_check.is_some(), "Download Manager (aria2) check must exist");
+    assert!(
+        aria_check.is_some(),
+        "Download Manager (aria2) check must exist"
+    );
     let aria = aria_check.unwrap();
     assert_eq!(aria.required, false, "aria2 must be optional");
     assert_eq!(aria.category, "Optional Enhancements");
@@ -164,7 +170,11 @@ fn pi_harness_check_reports_the_installed_version_and_how_to_update() {
     assert!(!missing.installed);
     assert_eq!(missing.status, CheckStatus::Warning);
     assert!(
-        missing.recommendation.as_deref().unwrap_or("").contains("pi-coding-agent"),
+        missing
+            .recommendation
+            .as_deref()
+            .unwrap_or("")
+            .contains("pi-coding-agent"),
         "the recommendation must name the package, got: {:?}",
         missing.recommendation
     );
@@ -177,7 +187,11 @@ fn pi_harness_check_reports_the_installed_version_and_how_to_update() {
     assert_eq!(stale_check.status, CheckStatus::Warning);
     assert_eq!(stale_check.detected_version.as_deref(), Some("0.50.0"));
     assert!(
-        stale_check.recommendation.as_deref().unwrap_or("").contains("pi update self"),
+        stale_check
+            .recommendation
+            .as_deref()
+            .unwrap_or("")
+            .contains("pi update self"),
         "an outdated harness must be told how to update, got: {:?}",
         stale_check.recommendation
     );
@@ -187,8 +201,11 @@ fn pi_harness_check_reports_the_installed_version_and_how_to_update() {
     let current_check = check_pi_harness(Some(current.clone()));
     assert_eq!(current_check.status, CheckStatus::Pass);
     assert_eq!(current_check.detected_version.as_deref(), Some("1.0.0"));
-    assert!(current_check.recommendation.is_none(),
-        "a current harness needs no recommendation, got: {:?}", current_check.recommendation);
+    assert!(
+        current_check.recommendation.is_none(),
+        "a current harness needs no recommendation, got: {:?}",
+        current_check.recommendation
+    );
     assert!(!current_check.name.is_empty() && !current_check.message.is_empty());
 
     std::fs::remove_file(&stale).ok();
@@ -200,7 +217,10 @@ fn fake_pi(version: &str, mcp: bool) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!(
         "astral-doctor-pi-{}-{}-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos(),
         version.replace('.', "_"),
         mcp
     ));
@@ -241,7 +261,10 @@ fn plasma_probe_survives_without_a_session_display() {
     }
 
     let version = astral_plasma::application::doctor_service::plasma_version();
-    let version = version.expect("plasmashell --version aborted: the probe must force QT_QPA_PLATFORM=offscreen");
-    assert!(version.chars().next().is_some_and(|c| c.is_ascii_digit()),
-        "parsed a non-version out of plasmashell --version: {version:?}");
+    let version = version
+        .expect("plasmashell --version aborted: the probe must force QT_QPA_PLATFORM=offscreen");
+    assert!(
+        version.chars().next().is_some_and(|c| c.is_ascii_digit()),
+        "parsed a non-version out of plasmashell --version: {version:?}"
+    );
 }

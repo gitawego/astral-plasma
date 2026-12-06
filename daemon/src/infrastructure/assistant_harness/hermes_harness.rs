@@ -37,12 +37,19 @@ impl HermesHarness {
     }
 
     pub fn harness_info(&self) -> HarnessInfo {
-        let path_str = self.executable.as_ref().map(|p| p.to_string_lossy().to_string());
+        let path_str = self
+            .executable
+            .as_ref()
+            .map(|p| p.to_string_lossy().to_string());
         HarnessInfo {
             id: "hermes".to_string(),
             name: "Hermes Agent".to_string(),
             is_available: self.executable.is_some(),
-            version: if self.executable.is_some() { Some("0.4.0".to_string()) } else { None },
+            version: if self.executable.is_some() {
+                Some("0.4.0".to_string())
+            } else {
+                None
+            },
             is_default: false,
             path: path_str,
         }
@@ -73,24 +80,38 @@ impl HermesHarness {
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| format!("Failed to spawn Hermes: {}", e))?;
-        let stdout = child.stdout.take().ok_or("Failed to capture Hermes stdout")?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to spawn Hermes: {}", e))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or("Failed to capture Hermes stdout")?;
 
         let sender = event_sender.clone();
         tokio::spawn(async move {
             let mut reader = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = reader.next_line().await {
-                let _ = sender.send(AssistantEvent::TextChunk(format!("{}\n", line))).await;
+                let _ = sender
+                    .send(AssistantEvent::TextChunk(format!("{}\n", line)))
+                    .await;
             }
         });
 
-        let status = child.wait().await.map_err(|e| format!("Hermes execution error: {}", e))?;
+        let status = child
+            .wait()
+            .await
+            .map_err(|e| format!("Hermes execution error: {}", e))?;
         if status.success() {
-            let _ = event_sender.send(AssistantEvent::TurnCompleted { total_tokens: None }).await;
+            let _ = event_sender
+                .send(AssistantEvent::TurnCompleted { total_tokens: None })
+                .await;
             Ok(())
         } else {
             let err_msg = format!("Hermes exited with code: {}", status);
-            let _ = event_sender.send(AssistantEvent::Error(err_msg.clone())).await;
+            let _ = event_sender
+                .send(AssistantEvent::Error(err_msg.clone()))
+                .await;
             Err(err_msg)
         }
     }

@@ -1,11 +1,13 @@
 use crate::domain::branding;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use crate::domain::media::{MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta};
+use crate::domain::media::{
+    MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta,
+};
 use crate::infrastructure::media::art_cache::ArtCache;
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
 use crate::infrastructure::x11_input::{send_wine_media_action, WineMediaAction};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub struct NetEaseAdapter {
     cover_resolver: Arc<UniversalCoverResolver>,
@@ -35,8 +37,14 @@ impl NetEaseAdapter {
         let home = std::env::var("HOME").unwrap_or_else(|_| "/home/hlu".to_string());
         let user = std::env::var("USER").unwrap_or_else(|_| "hlu".to_string());
         vec![
-            PathBuf::from(format!("{}/Programs/netease-cloud-music/drive_c/users/{}/AppData/Local/NetEase/CloudMusic", home, user)),
-            PathBuf::from(format!("{}/.wine/drive_c/users/{}/AppData/Local/NetEase/CloudMusic", home, user)),
+            PathBuf::from(format!(
+                "{}/Programs/netease-cloud-music/drive_c/users/{}/AppData/Local/NetEase/CloudMusic",
+                home, user
+            )),
+            PathBuf::from(format!(
+                "{}/.wine/drive_c/users/{}/AppData/Local/NetEase/CloudMusic",
+                home, user
+            )),
         ]
     }
 
@@ -52,9 +60,26 @@ impl NetEaseAdapter {
         }
 
         // Strip common parentheses/brackets like (Live), (Remix), [2024 Remaster]
-        let clean_n = n.split('(').next().unwrap_or(&n).split('[').next().unwrap_or(&n).trim();
-        let clean_t = t.split('(').next().unwrap_or(&t).split('[').next().unwrap_or(&t).trim();
-        if !clean_n.is_empty() && !clean_t.is_empty() && (clean_n == clean_t || clean_t.contains(clean_n) || clean_n.contains(clean_t)) {
+        let clean_n = n
+            .split('(')
+            .next()
+            .unwrap_or(&n)
+            .split('[')
+            .next()
+            .unwrap_or(&n)
+            .trim();
+        let clean_t = t
+            .split('(')
+            .next()
+            .unwrap_or(&t)
+            .split('[')
+            .next()
+            .unwrap_or(&t)
+            .trim();
+        if !clean_n.is_empty()
+            && !clean_t.is_empty()
+            && (clean_n == clean_t || clean_t.contains(clean_n) || clean_n.contains(clean_t))
+        {
             return true;
         }
 
@@ -89,11 +114,17 @@ impl NetEaseAdapter {
         let val: serde_json::Value = serde_json::from_str(&content).ok()?;
 
         let queue = val.get("queue").and_then(|q| q.as_array())?;
-        let current_index = val.get("currentIndex").and_then(|i| i.as_u64()).unwrap_or(0) as usize;
+        let current_index = val
+            .get("currentIndex")
+            .and_then(|i| i.as_u64())
+            .unwrap_or(0) as usize;
 
         // 1. Check item at currentIndex first
         if let Some(current_item) = queue.get(current_index) {
-            let name = current_item.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            let name = current_item
+                .get("name")
+                .and_then(|n| n.as_str())
+                .unwrap_or_default();
             if Self::title_matches(name, title) {
                 return Self::extract_track_json(current_item);
             }
@@ -101,7 +132,10 @@ impl NetEaseAdapter {
 
         // 2. Check remaining items in the queue
         for item in queue {
-            let name = item.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            let name = item
+                .get("name")
+                .and_then(|n| n.as_str())
+                .unwrap_or_default();
             if Self::title_matches(name, title) {
                 return Self::extract_track_json(item);
             }
@@ -118,7 +152,10 @@ impl NetEaseAdapter {
 
         for item in list {
             let track = item.get("track").unwrap_or(item);
-            let name = track.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            let name = track
+                .get("name")
+                .and_then(|n| n.as_str())
+                .unwrap_or_default();
             if Self::title_matches(name, title) {
                 return Self::extract_track_json(track);
             }
@@ -138,7 +175,10 @@ impl NetEaseAdapter {
 
         // 1. Check historyTracks
         if let Ok(output) = std::process::Command::new("sqlite3")
-            .args([db_str, "SELECT jsonStr FROM historyTracks ORDER BY playtime DESC LIMIT 25;"])
+            .args([
+                db_str,
+                "SELECT jsonStr FROM historyTracks ORDER BY playtime DESC LIMIT 25;",
+            ])
             .output()
         {
             if output.status.success() {
@@ -149,7 +189,10 @@ impl NetEaseAdapter {
                         continue;
                     }
                     if let Ok(track) = serde_json::from_str::<serde_json::Value>(trimmed) {
-                        let name = track.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+                        let name = track
+                            .get("name")
+                            .and_then(|n| n.as_str())
+                            .unwrap_or_default();
                         if Self::title_matches(name, title) {
                             return Self::extract_track_json(&track);
                         }
@@ -160,7 +203,10 @@ impl NetEaseAdapter {
 
         // 2. Check dbTrack
         let sanitized = title.replace('\'', "''");
-        let query = format!("SELECT jsonStr FROM dbTrack WHERE jsonStr LIKE '%{}%' LIMIT 5;", sanitized);
+        let query = format!(
+            "SELECT jsonStr FROM dbTrack WHERE jsonStr LIKE '%{}%' LIMIT 5;",
+            sanitized
+        );
         if let Ok(output) = std::process::Command::new("sqlite3")
             .args([db_str, &query])
             .output()
@@ -173,7 +219,10 @@ impl NetEaseAdapter {
                         continue;
                     }
                     if let Ok(track) = serde_json::from_str::<serde_json::Value>(trimmed) {
-                        let name = track.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+                        let name = track
+                            .get("name")
+                            .and_then(|n| n.as_str())
+                            .unwrap_or_default();
                         if Self::title_matches(name, title) {
                             return Self::extract_track_json(&track);
                         }
@@ -202,7 +251,10 @@ impl NetEaseAdapter {
             return None;
         }
 
-        let query = format!("SELECT path FROM cache WHERE url LIKE '%{}%' LIMIT 1;", pic_id);
+        let query = format!(
+            "SELECT path FROM cache WHERE url LIKE '%{}%' LIMIT 1;",
+            pic_id
+        );
         let output = std::process::Command::new("sqlite3")
             .args([statics_index.to_str().unwrap_or_default(), &query])
             .output()
@@ -243,7 +295,10 @@ impl WinePlayerPort for NetEaseAdapter {
     fn matches_window(&self, class: &str, app: &str) -> bool {
         let c = class.to_lowercase();
         let a = app.to_lowercase();
-        c.contains("cloudmusic") || c.contains("netease") || a.contains("cloudmusic") || a.contains("netease")
+        c.contains("cloudmusic")
+            || c.contains("netease")
+            || a.contains("cloudmusic")
+            || a.contains("netease")
     }
 
     fn app_kind(&self) -> WineAppKind {
@@ -295,12 +350,16 @@ impl WinePlayerPort for NetEaseAdapter {
 
             // 2. Active playing list
             if matched.is_none() {
-                matched = Self::find_in_playlist_file(&base_dir.join("webdata/file/playingList"), title);
+                matched =
+                    Self::find_in_playlist_file(&base_dir.join("webdata/file/playingList"), title);
             }
 
             // 3. Last time playing list
             if matched.is_none() {
-                matched = Self::find_in_playlist_file(&base_dir.join("webdata/file/lastTimePlayingList"), title);
+                matched = Self::find_in_playlist_file(
+                    &base_dir.join("webdata/file/lastTimePlayingList"),
+                    title,
+                );
             }
 
             // 4. Local SQLite webdb.dat
@@ -310,15 +369,23 @@ impl WinePlayerPort for NetEaseAdapter {
 
             if let Some((duration_ms, track_id, pic_url)) = matched {
                 // Try resolving directly from Statics index cache
-                let mut art_url = Self::resolve_statics_cover(base_dir, &track_id, &pic_url).unwrap_or_default();
+                let mut art_url =
+                    Self::resolve_statics_cover(base_dir, &track_id, &pic_url).unwrap_or_default();
 
                 // If not cached locally in Statics, use universal resolver
                 if art_url.is_empty() && !pic_url.is_empty() {
-                    art_url = self.cover_resolver.resolve_art(title, artist, Some(&pic_url)).unwrap_or_default();
+                    art_url = self
+                        .cover_resolver
+                        .resolve_art(title, artist, Some(&pic_url))
+                        .unwrap_or_default();
                 }
 
                 return WineTrackMeta {
-                    duration_ms: if duration_ms > 0 { duration_ms } else { 180_000 },
+                    duration_ms: if duration_ms > 0 {
+                        duration_ms
+                    } else {
+                        180_000
+                    },
                     art_url,
                     track_id,
                 };
@@ -336,7 +403,9 @@ impl WinePlayerPort for NetEaseAdapter {
 
     fn send_action(&self, action: MediaAction) -> Result<(), String> {
         let wine_act = match action {
-            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause => WineMediaAction::PlayPause,
+            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause => {
+                WineMediaAction::PlayPause
+            }
             MediaAction::Next => WineMediaAction::Next,
             MediaAction::Previous => WineMediaAction::Previous,
             MediaAction::Stop => WineMediaAction::PlayPause,
@@ -402,6 +471,10 @@ mod tests {
         fs::write(file_dir.join("playingList"), pl_json).expect("write");
 
         // Searching for an unknown song must return None and NEVER leak the old song!
-        assert!(NetEaseAdapter::find_in_playlist_file(&file_dir.join("playingList"), "Completely Different Song").is_none());
+        assert!(NetEaseAdapter::find_in_playlist_file(
+            &file_dir.join("playingList"),
+            "Completely Different Song"
+        )
+        .is_none());
     }
 }

@@ -1,5 +1,5 @@
-use std::process::Command;
 use serde_json::Value;
+use std::process::Command;
 
 fn get_bin_path() -> String {
     if let Ok(exe) = std::env::var("CARGO_BIN_EXE_astral-plasma") {
@@ -16,7 +16,10 @@ fn get_bin_path() -> String {
 #[test]
 fn test_daemon_metrics_output() {
     let bin = get_bin_path();
-    let out = Command::new(&bin).arg("metrics").output().expect("Failed to run daemon metrics");
+    let out = Command::new(&bin)
+        .arg("metrics")
+        .output()
+        .expect("Failed to run daemon metrics");
     assert!(out.status.success(), "Metrics command must exit 0");
 
     let stdout_str = String::from_utf8_lossy(&out.stdout);
@@ -28,16 +31,23 @@ fn test_daemon_metrics_output() {
     assert!(uptime.starts_with("up "), "Uptime must start with 'up '");
 
     let ram = val["ram"].as_f64().unwrap();
-    assert!(ram >= 0.0 && ram <= 1.0, "RAM fraction must be between 0.0 and 1.0");
+    assert!(
+        ram >= 0.0 && ram <= 1.0,
+        "RAM fraction must be between 0.0 and 1.0"
+    );
 }
 
 #[test]
 fn test_daemon_workspaces_output() {
     let bin = get_bin_path();
-    let out = Command::new(&bin).args(["workspaces", "query"]).output().expect("Failed to run workspaces query");
+    let out = Command::new(&bin)
+        .args(["workspaces", "query"])
+        .output()
+        .expect("Failed to run workspaces query");
     assert!(out.status.success());
 
-    let val: Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("Workspaces must be valid JSON");
+    let val: Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim())
+        .expect("Workspaces must be valid JSON");
     assert!(val.get("count").is_some());
     assert!(val.get("current").is_some());
     assert!(val.get("items").is_some());
@@ -47,7 +57,10 @@ fn test_daemon_workspaces_output() {
 #[test]
 fn test_daemon_preview_usage() {
     let bin = get_bin_path();
-    let out = Command::new(&bin).arg("preview").output().expect("Failed to run daemon preview");
+    let out = Command::new(&bin)
+        .arg("preview")
+        .output()
+        .expect("Failed to run daemon preview");
     let stderr_str = String::from_utf8_lossy(&out.stderr);
     assert!(stderr_str.contains("Usage:"));
 }
@@ -74,9 +87,15 @@ fn test_daemon_config_write() {
 #[test]
 fn test_daemon_desktop_cli() {
     let bin = get_bin_path();
-    let out = Command::new(&bin).args(["desktop", "unknown"]).output().expect("Failed to run desktop command");
+    let out = Command::new(&bin)
+        .args(["desktop", "unknown"])
+        .output()
+        .expect("Failed to run desktop command");
     let stderr_str = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr_str.contains("Usage: astral-plasma desktop <status|install|remove>") || stderr_str.contains("Usage: astral-plasma desktop <install|cleanup>"));
+    assert!(
+        stderr_str.contains("Usage: astral-plasma desktop <status|install|remove>")
+            || stderr_str.contains("Usage: astral-plasma desktop <install|cleanup>")
+    );
 }
 
 #[test]
@@ -131,4 +150,3 @@ fn test_daemon_omarchy_cli() {
     let val: Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).unwrap();
     assert_eq!(val["installed"], false);
 }
-

@@ -137,9 +137,9 @@ Item {
         assert(railSrc.indexOf("toggleMute()") !== -1, "RightEdgeControl must support click-to-mute");
         assert(railSrc.indexOf("setVolume(") !== -1, "RightEdgeControl must support wheel volume scrubbing");
         assert(dockStatusSrc.indexOf("audioItem") === -1, "DockStatusIcons must not duplicate the volume icon");
-        assert(dockStatusSrc.indexOf("BluetoothService.togglePower()") !== -1, "DockStatusIcons must support right-click Bluetooth toggle");
+        assert(dockStatusSrc.indexOf("NetworkPort.togglePower()") !== -1, "DockStatusIcons must support right-click Bluetooth toggle");
         assert(dockStatusSrc.indexOf("PowerService.cycleProfile()") !== -1, "DockStatusIcons must support middle-click Power Profile cycle");
-        assert(dockStatusSrc.indexOf("AiTokenService.launchAgent()") !== -1, "DockStatusIcons must support right-click AI Agent launch");
+        assert(dockStatusSrc.indexOf("AiPort.launchAgent()") !== -1, "DockStatusIcons must support right-click AI Agent launch");
 
         const dockClockSrc = readLocalFile("../dock/components/DockClock.qml");
         assert(dockClockSrc.indexOf("is24Hour") !== -1, "DockClock must support toggling 24h format");

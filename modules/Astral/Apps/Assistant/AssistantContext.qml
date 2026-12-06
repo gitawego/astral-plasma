@@ -19,4 +19,9 @@ QtObject {
     property var assistant: null
     property var shellState: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort, filled by the window.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 }

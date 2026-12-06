@@ -49,15 +49,28 @@ fn the_index_lists_every_bundled_app_and_nothing_else() {
         .as_array()
         .expect("index has an apps array")
         .iter()
-        .map(|app| app["dir"].as_str().expect("entry names its dir").to_string())
+        .map(|app| {
+            app["dir"]
+                .as_str()
+                .expect("entry names its dir")
+                .to_string()
+        })
         .collect();
     listed.sort();
-    assert_eq!(listed, app_dirs(), "index.json is stale; run scripts/gen_apps_index.py");
+    assert_eq!(
+        listed,
+        app_dirs(),
+        "index.json is stale; run scripts/gen_apps_index.py"
+    );
 
     for app in index()["apps"].as_array().unwrap() {
         let dir = app["dir"].as_str().unwrap();
         let id = app["id"].as_str().unwrap();
-        assert_eq!(read_manifest(dir).id, id, "{dir}: index id and manifest id disagree");
+        assert_eq!(
+            read_manifest(dir).id,
+            id,
+            "{dir}: index id and manifest id disagree"
+        );
     }
 }
 
@@ -71,7 +84,10 @@ fn every_bundled_manifest_is_legal_and_preinstalled() {
             "{dir}: a bundled app must declare distribution=preinstalled"
         );
         assert!(manifest.is_official(), "{dir}: a bundled app is official");
-        assert_eq!(manifest.runtime, "embedded", "{dir}: bundled apps run embedded");
+        assert_eq!(
+            manifest.runtime, "embedded",
+            "{dir}: bundled apps run embedded"
+        );
         assert!(
             !manifest.permissions.is_empty(),
             "{dir}: declaring no permission is indistinguishable from declaring all of them"
@@ -103,7 +119,10 @@ fn shell_qml_names_no_feature() {
             "shell.qml must not instantiate the {dir} app directly"
         );
     }
-    assert!(shell.contains("AppHost"), "shell.qml must load bundled apps through AppHost");
+    assert!(
+        shell.contains("AppHost"),
+        "shell.qml must load bundled apps through AppHost"
+    );
     // The shell feeds the port from its own services; the *app* side is what the
     // boundary linter forbids (scripts/check_app_boundaries.py).
     assert!(

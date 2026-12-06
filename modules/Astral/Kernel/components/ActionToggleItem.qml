@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import "../theme"
+import "../tokens"
 
 Rectangle {
     id: toggleItemRoot
@@ -33,8 +33,8 @@ Rectangle {
         hoverEnabled: toggleItemRoot.enabled
         cursorShape: toggleItemRoot.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onEntered: {
-            if (typeof Config !== "undefined" && Config.keepBottomPopout) {
-                Config.keepBottomPopout();
+            if (typeof KernelSettings !== "undefined" && KernelSettings.keepBottomPopout) {
+                KernelSettings.keepBottomPopout();
             }
         }
         onClicked: {
@@ -120,8 +120,8 @@ Rectangle {
                 hoverEnabled: toggleItemRoot.enabled
                 cursorShape: toggleItemRoot.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onEntered: {
-                    if (typeof Config !== "undefined" && Config.keepBottomPopout) {
-                        Config.keepBottomPopout();
+                    if (typeof KernelSettings !== "undefined" && KernelSettings.keepBottomPopout) {
+                        KernelSettings.keepBottomPopout();
                     }
                 }
                 onClicked: {

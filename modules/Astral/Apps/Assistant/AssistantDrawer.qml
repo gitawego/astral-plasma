@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 import "./components"
+import Astral.Kernel.Host 1.0
 
 // The AI Copilot's content. It is the body of a real toplevel window
 // (AssistantWindow), so it fills its host and never positions itself: moving,
@@ -11,6 +11,11 @@ Item {
     id: root
 
     property bool testMode: false
+    /// Design tokens from the window's ThemePort.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
+
     // The Quickshell window hosting this drawer. Handed down so the card
     // background, the header and the file picker can start compositor-native
     // move/resize operations.
@@ -47,7 +52,7 @@ Item {
     readonly property int preferredWidth: Math.min(maxWidth, Math.max(minWidth, defaultWidth))
     readonly property int preferredHeight: Math.min(maxHeight, Math.max(minHeight, defaultHeight))
 
-    property bool isOpen: AssistantContext.shellState !== null
+    property bool isOpen: AssistantContext.shellState != null
         && AssistantContext.shellState.assistantVisible
     property bool addProviderVisible: false
     property bool imagePickerVisible: false
@@ -58,7 +63,7 @@ Item {
     onSessionsVisibleChanged: {
         // The shell owns this setting; the drawer asks for the change.
         if (!root.testMode && AssistantContext.intents !== null
-                && AssistantContext.shellState !== null
+                && AssistantContext.shellState != null
                 && AssistantContext.shellState.assistantSessionsVisible !== sessionsVisible) {
             AssistantContext.intents.request("assistant.sessions", { visible: sessionsVisible });
         }
@@ -66,13 +71,13 @@ Item {
 
     onIsOpenChanged: {
         if (isOpen) {
-            if (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.refreshStatus === "function") {
+            if (AssistantContext.assistant != null && typeof AssistantContext.assistant.refreshStatus === "function") {
                 AssistantContext.assistant.refreshStatus();
             }
             // Re-probe voice readiness on every open. The engine or model can be
             // installed from Settings while the shell is running, so a probe
             // taken only at startup would leave a stale, wrong mic-button state.
-            if (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.refreshVoiceStatus === "function") {
+            if (AssistantContext.assistant != null && typeof AssistantContext.assistant.refreshVoiceStatus === "function") {
                 AssistantContext.assistant.refreshVoiceStatus();
             }
             Qt.callLater(function() {
@@ -89,9 +94,9 @@ Item {
 
     Behavior on scale {
         NumberAnimation {
-            duration: Theme.animExpressiveFastSpatial
+            duration: theme.animExpressiveFastSpatial
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+            easing.bezierCurve: theme.curveExpressiveDefaultSpatial
         }
     }
 
@@ -100,7 +105,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: Theme.animExpressiveFastEffects
+            duration: theme.animExpressiveFastEffects
             easing.type: Easing.OutQuad
         }
     }
@@ -115,13 +120,13 @@ Item {
     LiquidGlassCard {
         id: card
         anchors.fill: parent
-        radius: (typeof Theme !== "undefined") ? Theme.radiusGlassModal : 24
+        radius: (theme.radiusGlassModal !== undefined) ? theme.radiusGlassModal : 24
         elevation: 24
         showShadow: false
 
         // Readable glass substrate, shared with the settings content pane: the
         // card must stay legible over a bright wallpaper, not dissolve into it.
-        color: (typeof Colors !== "undefined") ? Colors.glassPanelSubstrate : "#1e1e2e"
+        color: (colors.glassPanelSubstrate !== undefined) ? colors.glassPanelSubstrate : "#1e1e2e"
 
         focus: root.isOpen
         Keys.onEscapePressed: AssistantContext.intents && AssistantContext.intents.request("assistant.close")
@@ -212,7 +217,7 @@ Item {
                 onPaint: {
                     const ctx = getContext("2d");
                     ctx.clearRect(0, 0, width, height);
-                    ctx.strokeStyle = (typeof Colors !== "undefined" && Colors.onSurfaceVariant) ? Colors.onSurfaceVariant : "#aaaaaa";
+                    ctx.strokeStyle = (colors.onSurfaceVariant) ? colors.onSurfaceVariant : "#aaaaaa";
                     ctx.lineWidth = 1.5;
                     ctx.lineCap = "round";
 
@@ -244,7 +249,7 @@ Item {
                 onAddProviderRequested: root.addProviderVisible = true
                 onSessionsRequested: root.sessionsVisible = !root.sessionsVisible
                 onNewChatRequested: {
-                    if (typeof AssistantService !== "undefined") {
+                    if (AssistantContext.assistant != null) {
                         AssistantContext.assistant.createNewSession();
                     }
                 }
@@ -253,7 +258,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 height: 1
-                color: Colors.glassBorderSpecular
+                color: colors.glassBorderSpecular
             }
 
             // 2. Main Content Split View: [ Sessions Sidebar ] + [ Vertical Divider ] + [ Chat Content Area ]
@@ -275,20 +280,20 @@ Item {
                     Behavior on Layout.preferredWidth {
                         enabled: !root.testMode
                         NumberAnimation {
-                            duration: Theme.animExpressiveFastSpatial
+                            duration: theme.animExpressiveFastSpatial
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveExpressiveDefaultSpatial
+                            easing.bezierCurve: theme.curveExpressiveDefaultSpatial
                         }
                     }
 
                     onClosed: root.sessionsVisible = false
                     onSessionSelected: function(id) {
-                        if (typeof AssistantService !== "undefined") {
+                        if (AssistantContext.assistant != null) {
                             AssistantContext.assistant.loadSession(id);
                         }
                     }
                     onNewSessionRequested: {
-                        if (typeof AssistantService !== "undefined") {
+                        if (AssistantContext.assistant != null) {
                             AssistantContext.assistant.createNewSession();
                         }
                     }
@@ -299,7 +304,7 @@ Item {
                     id: sidebarDivider
                     Layout.fillHeight: true
                     width: 1
-                    color: Colors.glassBorderSpecular
+                    color: colors.glassBorderSpecular
                     visible: root.sessionsVisible && sessionDrawer.width > 20
                 }
 
@@ -321,13 +326,13 @@ Item {
                     Rectangle {
                         id: crashBanner
                         Layout.fillWidth: true
-                        Layout.leftMargin: Theme.padLarge
-                        Layout.rightMargin: Theme.padLarge
+                        Layout.leftMargin: theme.padLarge
+                        Layout.rightMargin: theme.padLarge
                         Layout.topMargin: 4
                         Layout.bottomMargin: 4
                         radius: 10
 
-                        readonly property var crashesList: (typeof AssistantService !== "undefined" && AssistantContext.assistant.activeCrashes) ? AssistantContext.assistant.activeCrashes : []
+                        readonly property var crashesList: (AssistantContext.assistant != null && AssistantContext.assistant.activeCrashes) ? AssistantContext.assistant.activeCrashes : []
                         readonly property int crashCount: crashesList ? crashesList.length : 0
                         readonly property bool hasCrashes: crashCount > 0
 
@@ -350,23 +355,23 @@ Item {
                         Behavior on implicitHeight {
                             enabled: !root.testMode
                             NumberAnimation {
-                                duration: (typeof Theme !== "undefined" && Theme.animExpressiveFastSpatial) ? Theme.animExpressiveFastSpatial : 200
+                                duration: (theme.animExpressiveFastSpatial) ? theme.animExpressiveFastSpatial : 200
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: (typeof Theme !== "undefined" && Theme.curveExpressiveDefaultSpatial) ? Theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
+                                easing.bezierCurve: (theme.curveExpressiveDefaultSpatial) ? theme.curveExpressiveDefaultSpatial : [0.38, 1.21, 0.22, 1.0, 1.0, 1.0]
                             }
                         }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.padLarge
-                            anchors.rightMargin: Theme.padLarge
+                            anchors.leftMargin: theme.padLarge
+                            anchors.rightMargin: theme.padLarge
                             spacing: 8
 
                             // Error icon
                             MaterialIcon {
                                 iconName: "error_outline"
                                 size: 16
-                                color: Colors.m3error
+                                color: colors.m3error
                             }
 
                             // Process name & details
@@ -376,18 +381,18 @@ Item {
 
                                 Text {
                                     text: "Crash detected:"
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
                                     font.weight: Font.Normal
-                                    color: Colors.m3onSurface
+                                    color: colors.m3onSurface
                                 }
 
                                 Text {
                                     text: crashBanner.currentCrash ? crashBanner.currentCrash.process_name : ""
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
                                     font.weight: Font.Bold
-                                    color: Colors.m3error
+                                    color: colors.m3error
                                     elide: Text.ElideRight
                                     Layout.maximumWidth: 140
                                 }
@@ -406,10 +411,10 @@ Item {
                                         id: sigTxt
                                         anchors.centerIn: parent
                                         text: (crashBanner.currentCrash && crashBanner.currentCrash.signal) ? crashBanner.currentCrash.signal : ""
-                                        font.family: Theme.fontMonospace
+                                        font.family: theme.fontMonospace
                                         font.pixelSize: 9
                                         font.weight: Font.Bold
-                                        color: Colors.m3error
+                                        color: colors.m3error
                                     }
                                 }
 
@@ -428,10 +433,10 @@ Item {
                                         id: countTxt
                                         anchors.centerIn: parent
                                         text: (crashBanner.currentCrash && crashBanner.currentCrash.count && crashBanner.currentCrash.count > 1) ? (crashBanner.currentCrash.count + "x") : ""
-                                        font.family: Theme.fontMonospace
+                                        font.family: theme.fontMonospace
                                         font.pixelSize: 9
                                         font.weight: Font.Bold
-                                        color: Colors.m3error
+                                        color: colors.m3error
                                     }
                                 }
 
@@ -448,13 +453,13 @@ Item {
                                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                                         color: prevMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
                                         border.width: 1
-                                        border.color: Colors.glassBorderSpecular
+                                        border.color: colors.glassBorderSpecular
 
                                         MaterialIcon {
                                             anchors.centerIn: parent
                                             iconName: "chevron_left"
                                             size: 14
-                                            color: Colors.m3onSurface
+                                            color: colors.m3onSurface
                                         }
 
                                         MouseArea {
@@ -472,10 +477,10 @@ Item {
 
                                     Text {
                                         text: (crashBanner.safeIndex + 1) + " of " + crashBanner.crashCount
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 10
                                         font.weight: Font.Medium
-                                        color: Colors.m3onSurfaceVariant
+                                        color: colors.m3onSurfaceVariant
                                         Layout.leftMargin: 2
                                         Layout.rightMargin: 2
                                     }
@@ -488,13 +493,13 @@ Item {
                                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                                         color: nextMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
                                         border.width: 1
-                                        border.color: Colors.glassBorderSpecular
+                                        border.color: colors.glassBorderSpecular
 
                                         MaterialIcon {
                                             anchors.centerIn: parent
                                             iconName: "chevron_right"
                                             size: 14
-                                            color: Colors.m3onSurface
+                                            color: colors.m3onSurface
                                         }
 
                                         MouseArea {
@@ -523,9 +528,9 @@ Item {
                                     radius: 12
                                     scale: dbgMouse.pressed ? 0.94 : (dbgMouse.containsMouse ? 1.04 : 1.0)
                                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                                    color: dbgMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.32) : Qt.alpha(Colors.m3error, 0.20)
+                                    color: dbgMouse.containsMouse ? Qt.alpha(colors.m3error, 0.32) : Qt.alpha(colors.m3error, 0.20)
                                     border.width: 1
-                                    border.color: dbgMouse.containsMouse ? Qt.lighter(Colors.m3error, 1.2) : Colors.m3error
+                                    border.color: dbgMouse.containsMouse ? Qt.lighter(colors.m3error, 1.2) : colors.m3error
 
                                     Behavior on color { ColorAnimation { duration: 150 } }
                                     Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -534,10 +539,10 @@ Item {
                                         id: dbgTxt
                                         anchors.centerIn: parent
                                         text: "Debug"
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 11
                                         font.weight: Font.DemiBold
-                                        color: Colors.m3error
+                                        color: colors.m3error
                                     }
 
                                     MouseArea {
@@ -546,7 +551,7 @@ Item {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            if (crashBanner.currentCrash && typeof AssistantService !== "undefined") {
+                                            if (crashBanner.currentCrash && AssistantContext.assistant != null) {
                                                 AssistantContext.assistant.diagnoseCrash(crashBanner.currentCrash);
                                             }
                                         }
@@ -562,13 +567,13 @@ Item {
                                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                                     color: dismissMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
                                     border.width: dismissMouse.containsMouse ? 1 : 0
-                                    border.color: Colors.glassBorderSpecular
+                                    border.color: colors.glassBorderSpecular
 
                                     MaterialIcon {
                                         anchors.centerIn: parent
                                         iconName: "close"
                                         size: 14
-                                        color: dismissMouse.containsMouse ? Colors.m3onSurface : Colors.m3onSurfaceVariant
+                                        color: dismissMouse.containsMouse ? colors.m3onSurface : colors.m3onSurfaceVariant
                                     }
 
                                     MouseArea {
@@ -577,7 +582,7 @@ Item {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            if (crashBanner.currentCrash && typeof AssistantService !== "undefined") {
+                                            if (crashBanner.currentCrash && AssistantContext.assistant != null) {
                                                 AssistantContext.assistant.dismissCrash(crashBanner.currentCrash.id);
                                             }
                                         }
@@ -633,14 +638,14 @@ Item {
                     ChatInputBar {
                         id: chatInput
                         Layout.fillWidth: true
-                        Layout.leftMargin: Theme.padLarge
-                        Layout.rightMargin: Theme.padLarge
-                        Layout.bottomMargin: Theme.padLarge
+                        Layout.leftMargin: theme.padLarge
+                        Layout.rightMargin: theme.padLarge
+                        Layout.bottomMargin: theme.padLarge
 
                         onRequestOpenImagePicker: root.imagePickerVisible = true
 
                         onSubmitMessage: function(text, images) {
-                            if (typeof AssistantService !== "undefined") {
+                            if (AssistantContext.assistant != null) {
                                 AssistantContext.assistant.sendMessage(text, images);
                             }
                         }
@@ -677,7 +682,7 @@ Item {
         Shortcut {
             sequence: "Ctrl+N"
             onActivated: {
-                if (typeof AssistantService !== "undefined") {
+                if (AssistantContext.assistant != null) {
                     AssistantContext.assistant.createNewSession();
                 }
             }

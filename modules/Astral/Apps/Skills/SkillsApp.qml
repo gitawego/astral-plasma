@@ -5,8 +5,7 @@
 // git remote you add), install a whole repository or one skill, and control the
 // link farm per skill or per repository.
 
-import "../../Kernel/components"
-import "../../Kernel/theme"
+import Astral.Kernel 1.0
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -22,6 +21,12 @@ Item {
     property var skills: null
     property var shellState: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
     readonly property bool ready: skills !== null
     readonly property var sources: root.skills ? root.skills.sources : []
     readonly property var results: root.skills ? root.skills.results : []
@@ -97,11 +102,11 @@ Item {
         id: content
 
         width: parent.width
-        spacing: Theme.spaceMedium
+        spacing: theme.spaceMedium
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.spaceMedium
+            spacing: theme.spaceMedium
             visible: root.tab === "find"
 
             // ---- find -----------------------------------------------------------
@@ -109,22 +114,22 @@ Item {
                 id: findHeader
 
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.padLarge
+                Layout.topMargin: theme.padLarge
                 title: "Find a skill"
                 eyebrow: "GitHub + skills.sh · or paste a repo / folder"
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
 
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: height / 2
-                    color: Colors.surfaceContainerHigh
+                    color: colors.surfaceContainerHigh
                     border.width: 1
-                    border.color: Theme.borderSubtle
+                    border.color: theme.borderSubtle
 
                     TextField {
                         id: searchField
@@ -133,9 +138,9 @@ Item {
                         anchors.leftMargin: 14
                         anchors.rightMargin: 14
                         placeholderText: "Find a skill, or paste a repo / folder…"
-                        placeholderTextColor: Colors.textOnSurfaceVariant
-                        color: Colors.textOnSurface
-                        font.family: Theme.fontFamily
+                        placeholderTextColor: colors.textOnSurfaceVariant
+                        color: colors.textOnSurface
+                        font.family: theme.fontFamily
                         font.pixelSize: 12
                         background: null
                         selectByMouse: true
@@ -162,7 +167,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
 
                 Repeater {
                     model: [{
@@ -222,8 +227,8 @@ Item {
             // ---- add a source (local folder or any git remote) -------------------
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: addRow.implicitHeight + Theme.padMedium * 2
-                radius: Theme.radiusMedium
+                implicitHeight: addRow.implicitHeight + theme.padMedium * 2
+                radius: theme.radiusMedium
                 visible: root.addingSource
 
                 ColumnLayout {
@@ -232,13 +237,13 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Theme.padMedium
-                    spacing: Theme.spaceSmall
+                    anchors.margins: theme.padMedium
+                    spacing: theme.spaceSmall
 
                     Text {
                         text: "Add a source"
-                        color: Colors.textOnSurface
-                        font.family: Theme.fontFamily
+                        color: colors.textOnSurface
+                        font.family: theme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.Medium
                     }
@@ -246,23 +251,23 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: "A folder on this machine (linked in place, so edits are live) or any git remote — including a private GitHub repository, using git's own credentials."
-                        color: Colors.textOnSurfaceVariant
-                        font.family: Theme.fontFamily
+                        color: colors.textOnSurfaceVariant
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spaceSmall
+                        spacing: theme.spaceSmall
 
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: 30
                             radius: height / 2
-                            color: Colors.surfaceContainerHigh
+                            color: colors.surfaceContainerHigh
                             border.width: 1
-                            border.color: Theme.borderSubtle
+                            border.color: theme.borderSubtle
 
                             TextField {
                                 id: sourcePathField
@@ -271,9 +276,9 @@ Item {
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
                                 placeholderText: "~/my-skills  or  git@github.com:team/skills.git"
-                                placeholderTextColor: Colors.textOnSurfaceVariant
-                                color: Colors.textOnSurface
-                                font.family: Theme.fontFamily
+                                placeholderTextColor: colors.textOnSurfaceVariant
+                                color: colors.textOnSurface
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 background: null
                                 selectByMouse: true
@@ -287,18 +292,18 @@ Item {
                             implicitWidth: 150
                             implicitHeight: 30
                             radius: height / 2
-                            color: Colors.surfaceContainerHigh
+                            color: colors.surfaceContainerHigh
                             border.width: 1
-                            border.color: Theme.borderSubtle
+                            border.color: theme.borderSubtle
 
                             TextField {
                                 anchors.fill: parent
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
                                 placeholderText: "ref (optional)"
-                                placeholderTextColor: Colors.textOnSurfaceVariant
-                                color: Colors.textOnSurface
-                                font.family: Theme.fontFamily
+                                placeholderTextColor: colors.textOnSurfaceVariant
+                                color: colors.textOnSurface
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 background: null
                                 selectByMouse: true
@@ -335,7 +340,7 @@ Item {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.spaceMedium
+            spacing: theme.spaceMedium
             visible: root.tab === "mcp"
 
             // ---- MCP server + agent registration --------------------------------
@@ -372,8 +377,8 @@ Item {
 
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: mcpColumn.implicitHeight + Theme.padMedium * 2
-                radius: Theme.radiusMedium
+                implicitHeight: mcpColumn.implicitHeight + theme.padMedium * 2
+                radius: theme.radiusMedium
 
                 ColumnLayout {
                     id: mcpColumn
@@ -381,23 +386,23 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Theme.padMedium
-                    spacing: Theme.spaceSmall
+                    anchors.margins: theme.padMedium
+                    spacing: theme.spaceSmall
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spaceSmall
+                        spacing: theme.spaceSmall
 
                         MaterialIcon {
                             iconName: Model.mcpStateIcon(root.mcpServer)
                             size: 14
-                            color: Model.mcpState(root.mcpServer) === "up" ? Colors.primary : Colors.warning
+                            color: Model.mcpState(root.mcpServer) === "up" ? colors.primary : colors.warning
                         }
 
                         Text {
                             text: Model.mcpStateLabel(root.mcpServer)
-                            color: Model.mcpState(root.mcpServer) === "up" ? Colors.primary : Colors.warning
-                            font.family: Theme.fontFamily
+                            color: Model.mcpState(root.mcpServer) === "up" ? colors.primary : colors.warning
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
                             font.weight: Font.Medium
                         }
@@ -405,8 +410,8 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: root.mcpServer ? String(root.mcpServer.url || "") : ""
-                            color: Colors.textOnSurfaceVariant
-                            font.family: Theme.fontFamily
+                            color: colors.textOnSurfaceVariant
+                            font.family: theme.fontFamily
                             font.pixelSize: 10
                             elide: Text.ElideMiddle
                         }
@@ -416,8 +421,8 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: Model.mcpDetail(root.mcpServer)
-                        color: Colors.textOnSurfaceVariant
-                        font.family: Theme.fontFamily
+                        color: colors.textOnSurfaceVariant
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         wrapMode: Text.WordWrap
                     }
@@ -429,19 +434,19 @@ Item {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            spacing: Theme.spaceSmall
+                            spacing: theme.spaceSmall
 
                             MaterialIcon {
                                 iconName: Model.agentStateIcon(modelData)
                                 size: 13
-                                color: Model.agentState(modelData) === "configured" ? Colors.primary : Colors.textOnSurfaceVariant
+                                color: Model.agentState(modelData) === "configured" ? colors.primary : colors.textOnSurfaceVariant
                             }
 
                             Text {
                                 Layout.preferredWidth: 104
                                 text: modelData.label
-                                color: Colors.textOnSurface
-                                font.family: Theme.fontFamily
+                                color: colors.textOnSurface
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                             }
@@ -449,16 +454,16 @@ Item {
                             Text {
                                 Layout.preferredWidth: 88
                                 text: Model.agentStateLabel(modelData)
-                                color: Model.agentState(modelData) === "configured" ? Colors.primary : Colors.textOnSurfaceVariant
-                                font.family: Theme.fontFamily
+                                color: Model.agentState(modelData) === "configured" ? colors.primary : colors.textOnSurfaceVariant
+                                font.family: theme.fontFamily
                                 font.pixelSize: 10
                             }
 
                             Text {
                                 Layout.fillWidth: true
                                 text: String(modelData.detail || "")
-                                color: Colors.textOnSurfaceVariant
-                                font.family: Theme.fontFamily
+                                color: colors.textOnSurfaceVariant
+                                font.family: theme.fontFamily
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }
@@ -520,7 +525,7 @@ Item {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.spaceMedium
+            spacing: theme.spaceMedium
             visible: root.tab === "find"
 
             // ---- a refusal is information ---------------------------------------
@@ -528,8 +533,8 @@ Item {
                 Layout.fillWidth: true
                 visible: root.lastError.length > 0
                 text: root.lastError
-                color: Colors.error !== undefined ? Colors.error : Colors.tertiary
-                font.family: Theme.fontFamily
+                color: colors.error !== undefined ? colors.error : colors.tertiary
+                font.family: theme.fontFamily
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
             }
@@ -537,7 +542,7 @@ Item {
             // ---- search results --------------------------------------------------
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
                 visible: root.results.length > 0
 
                 SectionHeader {
@@ -553,8 +558,8 @@ Item {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        implicitHeight: resultRow.implicitHeight + Theme.padMedium * 2
-                        radius: Theme.radiusMedium
+                        implicitHeight: resultRow.implicitHeight + theme.padMedium * 2
+                        radius: theme.radiusMedium
 
                         RowLayout {
                             id: resultRow
@@ -562,8 +567,8 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Theme.padMedium
-                            spacing: Theme.spaceSmall
+                            anchors.margins: theme.padMedium
+                            spacing: theme.spaceSmall
 
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -571,23 +576,23 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: Theme.spaceSmall
+                                    spacing: theme.spaceSmall
 
                                     // What the user is looking at: a whole repository or one skill
                                     // inside one. The two catalogs answer differently, so the row says
                                     // which answer this is.
                                     Text {
                                         text: Model.hitBadge(modelData)
-                                        color: Colors.primary
-                                        font.family: Theme.fontFamily
+                                        color: colors.primary
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 9
                                         font.weight: Font.Medium
                                     }
 
                                     Text {
                                         text: Model.hitTitle(modelData)
-                                        color: Colors.textOnSurface
-                                        font.family: Theme.fontFamily
+                                        color: colors.textOnSurface
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 13
                                         font.weight: Font.Medium
                                         elide: Text.ElideRight
@@ -599,8 +604,8 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: Model.hitSubtitle(modelData)
-                                    color: Colors.textOnSurfaceVariant
-                                    font.family: Theme.fontFamily
+                                    color: colors.textOnSurfaceVariant
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
                                 }
@@ -634,19 +639,19 @@ Item {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.spaceMedium
+            spacing: theme.spaceMedium
             visible: root.tab === "installed"
 
             // ---- installed sources ----------------------------------------------
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
 
                 SectionHeader {
                     id: installedHeader
 
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.spaceSmall
+                    Layout.topMargin: theme.spaceSmall
                     title: "Installed"
                     eyebrow: root.skills ? (root.skills.enabledSkillCount + " of " + root.skills.skillCount + " enabled") : ""
                 }
@@ -654,8 +659,8 @@ Item {
                 GlassCard {
                     Layout.fillWidth: true
                     visible: root.ready && root.sources.length === 0
-                    implicitHeight: emptyRow.implicitHeight + Theme.padMedium * 2
-                    radius: Theme.radiusMedium
+                    implicitHeight: emptyRow.implicitHeight + theme.padMedium * 2
+                    radius: theme.radiusMedium
 
                     RowLayout {
                         id: emptyRow
@@ -663,13 +668,13 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: Theme.padMedium
-                        spacing: Theme.spaceMedium
+                        anchors.margins: theme.padMedium
+                        spacing: theme.spaceMedium
 
                         MaterialIcon {
                             iconName: "auto_awesome"
                             size: 18
-                            color: Colors.primary
+                            color: colors.primary
                         }
 
                         ColumnLayout {
@@ -678,8 +683,8 @@ Item {
 
                             Text {
                                 text: "No skills installed yet"
-                                color: Colors.textOnSurface
-                                font.family: Theme.fontFamily
+                                color: colors.textOnSurface
+                                font.family: theme.fontFamily
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
                             }
@@ -687,8 +692,8 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: "Search above, or add a folder or a git remote."
-                                color: Colors.textOnSurfaceVariant
-                                font.family: Theme.fontFamily
+                                color: colors.textOnSurfaceVariant
+                                font.family: theme.fontFamily
                                 font.pixelSize: 10
                                 wrapMode: Text.WordWrap
                             }
@@ -720,8 +725,8 @@ Item {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        implicitHeight: sourceColumn.implicitHeight + Theme.padMedium * 2
-                        radius: Theme.radiusMedium
+                        implicitHeight: sourceColumn.implicitHeight + theme.padMedium * 2
+                        radius: theme.radiusMedium
 
                         ColumnLayout {
                             id: sourceColumn
@@ -729,12 +734,12 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Theme.padMedium
-                            spacing: Theme.spaceSmall
+                            anchors.margins: theme.padMedium
+                            spacing: theme.spaceSmall
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Theme.spaceSmall
+                                spacing: theme.spaceSmall
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -742,8 +747,8 @@ Item {
 
                                     Text {
                                         text: modelData.label || modelData.id
-                                        color: Colors.textOnSurface
-                                        font.family: Theme.fontFamily
+                                        color: colors.textOnSurface
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 13
                                         font.weight: Font.Medium
                                         elide: Text.ElideRight
@@ -752,8 +757,8 @@ Item {
 
                                     Text {
                                         text: (modelData.spec || "") + "  ·  " + Model.sourceSummary(modelData)
-                                        color: Colors.textOnSurfaceVariant
-                                        font.family: Theme.fontFamily
+                                        color: colors.textOnSurfaceVariant
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 11
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
@@ -836,27 +841,27 @@ Item {
                                     required property var modelData
 
                                     Layout.fillWidth: true
-                                    spacing: Theme.spaceSmall
+                                    spacing: theme.spaceSmall
 
                                     MaterialIcon {
                                         iconName: modelData.state === "linked" ? "check_circle" : "radio_button_unchecked"
                                         size: 14
-                                        color: modelData.state === "linked" ? Colors.primary : Colors.textOnSurfaceVariant
+                                        color: modelData.state === "linked" ? colors.primary : colors.textOnSurfaceVariant
                                     }
 
                                     Text {
                                         Layout.fillWidth: true
                                         text: modelData.id
-                                        color: Colors.textOnSurface
-                                        font.family: Theme.fontFamily
+                                        color: colors.textOnSurface
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
                                     }
 
                                     Text {
                                         text: modelData.origin || ""
-                                        color: Colors.textOnSurfaceVariant
-                                        font.family: Theme.fontFamily
+                                        color: colors.textOnSurfaceVariant
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 10
                                     }
 
@@ -884,12 +889,12 @@ Item {
             // ---- trash -----------------------------------------------------------
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
                 visible: (root.skills ? root.skills.trash.length : 0) > 0
 
                 SectionHeader {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.spaceSmall
+                    Layout.topMargin: theme.spaceSmall
                     title: "Recently removed"
                     eyebrow: (root.skills ? root.skills.trash.length : 0) + " recoverable"
                 }
@@ -901,8 +906,8 @@ Item {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        implicitHeight: trashRow.implicitHeight + Theme.padSmall * 2
-                        radius: Theme.radiusMedium
+                        implicitHeight: trashRow.implicitHeight + theme.padSmall * 2
+                        radius: theme.radiusMedium
 
                         RowLayout {
                             id: trashRow
@@ -910,14 +915,14 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Theme.padSmall
-                            spacing: Theme.spaceSmall
+                            anchors.margins: theme.padSmall
+                            spacing: theme.spaceSmall
 
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.name
-                                color: Colors.textOnSurface
-                                font.family: Theme.fontFamily
+                                color: colors.textOnSurface
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                             }
@@ -946,12 +951,12 @@ Item {
             // ---- doctor ----------------------------------------------------------
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spaceSmall
+                spacing: theme.spaceSmall
                 visible: root.findings.length > 0
 
                 SectionHeader {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.spaceSmall
+                    Layout.topMargin: theme.spaceSmall
                     title: "Doctor"
                     eyebrow: root.findings.length + " finding" + (root.findings.length === 1 ? "" : "s")
                 }
@@ -963,8 +968,8 @@ Item {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        implicitHeight: findingRow.implicitHeight + Theme.padSmall * 2
-                        radius: Theme.radiusMedium
+                        implicitHeight: findingRow.implicitHeight + theme.padSmall * 2
+                        radius: theme.radiusMedium
 
                         RowLayout {
                             id: findingRow
@@ -972,13 +977,13 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Theme.padSmall
-                            spacing: Theme.spaceSmall
+                            anchors.margins: theme.padSmall
+                            spacing: theme.spaceSmall
 
                             MaterialIcon {
                                 iconName: "warning"
                                 size: 14
-                                color: Colors.warning !== undefined ? Colors.warning : Colors.tertiary
+                                color: colors.warning !== undefined ? colors.warning : colors.tertiary
                             }
 
                             ColumnLayout {
@@ -987,16 +992,16 @@ Item {
 
                                 Text {
                                     text: modelData.kind + " · " + (modelData.skill || "")
-                                    color: Colors.textOnSurface
-                                    font.family: Theme.fontFamily
+                                    color: colors.textOnSurface
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.detail || modelData.path
-                                    color: Colors.textOnSurfaceVariant
-                                    font.family: Theme.fontFamily
+                                    color: colors.textOnSurfaceVariant
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 10
                                     elide: Text.ElideMiddle
                                 }

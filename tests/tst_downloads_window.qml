@@ -66,7 +66,7 @@ Item {
         // bring it back to the foreground, not silently do nothing.
         assert(/function raiseWindow\(\)/.test(winSrc),
             "DownloadsWindow must expose raiseWindow()");
-        assert(winSrc.indexOf("WindowService.activateWindowByTitle") >= 0,
+        assert(winSrc.indexOf("WindowPort.activateWindowByTitle") >= 0,
             "raiseWindow must activate the toplevel by caption (shell windows have no UUID in the watcher list)");
         const windowSvcSrc = readLocalFile("../modules/Astral/Kernel/services/WindowService.qml");
         assert(/function activateWindowByTitle\(title\)/.test(windowSvcSrc)

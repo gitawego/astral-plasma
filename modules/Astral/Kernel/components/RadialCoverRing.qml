@@ -1,8 +1,9 @@
 import QtQuick
 import "motion"
-import "../theme"
+import "../tokens"
 import "../services"
-import "../config"
+import "../Host"
+import Astral.Kernel.Host 1.0
 
 // ============================================================================
 // RadialCoverRing — 40 spectrum bars around the album cover
@@ -23,7 +24,8 @@ Item {
 
     property real innerRadius: 58
     property bool isTargetVisible: true
-    property bool isPlaying: (typeof MprisMedia !== "undefined" && MprisMedia) ? MprisMedia.isPlaying : false
+    property bool isPlaying: (typeof MediaPort !== "undefined"
+        && typeof MediaPort.isPlaying === "boolean") ? MediaPort.isPlaying : false
 
     implicitWidth: (innerRadius + maxBarHeight + barSpacing) * 2 + 10
     implicitHeight: implicitWidth
@@ -37,9 +39,9 @@ Item {
     readonly property real barWidth: 2.5
 
     // Audio reactivity
-    readonly property bool isVisualizerActive: (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.active === true)
-    readonly property real audioEnergy: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? AudioVisualizer.displayEnergy : 0.0
-    readonly property real audioBeat: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? AudioVisualizer.displayBeat : 0.0
+    readonly property bool isVisualizerActive: (typeof AudioPort !== "undefined" && AudioVisualizer && AudioPort.active === true)
+    readonly property real audioEnergy: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? AudioPort.displayEnergy : 0.0
+    readonly property real audioBeat: (isVisualizerActive && root.isTargetVisible && root.isPlaying) ? AudioPort.displayBeat : 0.0
 
     // Clock pacer for smooth continuous bar interpolation when active audio flows.
     // Capped at Theme.decorativeMaxFps so full-screen surfaces stay idle-capable.
@@ -58,12 +60,12 @@ Item {
     readonly property real alphaEase: 0.22
 
     function getBarValue(idx) {
-        if (!root.isPlaying || !root.isVisualizerActive || !AudioVisualizer.displayBands || AudioVisualizer.displayBands.length === 0) {
+        if (!root.isPlaying || !root.isVisualizerActive || !AudioPort.displayBands || AudioPort.displayBands.length === 0) {
             return 0.0;
         }
 
         let bandIdx = Math.floor((idx / root.barsCount) * 16);
-        let raw = AudioVisualizer.displayBands[bandIdx] || 0.0;
+        let raw = AudioPort.displayBands[bandIdx] || 0.0;
         let boosted = raw * (0.8 + root.audioEnergy * 0.5 + (root.audioBeat > 0.05 ? root.audioBeat * 0.3 : 0.0));
         return Math.max(0.0, Math.min(1.0, boosted));
     }

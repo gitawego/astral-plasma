@@ -12,17 +12,25 @@
 use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 fn kernel_files() -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
                 walk(&path, out);
-            } else if matches!(path.extension().and_then(|e| e.to_str()), Some("qml") | Some("js")) {
+            } else if matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("qml") | Some("js")
+            ) {
                 out.push(path);
             }
         }
@@ -74,15 +82,25 @@ fn paths_owns_the_daemon_and_the_depth_is_right() {
 
 #[test]
 fn config_delegates_the_daemon_path() {
-    let config = std::fs::read_to_string(repo_root().join("modules/Astral/Kernel/config/Config.qml"))
-        .expect("Config.qml exists");
+    let config =
+        std::fs::read_to_string(repo_root().join("modules/Astral/Kernel/config/Config.qml"))
+            .expect("Config.qml exists");
+    let adapter = std::fs::read_to_string(
+        repo_root().join("modules/Astral/Kernel/config/ConfigPersistence.qml"),
+    )
+    .expect("ConfigPersistence.qml exists");
     assert!(
-        config.contains("readonly property string daemonBin: Paths.daemonBin"),
-        "Config.daemonBin must delegate to Paths, not compute a second path"
+        config.contains("property string daemonBin: \"\""),
+        "Config.daemonBin must stay a data holder filled at the boundary"
     );
     assert!(
-        !config.contains("bin/astral-plasma\").toString()"),
-        "Config must not resolve the binary itself"
+        adapter.contains("Config.daemonBin = Paths.daemonBin"),
+        "the settings adapter must fill Config.daemonBin from Paths"
+    );
+    assert!(
+        !config.contains("bin/astral-plasma\").toString()")
+            && !adapter.contains("bin/astral-plasma\").toString()"),
+        "neither Config nor its adapter may resolve the binary itself"
     );
 }
 

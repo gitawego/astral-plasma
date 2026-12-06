@@ -62,7 +62,9 @@ fn every_fixture_case_has_a_manifest_and_an_expectation() {
 #[test]
 fn rust_accepts_exactly_what_the_fixtures_say() {
     for case in cases() {
-        let expected = case.expect["load"].as_bool().expect("expect.json has `load`");
+        let expected = case.expect["load"]
+            .as_bool()
+            .expect("expect.json has `load`");
         let bytes = std::fs::read(&case.manifest).unwrap();
         let outcome = Manifest::parse(&bytes);
         assert_eq!(
@@ -70,7 +72,11 @@ fn rust_accepts_exactly_what_the_fixtures_say() {
             expected,
             "{}: Rust {} the manifest but the fixture expects load={expected}{}",
             case.name,
-            if outcome.is_ok() { "accepted" } else { "refused" },
+            if outcome.is_ok() {
+                "accepted"
+            } else {
+                "refused"
+            },
             match &outcome {
                 Err(err) => format!(": {err}"),
                 Ok(_) => String::new(),
@@ -101,6 +107,10 @@ fn a_fixture_manifest_that_rust_accepts_survives_a_round_trip() {
         let manifest = Manifest::parse(&bytes).unwrap();
         let json = serde_json::to_vec(&manifest).unwrap();
         let parsed = Manifest::parse(&json).unwrap();
-        assert_eq!(parsed, manifest, "{}: round trip changed the manifest", case.name);
+        assert_eq!(
+            parsed, manifest,
+            "{}: round trip changed the manifest",
+            case.name
+        );
     }
 }

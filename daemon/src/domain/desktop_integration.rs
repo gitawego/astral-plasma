@@ -136,7 +136,10 @@ pub struct ClaimRecord {
 /// is never left half handed back: the keys first, then KWin's blur, then the
 /// panel service, because a plasmashell started while the shell's keys are still
 /// claimed shows the user a desktop whose Meta keys do nothing.
-pub fn plan_stale_hand_back(records: &[ClaimRecord], current_boot_id: Option<&str>) -> Vec<HandBack> {
+pub fn plan_stale_hand_back(
+    records: &[ClaimRecord],
+    current_boot_id: Option<&str>,
+) -> Vec<HandBack> {
     let mut steps: Vec<HandBack> = records
         .iter()
         .filter(|record| claim_is_stale(&record.stamp, current_boot_id))
@@ -199,8 +202,14 @@ mod tests {
 
     #[test]
     fn a_respawned_panel_is_disabled_again() {
-        let observed = ObservedState { panels_present: 2, ..healthy() };
-        assert_eq!(plan_repairs(&observed, &desired()), vec![Repair::DisablePanels]);
+        let observed = ObservedState {
+            panels_present: 2,
+            ..healthy()
+        };
+        assert_eq!(
+            plan_repairs(&observed, &desired()),
+            vec![Repair::DisablePanels]
+        );
     }
 
     #[test]
@@ -218,14 +227,26 @@ mod tests {
 
     #[test]
     fn a_lost_claim_with_the_script_still_loaded_only_re_claims() {
-        let observed = ObservedState { shortcuts_claimed: false, ..healthy() };
-        assert_eq!(plan_repairs(&observed, &desired()), vec![Repair::ClaimShortcuts]);
+        let observed = ObservedState {
+            shortcuts_claimed: false,
+            ..healthy()
+        };
+        assert_eq!(
+            plan_repairs(&observed, &desired()),
+            vec![Repair::ClaimShortcuts]
+        );
     }
 
     #[test]
     fn a_missing_window_rule_is_re_applied() {
-        let observed = ObservedState { frameless_rule_present: false, ..healthy() };
-        assert_eq!(plan_repairs(&observed, &desired()), vec![Repair::ApplyFramelessRule]);
+        let observed = ObservedState {
+            frameless_rule_present: false,
+            ..healthy()
+        };
+        assert_eq!(
+            plan_repairs(&observed, &desired()),
+            vec![Repair::ApplyFramelessRule]
+        );
     }
 
     #[test]
@@ -326,7 +347,10 @@ mod tests {
             record(HandBack::Shortcuts, boot("boot-b")),
             record(HandBack::Panels, boot("boot-a")),
         ];
-        assert_eq!(plan_stale_hand_back(&records, Some("boot-b")), vec![HandBack::Panels]);
+        assert_eq!(
+            plan_stale_hand_back(&records, Some("boot-b")),
+            vec![HandBack::Panels]
+        );
     }
 
     #[test]
@@ -353,7 +377,10 @@ mod tests {
         assert!(restore_on_exit(Some(true)));
         assert!(!restore_on_exit(Some(false)));
 
-        assert_eq!(auto_restore_from_settings(r#"{"plasma":{"autoRestoreOnExit":false}}"#), Some(false));
+        assert_eq!(
+            auto_restore_from_settings(r#"{"plasma":{"autoRestoreOnExit":false}}"#),
+            Some(false)
+        );
         assert_eq!(auto_restore_from_settings(r#"{"plasma":{}}"#), None);
         assert_eq!(auto_restore_from_settings("not json"), None);
     }

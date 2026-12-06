@@ -5,11 +5,13 @@ import QtQuick
 // ============================================================================
 // The second thing a migrated surface needs (the first was `ShellState`). A surface
 // shows windows, so it needs the window list, the thumbnails, and three actions.
-// It cannot import `Kernel/services`: a Loader-loaded component gets its **own**
-// singleton instance, and that instance has no windows (spec C.10 - the migrated
-// overview opened with an empty preview grid for exactly this reason).
 //
-// So the shell fills this object and injects it. Data is plain properties (QML
+// It should not import `Kernel/services`: that couples an app to the kernel and
+// makes standalone tests impossible. (The 2026-11-08 diagnosis that an import
+// was a *different* singleton instance was disproved on 2026-11-29 - see spec
+// C.9/C.10 - so the reason is the contract, not duplicate state.)
+//
+// The shell fills this object and injects it. Data is plain properties (QML
 // notifies on assignment); operations are supplied as callables and default to
 // `null`, which makes "this shell cannot do that" a representable state instead of
 // a silent no-op. Every call is contained: a throwing implementation returns false

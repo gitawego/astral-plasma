@@ -56,6 +56,8 @@ SettingsPage {
             SkillsApp {
                 id: skillsApp
 
+                // The settings host sits in the shell; hand the app its design port.
+                design: ({ theme: Theme, colors: Colors })
                 visible: root.appEnabled
                 width: parent.width
                 skills: SkillsService

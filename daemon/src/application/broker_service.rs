@@ -68,7 +68,11 @@ pub fn handle_line(
             let response = json!({ "id": id, "status": "denied", "reason": "token does not match this launch" });
             return (
                 response.to_string(),
-                audit(method, "denied", "token does not match this launch".to_string()),
+                audit(
+                    method,
+                    "denied",
+                    "token does not match this launch".to_string(),
+                ),
             );
         }
     }
@@ -76,11 +80,18 @@ pub fn handle_line(
     match authorize(method, &config.granted, limiter, now_ms) {
         Decision::Unsupported => {
             let response = json!({ "id": id, "status": "unsupported", "reason": format!("no method '{method}'") });
-            (response.to_string(), audit(method, "unsupported", "unknown method".to_string()))
+            (
+                response.to_string(),
+                audit(method, "unsupported", "unknown method".to_string()),
+            )
         }
         Decision::RateLimited => {
-            let response = json!({ "id": id, "status": "stale", "reason": "too many calls; slow down" });
-            (response.to_string(), audit(method, "stale", "rate limited".to_string()))
+            let response =
+                json!({ "id": id, "status": "stale", "reason": "too many calls; slow down" });
+            (
+                response.to_string(),
+                audit(method, "stale", "rate limited".to_string()),
+            )
         }
         Decision::Deny { permission } => {
             let reason = format!("needs '{permission}', which this app has not been granted");
@@ -90,7 +101,10 @@ pub fn handle_line(
         Decision::Allow { .. } => match resolve(method, &request) {
             Some(value) => {
                 let response = json!({ "id": id, "status": "applied", "value": value });
-                (response.to_string(), audit(method, "applied", String::new()))
+                (
+                    response.to_string(),
+                    audit(method, "applied", String::new()),
+                )
             }
             None => {
                 let reason = format!("this shell cannot serve '{method}' yet");
@@ -110,7 +124,10 @@ pub fn serve(
     let _ = std::fs::remove_file(socket_path);
     let listener = UnixListener::bind(socket_path)?;
     // Only this user may talk to the broker.
-    std::fs::set_permissions(socket_path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    std::fs::set_permissions(
+        socket_path,
+        std::os::unix::fs::PermissionsExt::from_mode(0o600),
+    )?;
 
     let handle = std::thread::spawn(move || {
         let mut limiter = RateLimiter::new(0);
@@ -121,7 +138,12 @@ pub fn serve(
     Ok(handle)
 }
 
-fn handle_stream(stream: UnixStream, config: &BrokerConfig, limiter: &mut RateLimiter, resolve: &MethodResult) {
+fn handle_stream(
+    stream: UnixStream,
+    config: &BrokerConfig,
+    limiter: &mut RateLimiter,
+    resolve: &MethodResult,
+) {
     let mut writer = match stream.try_clone() {
         Ok(clone) => clone,
         Err(_) => return,
@@ -206,7 +228,10 @@ mod tests {
         );
         let value: Value = serde_json::from_str(&response).unwrap();
         assert_eq!(value["status"], "denied");
-        assert!(value["reason"].as_str().unwrap().contains("windows.control"));
+        assert!(value["reason"]
+            .as_str()
+            .unwrap()
+            .contains("windows.control"));
         assert_eq!(audit.outcome, "denied");
     }
 

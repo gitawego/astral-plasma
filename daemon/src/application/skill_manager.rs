@@ -38,7 +38,9 @@ pub struct SkillContext {
 impl SkillContext {
     pub fn new(paths: SkillPaths, now: u64) -> Self {
         let git = GitCli::new(paths.git_cache.clone());
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/"));
         Self {
             paths,
             git,
@@ -207,11 +209,16 @@ pub fn list(ctx: &SkillContext) -> DynResult<Vec<InstalledSource>> {
         for skill_id in ledger.skills_of(&source.id) {
             let rows: Vec<_> = ledger.for_skill(&skill_id, Some(&source.id));
             let first = rows.first();
-            let state = ledger.state_of(&source.id, &skill_id).unwrap_or(LinkState::Disabled);
+            let state = ledger
+                .state_of(&source.id, &skill_id)
+                .unwrap_or(LinkState::Disabled);
             let mut targets: Vec<String> = rows.iter().map(|row| row.target_id.clone()).collect();
             targets.sort();
             targets.dedup();
-            let mut links: Vec<String> = rows.iter().map(|row| row.link.display().to_string()).collect();
+            let mut links: Vec<String> = rows
+                .iter()
+                .map(|row| row.link.display().to_string())
+                .collect();
             links.sort();
             skills.push(InstalledSkill {
                 id: skill_id.as_str().to_string(),
@@ -223,7 +230,10 @@ pub fn list(ctx: &SkillContext) -> DynResult<Vec<InstalledSource>> {
                 links,
             });
         }
-        let enabled_count = skills.iter().filter(|skill| skill.state == LinkState::Linked).count();
+        let enabled_count = skills
+            .iter()
+            .filter(|skill| skill.state == LinkState::Linked)
+            .count();
         out.push(InstalledSource {
             id: source.id.clone(),
             label: source.label.clone(),
@@ -269,7 +279,11 @@ pub fn inspect(ctx: &SkillContext, input: &str) -> DynResult<Inspection> {
     let spec = resolve_source(ctx, input)?;
     let ledger = read_ledger(&ctx.paths.ledger).unwrap_or_default();
     let id = source_id(&spec);
-    let installed_ids: Vec<String> = ledger.skills_of(&id).iter().map(|s| s.as_str().to_string()).collect();
+    let installed_ids: Vec<String> = ledger
+        .skills_of(&id)
+        .iter()
+        .map(|s| s.as_str().to_string())
+        .collect();
 
     let (skills, sha, ref_name) = discover_source(ctx, &spec)?;
     Ok(Inspection {
@@ -345,7 +359,11 @@ fn source_tree(ctx: &SkillContext, spec: &SourceSpec) -> DynResult<SourceTree> {
 
 /// The local directory for one skill inside a source tree. Reject `..` from a pasted web URL:
 /// the checkout root is a cache, but a path that escapes it is still a path traversal.
-fn skill_root(root: &Path, source_subpath: Option<&str>, skill_subpath: &str) -> DynResult<PathBuf> {
+fn skill_root(
+    root: &Path,
+    source_subpath: Option<&str>,
+    skill_subpath: &str,
+) -> DynResult<PathBuf> {
     let mut path = root.to_path_buf();
     for subpath in [source_subpath.unwrap_or(""), skill_subpath] {
         for component in subpath.split('/') {
@@ -408,7 +426,10 @@ pub fn read_skill(ctx: &SkillContext, input: &str, skill: &str) -> DynResult<Ski
             if available.is_empty() {
                 format!("{input} contains no skills (no SKILL.md found)")
             } else {
-                format!("no skill '{skill}' in {input}; available: {}", available.join(", "))
+                format!(
+                    "no skill '{skill}' in {input}; available: {}",
+                    available.join(", ")
+                )
             }
         })?;
     // The shallow discovery intentionally stops at a root skill; that hides nested examples from
@@ -423,7 +444,9 @@ pub fn read_skill(ctx: &SkillContext, input: &str, skill: &str) -> DynResult<Ski
             .filter(|other| other.subpath != meta.subpath)
             .filter(|other| {
                 meta.subpath.is_empty()
-                    || other.subpath.starts_with(&format!("{}/", meta.subpath.trim_matches('/')))
+                    || other
+                        .subpath
+                        .starts_with(&format!("{}/", meta.subpath.trim_matches('/')))
             })
             .map(|other| other.subpath.clone())
             .collect::<Vec<_>>(),
@@ -522,7 +545,10 @@ pub fn search(
     let query = query.trim();
     let source = source.trim().to_ascii_lowercase();
     if query.is_empty()
-        && matches!(source.as_str(), "github" | "skills.sh" | "skillssh" | "all" | "")
+        && matches!(
+            source.as_str(),
+            "github" | "skills.sh" | "skillssh" | "all" | ""
+        )
     {
         return Err(
             "a search query is required for a catalog; use source 'added' to list added sources"
@@ -569,10 +595,9 @@ pub fn search(
     };
     let mut deduped: Vec<SearchHit> = Vec::new();
     for hit in hits.drain(..) {
-        if !deduped
-            .iter()
-            .any(|existing| existing.source == hit.source && existing.name == hit.name && existing.kind == hit.kind)
-        {
+        if !deduped.iter().any(|existing| {
+            existing.source == hit.source && existing.name == hit.name && existing.kind == hit.kind
+        }) {
             deduped.push(hit);
         }
     }
@@ -740,7 +765,10 @@ pub fn install(
         None => parse_source(input).map_err(|error| error.to_string())?,
     };
     let id = source_id(&parsed);
-    let spec = ledger.source(&id).map(|source| source.spec.clone()).unwrap_or(parsed);
+    let spec = ledger
+        .source(&id)
+        .map(|source| source.spec.clone())
+        .unwrap_or(parsed);
     let known_source = ledger.source(&id).is_some();
     if !known_source && !accept {
         return Err(format!(
@@ -782,7 +810,8 @@ pub fn install(
     }
 
     // Materialise content and build the desired state.
-    let mut targets = resolve_targets(ctx.targets.as_deref(), &ctx.home).map_err(|error| error.to_string())?;
+    let mut targets =
+        resolve_targets(ctx.targets.as_deref(), &ctx.home).map_err(|error| error.to_string())?;
     // D5: copying is the per-target exception for an agent that does not follow links.
     if !ctx.copy_targets.is_empty() {
         for target in targets.iter_mut() {
@@ -810,7 +839,7 @@ pub fn install(
         });
     }
 
-    let mut plan = plan_install(&desired, &targets, &ledger, &RealFs, ctx.now);
+    let plan = plan_install(&desired, &targets, &ledger, &RealFs, ctx.now);
     // Refuse to write if anything is occupied by something that is not ours: the user must
     // decide (spec §6.3), and a half-install is worse than a clear refusal.
     for conflict in &plan.conflicts {
@@ -822,7 +851,10 @@ pub fn install(
             sha,
             ref_name,
             installed: Vec::new(),
-            skipped: skills.iter().map(|skill| skill.id.as_str().to_string()).collect(),
+            skipped: skills
+                .iter()
+                .map(|skill| skill.id.as_str().to_string())
+                .collect(),
             created: 0,
             replaced: 0,
             conflicts,
@@ -853,7 +885,10 @@ pub fn install(
         source: spec.display(),
         sha,
         ref_name,
-        installed: skills.iter().map(|skill| skill.id.as_str().to_string()).collect(),
+        installed: skills
+            .iter()
+            .map(|skill| skill.id.as_str().to_string())
+            .collect(),
         skipped: Vec::new(),
         created: applied.created,
         replaced: applied.replaced,
@@ -875,7 +910,16 @@ fn materialise(
             path: local.path.join(&skill.subpath),
         }),
         SourceSpec::Local(local) => {
-            let path = store_dir(ctx, &format!("local/{}", crate::domain::skill_source::slug(&local.path.display().to_string())), ref_label, "local", &skill.id);
+            let path = store_dir(
+                ctx,
+                &format!(
+                    "local/{}",
+                    crate::domain::skill_source::slug(&local.path.display().to_string())
+                ),
+                ref_label,
+                "local",
+                &skill.id,
+            );
             let source = local.path.join(&skill.subpath);
             if path.exists() {
                 std::fs::remove_dir_all(&path)?;
@@ -884,11 +928,16 @@ fn materialise(
             Ok(Origin::Local { path })
         }
         SourceSpec::Git(git) => {
-            let origin = ctx.git.fetch(&git.url, git.ref_name.as_deref(), &ctx.auth(spec));
+            let origin = ctx
+                .git
+                .fetch(&git.url, git.ref_name.as_deref(), &ctx.auth(spec));
             // `install` fetched already; reuse that tree rather than cloning twice.
             let (files, workdir) = match origin {
                 Ok(fetched) => (fetched.files, Some(fetched.workdir)),
-                Err(_) => (read_local_tree(&ctx.paths.git_cache).unwrap_or_default(), None),
+                Err(_) => (
+                    read_local_tree(&ctx.paths.git_cache).unwrap_or_default(),
+                    None,
+                ),
             };
             let sha_label = sha.unwrap_or("unknown");
             let short = &sha_label[..sha_label.len().min(12)];
@@ -919,7 +968,13 @@ fn materialise(
     }
 }
 
-fn store_dir(ctx: &SkillContext, url: &str, ref_label: &str, short_sha: &str, skill: &SkillId) -> PathBuf {
+fn store_dir(
+    ctx: &SkillContext,
+    url: &str,
+    ref_label: &str,
+    short_sha: &str,
+    skill: &SkillId,
+) -> PathBuf {
     let host = host_of(&SourceSpec::Git(crate::domain::skill_source::GitSource {
         url: url.to_string(),
         ref_name: None,
@@ -938,18 +993,29 @@ fn store_dir(ctx: &SkillContext, url: &str, ref_label: &str, short_sha: &str, sk
         .split_once(['/', ':'])
         .map(|(_, rest)| rest.to_string())
         .unwrap_or_else(|| stripped.to_string());
-    let mut directory = ctx.paths.store.join(crate::domain::skill_source::slug(&host));
+    let mut directory = ctx
+        .paths
+        .store
+        .join(crate::domain::skill_source::slug(&host));
     for segment in path_part.split('/') {
         if !segment.is_empty() {
             directory = directory.join(crate::domain::skill_source::slug(segment));
         }
     }
     directory
-        .join(format!("{}@{}", crate::domain::skill_source::slug(ref_label), short_sha))
+        .join(format!(
+            "{}@{}",
+            crate::domain::skill_source::slug(ref_label),
+            short_sha
+        ))
         .join(skill.as_str())
 }
 
-fn write_skill_files(directory: &Path, files: &[(String, Vec<u8>)], subpath: &str) -> DynResult<()> {
+fn write_skill_files(
+    directory: &Path,
+    files: &[(String, Vec<u8>)],
+    subpath: &str,
+) -> DynResult<()> {
     let prefix = subpath.trim_matches('/');
     for (path, bytes) in files {
         let relative = if prefix.is_empty() {
@@ -1046,7 +1112,10 @@ pub fn update(ctx: &SkillContext, source_id: &str) -> DynResult<UpdateReport> {
             source_id: source_id.to_string(),
             skill: skill.clone(),
             origin,
-            scope: rows.first().map(|row| row.scope.clone()).unwrap_or(Scope::Global),
+            scope: rows
+                .first()
+                .map(|row| row.scope.clone())
+                .unwrap_or(Scope::Global),
         }];
         let plan = plan_install(&desired, &targets, &ledger, &RealFs, ctx.now);
         for conflict in &plan.conflicts {
@@ -1086,7 +1155,10 @@ pub fn update(ctx: &SkillContext, source_id: &str) -> DynResult<UpdateReport> {
 }
 
 /// The commit a source's rows currently point at.
-fn previous_origin(ledger: &crate::domain::skill_ledger::Ledger, source_id: &str) -> Option<(String, String)> {
+fn previous_origin(
+    ledger: &crate::domain::skill_ledger::Ledger,
+    source_id: &str,
+) -> Option<(String, String)> {
     for row in ledger.for_source(source_id) {
         if let Origin::Store { ref_name, sha, .. } = &row.origin {
             return Some((sha.clone(), ref_name.clone()));
@@ -1107,7 +1179,11 @@ fn store_path_with_sha(path: &Path, sha: &str) -> Option<PathBuf> {
     let short = &sha[..sha.len().min(12)];
     // The version directory *and* the skill inside it: the origin path points at the skill
     // (`…/<ref>@<sha>/<skill>`), and dropping that last component links a farm at the version.
-    Some(parent.with_file_name(format!("{ref_part}@{short}")).join(skill))
+    Some(
+        parent
+            .with_file_name(format!("{ref_part}@{short}"))
+            .join(skill),
+    )
 }
 
 /// Put a source back to the commit it had before its last update (one-deep rollback, D11).
@@ -1120,9 +1196,15 @@ pub fn rollback(ctx: &SkillContext, source_id: &str) -> DynResult<UpdateReport> 
         .source(source_id)
         .ok_or_else(|| format!("no source '{source_id}'"))?;
     let Some(previous_sha) = source.previous_sha.clone() else {
-        return Err(format!("'{source_id}' has no previous version recorded (nothing to roll back to)").into());
+        return Err(format!(
+            "'{source_id}' has no previous version recorded (nothing to roll back to)"
+        )
+        .into());
     };
-    let previous_ref = source.previous_ref.clone().unwrap_or_else(|| "main".to_string());
+    let previous_ref = source
+        .previous_ref
+        .clone()
+        .unwrap_or_else(|| "main".to_string());
     // What the rows point at *now* becomes the next rollback target, so rolling back twice
     // returns to where it started instead of bouncing between the same pair forever.
     let current_origin = previous_origin(&ledger, source_id);
@@ -1139,7 +1221,10 @@ pub fn rollback(ctx: &SkillContext, source_id: &str) -> DynResult<UpdateReport> 
             continue;
         };
         let Some(old_path) = store_path_with_sha(path, &previous_sha) else {
-            conflicts.push(format!("cannot locate the previous content for '{}'", row.skill));
+            conflicts.push(format!(
+                "cannot locate the previous content for '{}'",
+                row.skill
+            ));
             continue;
         };
         if !old_path.is_dir() {
@@ -1213,7 +1298,9 @@ pub fn doctor(ctx: &SkillContext) -> DynResult<Vec<Finding>> {
     let mut findings = Vec::new();
     for row in &ledger.links {
         // A disabled row has no link on purpose: that is the recorded state, not drift.
-        if row.state == LinkState::Disabled && RealFs.probe(&row.link) == crate::domain::skill_install::Probe::Missing {
+        if row.state == LinkState::Disabled
+            && RealFs.probe(&row.link) == crate::domain::skill_install::Probe::Missing
+        {
             continue;
         }
         match RealFs.probe(&row.link) {
@@ -1243,7 +1330,8 @@ pub fn doctor(ctx: &SkillContext) -> DynResult<Vec<Finding>> {
                     });
                 }
             }
-            crate::domain::skill_install::Probe::Directory | crate::domain::skill_install::Probe::File => {
+            crate::domain::skill_install::Probe::Directory
+            | crate::domain::skill_install::Probe::File => {
                 // An adopted farm *is* a real directory; only a change since adoption is a finding.
                 if matches!(row.origin, Origin::Adopted { .. }) {
                     let files = read_local_tree(&row.link).unwrap_or_default();
@@ -1252,7 +1340,8 @@ pub fn doctor(ctx: &SkillContext) -> DynResult<Vec<Finding>> {
                         findings.push(Finding {
                             kind: "modified".to_string(),
                             path: row.link.display().to_string(),
-                            detail: "content changed since it was adopted; review it again".to_string(),
+                            detail: "content changed since it was adopted; review it again"
+                                .to_string(),
                             skill: row.skill.as_str().to_string(),
                             source: row.source_id.clone(),
                         });
@@ -1261,7 +1350,8 @@ pub fn doctor(ctx: &SkillContext) -> DynResult<Vec<Finding>> {
                     findings.push(Finding {
                         kind: "replaced".to_string(),
                         path: row.link.display().to_string(),
-                        detail: "the managed link was replaced by a real file or directory".to_string(),
+                        detail: "the managed link was replaced by a real file or directory"
+                            .to_string(),
                         skill: row.skill.as_str().to_string(),
                         source: row.source_id.clone(),
                     });
@@ -1289,27 +1379,30 @@ pub fn doctor(ctx: &SkillContext) -> DynResult<Vec<Finding>> {
     }
     let mut seen: Vec<PathBuf> = Vec::new();
     for target in targets {
-      for scope in &scopes {
-        let dir = target.dir_for_with(scope, &ctx.home);
-        if !dir.is_dir() || seen.contains(&dir) {
-            continue;
-        }
-        seen.push(dir.clone());
-        for entry in read_skill_entries(&dir) {
-            if ledger.row_for(&entry).is_none() {
-                findings.push(Finding {
-                    kind: "unmanaged".to_string(),
-                    path: entry.display().to_string(),
-                    detail: format!("a skill in the {} directory that Astral did not install", target.label),
-                    skill: entry
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    source: String::new(),
-                });
+        for scope in &scopes {
+            let dir = target.dir_for_with(scope, &ctx.home);
+            if !dir.is_dir() || seen.contains(&dir) {
+                continue;
+            }
+            seen.push(dir.clone());
+            for entry in read_skill_entries(&dir) {
+                if ledger.row_for(&entry).is_none() {
+                    findings.push(Finding {
+                        kind: "unmanaged".to_string(),
+                        path: entry.display().to_string(),
+                        detail: format!(
+                            "a skill in the {} directory that Astral did not install",
+                            target.label
+                        ),
+                        skill: entry
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        source: String::new(),
+                    });
+                }
             }
         }
-      }
     }
     findings.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(findings)
@@ -1324,9 +1417,7 @@ fn read_skill_entries(dir: &Path) -> Vec<PathBuf> {
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| {
-            path.is_symlink()
-                || path.join("SKILL.md").is_file()
-                || path.join("skill.md").is_file()
+            path.is_symlink() || path.join("SKILL.md").is_file() || path.join("skill.md").is_file()
         })
         .collect()
 }
@@ -1364,7 +1455,10 @@ pub fn import_npx(ctx: &SkillContext, apply: bool) -> DynResult<ImportReport> {
             let link_target = std::fs::read_link(&entry)
                 .map(|target| target.to_string_lossy().into_owned())
                 .unwrap_or_else(|_| resolved.display().to_string());
-            let source_id = format!("adopted-{}", crate::domain::skill_source::slug(&resolved.display().to_string()));
+            let source_id = format!(
+                "adopted-{}",
+                crate::domain::skill_source::slug(&resolved.display().to_string())
+            );
             adopted.push(AdoptedSkill {
                 skill: skill.as_str().to_string(),
                 link: entry.display().to_string(),
@@ -1384,8 +1478,8 @@ pub fn import_npx(ctx: &SkillContext, apply: bool) -> DynResult<ImportReport> {
                     enabled: true,
                     added_at: ctx.now,
                     last_seen: Some(ctx.now),
-        previous_sha: None,
-        previous_ref: None,
+                    previous_sha: None,
+                    previous_ref: None,
                 });
                 ledger.upsert(crate::domain::skill_ledger::LinkRecord {
                     link: entry.clone(),
@@ -1425,14 +1519,20 @@ pub fn preview(ctx: &SkillContext, input: &str, scope: &Scope) -> DynResult<Vec<
     let parsed = parse_source(input).map_err(|error| error.to_string())?;
     let id = source_id(&parsed);
     let ledger = read_ledger(&ctx.paths.ledger)?;
-    let spec = ledger.source(&id).map(|source| source.spec.clone()).unwrap_or(parsed);
+    let spec = ledger
+        .source(&id)
+        .map(|source| source.spec.clone())
+        .unwrap_or(parsed);
     let (skills, sha, ref_name) = discover_source(ctx, &spec)?;
-    let targets = resolve_targets(ctx.targets.as_deref(), &ctx.home).map_err(|error| error.to_string())?;
+    let targets =
+        resolve_targets(ctx.targets.as_deref(), &ctx.home).map_err(|error| error.to_string())?;
     let ref_label = ref_name.unwrap_or_else(|| "local".to_string());
     let mut desired = Vec::new();
     for skill in &skills {
         let origin = match &spec {
-            SourceSpec::Local(local) if !local.copy => Origin::Local { path: local.path.join(&skill.subpath) },
+            SourceSpec::Local(local) if !local.copy => Origin::Local {
+                path: local.path.join(&skill.subpath),
+            },
             _ => Origin::Store {
                 ref_name: ref_label.clone(),
                 sha: sha.clone().unwrap_or_else(|| "preview".to_string()),
@@ -1453,7 +1553,11 @@ pub fn preview(ctx: &SkillContext, input: &str, scope: &Scope) -> DynResult<Vec<
 /// Which skills a source has, for the CLI's completion and the GUI's tree.
 pub fn skills_in_source(ctx: &SkillContext, source_id: &str) -> DynResult<Vec<String>> {
     let ledger = read_ledger(&ctx.paths.ledger)?;
-    Ok(ledger.skills_of(source_id).iter().map(|skill| skill.as_str().to_string()).collect())
+    Ok(ledger
+        .skills_of(source_id)
+        .iter()
+        .map(|skill| skill.as_str().to_string())
+        .collect())
 }
 
 /// Conflicts in a plan are data, not an error: the callers decide how loud to be.

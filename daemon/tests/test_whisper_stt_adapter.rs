@@ -50,7 +50,10 @@ fn full_caps() -> EngineCapabilities {
 const UTTERANCE_MS: u64 = 3_000;
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
-    args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == flag)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 // ---------------------------------------------------------------------------
@@ -81,10 +84,22 @@ usage: whisper-cli [options] file.wav [file.wav ...]
     assert!(caps.no_prints);
     assert!(caps.output_json);
     assert!(caps.threads);
-    assert!(caps.audio_context, "-ac/--audio-ctx is the encoder cost knob and must be probed");
-    assert!(caps.beam_search, "-bs/--beam-size is the decode cost knob and must be probed");
-    assert!(caps.best_of, "-bo/--best-of multiplies fallback passes and must be probed");
-    assert!(caps.no_fallback, "-nf/--no-fallback bounds the decode and must be probed");
+    assert!(
+        caps.audio_context,
+        "-ac/--audio-ctx is the encoder cost knob and must be probed"
+    );
+    assert!(
+        caps.beam_search,
+        "-bs/--beam-size is the decode cost knob and must be probed"
+    );
+    assert!(
+        caps.best_of,
+        "-bo/--best-of multiplies fallback passes and must be probed"
+    );
+    assert!(
+        caps.no_fallback,
+        "-nf/--no-fallback bounds the decode and must be probed"
+    );
     assert!(caps.vad);
     assert!(caps.vad_model);
     assert!(caps.translate);
@@ -127,7 +142,10 @@ fn required_flags_are_always_present() {
             Some("/models/ggml-large-v3-turbo.bin".to_string()),
             "the model must always be named or the engine cannot start"
         );
-        assert_eq!(flag_value(&args, "-f"), Some("/tmp/utterance.wav".to_string()));
+        assert_eq!(
+            flag_value(&args, "-f"),
+            Some("/tmp/utterance.wav".to_string())
+        );
         assert_eq!(flag_value(&args, "-l"), Some("auto".to_string()));
     }
 }
@@ -135,20 +153,42 @@ fn required_flags_are_always_present() {
 #[test]
 fn unsupported_flags_are_omitted() {
     // The whole point of probing: never pass a flag the build does not know.
-    let args = build_args(&invocation(EngineCapabilities::default()), Path::new("/tmp/u.wav"), UTTERANCE_MS);
-    for absent in ["--vad", "-oj", "-np", "-t", "-tr", "-ac", "-bs", "-bo", "-nf"] {
-        assert!(!args.iter().any(|a| a == absent), "{absent} must not be emitted for a minimal build");
+    let args = build_args(
+        &invocation(EngineCapabilities::default()),
+        Path::new("/tmp/u.wav"),
+        UTTERANCE_MS,
+    );
+    for absent in [
+        "--vad", "-oj", "-np", "-t", "-tr", "-ac", "-bs", "-bo", "-nf",
+    ] {
+        assert!(
+            !args.iter().any(|a| a == absent),
+            "{absent} must not be emitted for a minimal build"
+        );
     }
 }
 
 #[test]
 fn supported_flags_are_emitted_with_correct_values() {
-    let args = build_args(&invocation(full_caps()), Path::new("/tmp/u.wav"), UTTERANCE_MS);
-    assert!(args.iter().any(|a| a == "-oj"), "structured output avoids banner parsing");
-    assert!(args.iter().any(|a| a == "-np"), "progress bars would corrupt the transcript");
+    let args = build_args(
+        &invocation(full_caps()),
+        Path::new("/tmp/u.wav"),
+        UTTERANCE_MS,
+    );
+    assert!(
+        args.iter().any(|a| a == "-oj"),
+        "structured output avoids banner parsing"
+    );
+    assert!(
+        args.iter().any(|a| a == "-np"),
+        "progress bars would corrupt the transcript"
+    );
     assert_eq!(flag_value(&args, "-t"), Some("8".to_string()));
-    assert_eq!(flag_value(&args, "-ac"), Some(audio_context_for(UTTERANCE_MS).to_string()),
-        "the encoder context must be sized to the utterance, not the 30s default");
+    assert_eq!(
+        flag_value(&args, "-ac"),
+        Some(audio_context_for(UTTERANCE_MS).to_string()),
+        "the encoder context must be sized to the utterance, not the 30s default"
+    );
 }
 
 #[test]
@@ -160,13 +200,25 @@ fn decode_is_bounded_so_hard_audio_cannot_loop() {
     // fallback, and 6s with greedy plus no fallback - and clean speech was
     // unaffected (JFK: 0.6s, identical transcript). Dictation must be bounded,
     // so every knob that multiplies decode cost is pinned.
-    let args = build_args(&invocation(full_caps()), Path::new("/tmp/u.wav"), UTTERANCE_MS);
-    assert_eq!(flag_value(&args, "-bs"), Some("1".to_string()),
-        "beam search multiplies every hallucinated token by the beam width");
-    assert_eq!(flag_value(&args, "-bo"), Some("1".to_string()),
-        "best-of multiplies every sampling pass");
-    assert!(args.iter().any(|a| a == "-nf"),
-        "temperature fallback must be off: it retries the whole decode several times on non-speech");
+    let args = build_args(
+        &invocation(full_caps()),
+        Path::new("/tmp/u.wav"),
+        UTTERANCE_MS,
+    );
+    assert_eq!(
+        flag_value(&args, "-bs"),
+        Some("1".to_string()),
+        "beam search multiplies every hallucinated token by the beam width"
+    );
+    assert_eq!(
+        flag_value(&args, "-bo"),
+        Some("1".to_string()),
+        "best-of multiplies every sampling pass"
+    );
+    assert!(
+        args.iter().any(|a| a == "-nf"),
+        "temperature fallback must be off: it retries the whole decode several times on non-speech"
+    );
 }
 
 #[test]
@@ -177,15 +229,30 @@ fn audio_context_is_sized_to_the_utterance_and_bounded() {
     // with a margin (a window smaller than the audio splits it and degrades the
     // transcript), never fall below whisper's safe segmentation floor, and never
     // exceed the trained 30s window.
-    assert_eq!(audio_context_for(0), 256, "an empty utterance keeps the safe floor");
-    assert_eq!(audio_context_for(2_500), 256, "2.5s is below the floor: 5.12s window");
+    assert_eq!(
+        audio_context_for(0),
+        256,
+        "an empty utterance keeps the safe floor"
+    );
+    assert_eq!(
+        audio_context_for(2_500),
+        256,
+        "2.5s is below the floor: 5.12s window"
+    );
     assert_eq!(audio_context_for(4_000), 264, "4s + 1.28s margin");
     assert_eq!(audio_context_for(11_000), 614, "11s + 1.28s margin");
     assert_eq!(audio_context_for(30_000), 1500, "30s is the trained window");
-    assert_eq!(audio_context_for(120_000), 1500, "longer audio keeps the trained window");
+    assert_eq!(
+        audio_context_for(120_000),
+        1500,
+        "longer audio keeps the trained window"
+    );
     for ms in [0u64, 1, 500, 2_000, 5_000, 9_999, 29_999, 30_000, 60_000] {
         let ctx = audio_context_for(ms);
-        assert!((256..=1500).contains(&ctx), "context out of bounds for {ms}ms: {ctx}");
+        assert!(
+            (256..=1500).contains(&ctx),
+            "context out of bounds for {ms}ms: {ctx}"
+        );
     }
 }
 
@@ -200,11 +267,19 @@ fn vad_preprocessing_is_never_requested_from_the_engine() {
     // while the VAD run detects `en` and returns "Quoi ?". The daemon's own
     // SilenceDetector does endpointing and no-speech gating, so the engine is
     // never asked to VAD - however loudly the build advertises the flags.
-    let args = build_args(&invocation(full_caps()), Path::new("/tmp/u.wav"), UTTERANCE_MS);
-    assert!(!args.iter().any(|a| a == "--vad"),
-        "engine VAD rewrites the audio before language detection and must not be requested");
-    assert!(!args.iter().any(|a| a == "--vad-model"),
-        "no VAD model may be named: the flags are not used");
+    let args = build_args(
+        &invocation(full_caps()),
+        Path::new("/tmp/u.wav"),
+        UTTERANCE_MS,
+    );
+    assert!(
+        !args.iter().any(|a| a == "--vad"),
+        "engine VAD rewrites the audio before language detection and must not be requested"
+    );
+    assert!(
+        !args.iter().any(|a| a == "--vad-model"),
+        "no VAD model may be named: the flags are not used"
+    );
 }
 
 #[test]
@@ -224,16 +299,26 @@ fn audio_is_always_a_file_never_a_stdin_pipe() {
     let mut caps = full_caps();
     caps.reads_stdin = true;
     let args = build_args(&invocation(caps), Path::new("/tmp/real.wav"), UTTERANCE_MS);
-    assert!(!args.iter().any(|a| a == "-"), "must not request a stdin pipe");
+    assert!(
+        !args.iter().any(|a| a == "-"),
+        "must not request a stdin pipe"
+    );
     assert_eq!(flag_value(&args, "-f"), Some("/tmp/real.wav".to_string()));
 }
 
 #[test]
 fn arg_vector_has_no_empty_tokens() {
-    let args = build_args(&invocation(full_caps()), Path::new("/tmp/u.wav"), UTTERANCE_MS);
+    let args = build_args(
+        &invocation(full_caps()),
+        Path::new("/tmp/u.wav"),
+        UTTERANCE_MS,
+    );
     assert!(!args.is_empty());
     for a in &args {
-        assert!(!a.trim().is_empty(), "empty token would be passed literally to the engine");
+        assert!(
+            !a.trim().is_empty(),
+            "empty token would be passed literally to the engine"
+        );
     }
 }
 
@@ -327,8 +412,14 @@ fn cjk_transcripts_survive_extraction() {
 
 #[test]
 fn version_parsing_finds_a_version_token() {
-    assert_eq!(parse_version("whisper-cli v1.9.4"), Some("v1.9.4".to_string()));
-    assert_eq!(parse_version("built with whisper.cpp 1.7.4"), Some("1.7.4".to_string()));
+    assert_eq!(
+        parse_version("whisper-cli v1.9.4"),
+        Some("v1.9.4".to_string())
+    );
+    assert_eq!(
+        parse_version("built with whisper.cpp 1.7.4"),
+        Some("1.7.4".to_string())
+    );
     assert_eq!(parse_version("version 2.0"), Some("2.0".to_string()));
 }
 
@@ -381,7 +472,8 @@ whisper_full_with_state: auto-detected language: ja (p = 0.084213)
     // The user asked for auto-detect and the locale is English, and 0.08 is a
     // coin toss between 100 languages. Trusting it is what produced Japanese
     // output from English speech, so an unconfident detection must not be used.
-    let resolved = resolve_transcription_language(LANGUAGE_AUTO, "en", Some((language, confidence)));
+    let resolved =
+        resolve_transcription_language(LANGUAGE_AUTO, "en", Some((language, confidence)));
     assert_eq!(
         resolved.transcription_language, "en",
         "an unconfident detection must fall back to the configured language"
@@ -391,7 +483,8 @@ whisper_full_with_state: auto-detected language: ja (p = 0.084213)
         "the detection is still reported, so the UI can show what happened"
     );
     assert_eq!(
-        resolved.source, LanguageSource::DetectedOverridden,
+        resolved.source,
+        LanguageSource::DetectedOverridden,
         "the reason it was overridden must be recorded, not hidden"
     );
     assert!(
@@ -415,7 +508,10 @@ fn a_configured_language_is_never_overridden_by_a_detection() {
     // English set as the default must not have the setting overruled.
     let resolved = resolve_transcription_language("zh", "en", Some(("ja".into(), 0.99)));
     assert_eq!(resolved.transcription_language, "zh");
-    assert_eq!(resolved.detected_language, "ja", "the disagreement is still shown");
+    assert_eq!(
+        resolved.detected_language, "ja",
+        "the disagreement is still shown"
+    );
     assert_eq!(resolved.source, LanguageSource::Configured);
     // And with no detection at all, the pinned language stands.
     let plain = resolve_transcription_language("zh", "en", None);
@@ -439,8 +535,14 @@ fn the_detection_pass_asks_the_engine_to_stop_after_identifying() {
         args.contains(&"-dl".to_string()),
         "the detection pass must ask the engine to exit after detecting: {joined}"
     );
-    assert!(flag_value(&args, "-f").is_some(), "it still needs the audio");
-    assert!(flag_value(&args, "-m").is_some(), "it still needs the model");
+    assert!(
+        flag_value(&args, "-f").is_some(),
+        "it still needs the audio"
+    );
+    assert!(
+        flag_value(&args, "-m").is_some(),
+        "it still needs the model"
+    );
     assert!(
         !args.contains(&"-tr".to_string()),
         "a detection pass must not translate: {joined}"

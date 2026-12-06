@@ -57,10 +57,7 @@ pub struct CreatedApp {
 /// Refuses a non-empty target so a stray command cannot overwrite an author's work.
 pub fn create_app(id: &str, template: Template, target: &Path) -> DynResult<CreatedApp> {
     if !is_app_id(id) {
-        return Err(format!(
-            "'{id}' is not a reverse-DNS id (e.g. io.github.alice.clock)"
-        )
-        .into());
+        return Err(format!("'{id}' is not a reverse-DNS id (e.g. io.github.alice.clock)").into());
     }
     if target.exists() {
         let empty = std::fs::read_dir(target)?.next().is_none();
@@ -123,7 +120,11 @@ pub fn lint_dir(root: &Path) -> DynResult<Vec<String>> {
     }
 
     for path in source_files(root) {
-        let relative = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+        let relative = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .display()
+            .to_string();
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(_) => continue,
@@ -477,7 +478,10 @@ mod tests {
         assert!(shell.contains("import Astral.AppKit 1.0"));
         assert!(!shell.contains("Astral.Kernel"));
 
-        assert!(lint_dir(&target).unwrap().is_empty(), "a fresh app lints clean");
+        assert!(
+            lint_dir(&target).unwrap().is_empty(),
+            "a fresh app lints clean"
+        );
     }
 
     #[test]
@@ -534,7 +538,10 @@ mod tests {
         let target = dir.path().join("tide");
         create_app("io.github.alice.tide", Template::LayerSurface, &target).unwrap();
         let manifest = std::fs::read_to_string(target.join("manifest.json")).unwrap();
-        assert!(manifest.contains(r#""type": "layer-shell""#), "got: {manifest}");
+        assert!(
+            manifest.contains(r#""type": "layer-shell""#),
+            "got: {manifest}"
+        );
         assert!(!manifest.contains(r#""type": "toplevel""#));
         let shell = std::fs::read_to_string(target.join("shell.qml")).unwrap();
         assert!(shell.contains("WlrLayershell"));
@@ -554,7 +561,10 @@ mod tests {
             create_app("io.github.alice.clock", Template::Surface, &target).unwrap();
             let manifest = std::fs::read_to_string(target.join("manifest.json"))
                 .unwrap()
-                .replace("\"trust\": \"community\"", &format!("\"trust\": \"{trust}\""));
+                .replace(
+                    "\"trust\": \"community\"",
+                    &format!("\"trust\": \"{trust}\""),
+                );
             std::fs::write(target.join("manifest.json"), manifest).unwrap();
             std::fs::write(
                 target.join("ports.qml"),
@@ -567,7 +577,8 @@ mod tests {
                 .iter()
                 .any(|problem| problem.contains("Kernel/services"));
             assert_eq!(
-                mentions_services, expected,
+                mentions_services,
+                expected,
                 "{trust} app: services import must be {}; got {problems:?}",
                 if expected { "refused" } else { "allowed" }
             );
@@ -582,7 +593,10 @@ mod tests {
         std::fs::write(target.join("notes.md"), "mine").unwrap();
         let error = create_app("io.github.alice.clock", Template::Surface, &target).unwrap_err();
         assert!(error.to_string().contains("refusing to overwrite"));
-        assert_eq!(std::fs::read_to_string(target.join("notes.md")).unwrap(), "mine");
+        assert_eq!(
+            std::fs::read_to_string(target.join("notes.md")).unwrap(),
+            "mine"
+        );
     }
 
     #[test]
@@ -605,8 +619,14 @@ mod tests {
         .unwrap();
 
         let problems = lint_dir(&target).unwrap();
-        assert!(problems.iter().any(|p| p.contains("Astral.Kernel")), "{problems:?}");
-        assert!(problems.iter().any(|p| p.contains("Config.")), "{problems:?}");
+        assert!(
+            problems.iter().any(|p| p.contains("Astral.Kernel")),
+            "{problems:?}"
+        );
+        assert!(
+            problems.iter().any(|p| p.contains("Config.")),
+            "{problems:?}"
+        );
         assert!(
             problems.iter().any(|p| p.contains("extra.qml:1")),
             "the problem names the line: {problems:?}"
@@ -620,7 +640,10 @@ mod tests {
         create_app("io.github.alice.clock", Template::Surface, &target).unwrap();
         std::fs::remove_file(target.join("shell.qml")).unwrap();
         let error = pack_dir(&target, Some(dir.path())).unwrap_err();
-        assert!(error.to_string().contains("refusing to pack"), "got: {error}");
+        assert!(
+            error.to_string().contains("refusing to pack"),
+            "got: {error}"
+        );
     }
 
     #[test]

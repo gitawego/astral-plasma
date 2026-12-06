@@ -36,9 +36,9 @@ pub struct AiActivityState {
     pub intensity: f64,        // 0.0 to 1.0 (smooth decay)
     pub request_rate_rpm: f64, // Rolling requests per minute
     #[serde(default)]
-    pub token_rate_tpm: f64,   // Rolling tokens per minute
+    pub token_rate_tpm: f64, // Rolling tokens per minute
     #[serde(default)]
-    pub recent_tokens: u64,    // Total tokens in rolling window
+    pub recent_tokens: u64, // Total tokens in rolling window
     pub last_event_epoch_ms: u64,
     #[serde(default)]
     pub active_agents: Vec<ActiveAgentSlot>,
@@ -89,8 +89,10 @@ pub struct ModelPatternRule {
 
 impl ModelPatternRule {
     pub fn matches(&self, lower_model: &str) -> bool {
-        let all_pass = self.all_of.is_empty() || self.all_of.iter().all(|kw| lower_model.contains(kw));
-        let any_pass = self.any_of.is_empty() || self.any_of.iter().any(|kw| lower_model.contains(kw));
+        let all_pass =
+            self.all_of.is_empty() || self.all_of.iter().all(|kw| lower_model.contains(kw));
+        let any_pass =
+            self.any_of.is_empty() || self.any_of.iter().any(|kw| lower_model.contains(kw));
         all_pass && any_pass && (!self.all_of.is_empty() || !self.any_of.is_empty())
     }
 }
@@ -151,9 +153,21 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#06B6D4", // Electric Mint / Cyan
         brand_icon: "bolt",
         patterns: &[
-            ModelPatternRule { any_of: &["muse", "spark"], all_of: &["1.3"], display: "Muse Spark 1.3" },
-            ModelPatternRule { any_of: &["muse", "spark"], all_of: &["1.2"], display: "Muse Spark 1.2" },
-            ModelPatternRule { any_of: &["muse", "spark"], all_of: &[], display: "Muse Spark" },
+            ModelPatternRule {
+                any_of: &["muse", "spark"],
+                all_of: &["1.3"],
+                display: "Muse Spark 1.3",
+            },
+            ModelPatternRule {
+                any_of: &["muse", "spark"],
+                all_of: &["1.2"],
+                display: "Muse Spark 1.2",
+            },
+            ModelPatternRule {
+                any_of: &["muse", "spark"],
+                all_of: &[],
+                display: "Muse Spark",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -183,10 +197,26 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#D97706", // Warm Amber
         brand_icon: "psychology",
         patterns: &[
-            ModelPatternRule { any_of: &["3-7", "3.7"], all_of: &[], display: "Claude 3.7 Sonnet" },
-            ModelPatternRule { any_of: &["3-5-haiku", "3.5-haiku"], all_of: &[], display: "Claude 3.5 Haiku" },
-            ModelPatternRule { any_of: &["3-5", "3.5"], all_of: &[], display: "Claude 3.5 Sonnet" },
-            ModelPatternRule { any_of: &["opus"], all_of: &[], display: "Claude Opus" },
+            ModelPatternRule {
+                any_of: &["3-7", "3.7"],
+                all_of: &[],
+                display: "Claude 3.7 Sonnet",
+            },
+            ModelPatternRule {
+                any_of: &["3-5-haiku", "3.5-haiku"],
+                all_of: &[],
+                display: "Claude 3.5 Haiku",
+            },
+            ModelPatternRule {
+                any_of: &["3-5", "3.5"],
+                all_of: &[],
+                display: "Claude 3.5 Sonnet",
+            },
+            ModelPatternRule {
+                any_of: &["opus"],
+                all_of: &[],
+                display: "Claude Opus",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -202,14 +232,46 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#818CF8", // Stellar Violet
         brand_icon: "auto_awesome",
         patterns: &[
-            ModelPatternRule { any_of: &["3.8", "3-8", "m318"], all_of: &["pro"], display: "Gemini Pro 3.8" },
-            ModelPatternRule { any_of: &["3.8", "3-8", "m318"], all_of: &[], display: "Gemini Flash 3.8" },
-            ModelPatternRule { any_of: &["2.5", "2-5"], all_of: &["pro"], display: "Gemini 2.5 Pro" },
-            ModelPatternRule { any_of: &["2.5", "2-5"], all_of: &[], display: "Gemini 2.5 Flash" },
-            ModelPatternRule { any_of: &["2.0", "2-0"], all_of: &["pro"], display: "Gemini 2.0 Pro" },
-            ModelPatternRule { any_of: &["2.0", "2-0"], all_of: &[], display: "Gemini 2.0 Flash" },
-            ModelPatternRule { any_of: &["pro"], all_of: &[], display: "Gemini Pro 3.8" },
-            ModelPatternRule { any_of: &["flash"], all_of: &[], display: "Gemini Flash 3.8" },
+            ModelPatternRule {
+                any_of: &["3.8", "3-8", "m318"],
+                all_of: &["pro"],
+                display: "Gemini Pro 3.8",
+            },
+            ModelPatternRule {
+                any_of: &["3.8", "3-8", "m318"],
+                all_of: &[],
+                display: "Gemini Flash 3.8",
+            },
+            ModelPatternRule {
+                any_of: &["2.5", "2-5"],
+                all_of: &["pro"],
+                display: "Gemini 2.5 Pro",
+            },
+            ModelPatternRule {
+                any_of: &["2.5", "2-5"],
+                all_of: &[],
+                display: "Gemini 2.5 Flash",
+            },
+            ModelPatternRule {
+                any_of: &["2.0", "2-0"],
+                all_of: &["pro"],
+                display: "Gemini 2.0 Pro",
+            },
+            ModelPatternRule {
+                any_of: &["2.0", "2-0"],
+                all_of: &[],
+                display: "Gemini 2.0 Flash",
+            },
+            ModelPatternRule {
+                any_of: &["pro"],
+                all_of: &[],
+                display: "Gemini Pro 3.8",
+            },
+            ModelPatternRule {
+                any_of: &["flash"],
+                all_of: &[],
+                display: "Gemini Flash 3.8",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -225,10 +287,26 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#10A37F", // OpenAI Emerald
         brand_icon: "terminal",
         patterns: &[
-            ModelPatternRule { any_of: &["5.5", "5-5"], all_of: &[], display: "GPT-5.5" },
-            ModelPatternRule { any_of: &["o3-mini"], all_of: &[], display: "OpenAI o3-mini" },
-            ModelPatternRule { any_of: &["o1"], all_of: &[], display: "OpenAI o1" },
-            ModelPatternRule { any_of: &["gpt-4o"], all_of: &[], display: "GPT-4o" },
+            ModelPatternRule {
+                any_of: &["5.5", "5-5"],
+                all_of: &[],
+                display: "GPT-5.5",
+            },
+            ModelPatternRule {
+                any_of: &["o3-mini"],
+                all_of: &[],
+                display: "OpenAI o3-mini",
+            },
+            ModelPatternRule {
+                any_of: &["o1"],
+                all_of: &[],
+                display: "OpenAI o1",
+            },
+            ModelPatternRule {
+                any_of: &["gpt-4o"],
+                all_of: &[],
+                display: "GPT-4o",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -244,8 +322,16 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#FF6900", // Xiaomi Orange
         brand_icon: "token",
         patterns: &[
-            ModelPatternRule { any_of: &["v2.6-flash", "v2-6-flash"], all_of: &[], display: "MiMo 2.6 Flash" },
-            ModelPatternRule { any_of: &["v2.5-pro", "v2-5-pro"], all_of: &[], display: "MiMo 2.5 Pro" },
+            ModelPatternRule {
+                any_of: &["v2.6-flash", "v2-6-flash"],
+                all_of: &[],
+                display: "MiMo 2.6 Flash",
+            },
+            ModelPatternRule {
+                any_of: &["v2.5-pro", "v2-5-pro"],
+                all_of: &[],
+                display: "MiMo 2.5 Pro",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -261,8 +347,16 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#0081FB", // Meta Electric Blue
         brand_icon: "flare",
         patterns: &[
-            ModelPatternRule { any_of: &["1.3"], all_of: &[], display: "Muse Spark 1.3" },
-            ModelPatternRule { any_of: &["1.2"], all_of: &[], display: "Muse Spark 1.2" },
+            ModelPatternRule {
+                any_of: &["1.3"],
+                all_of: &[],
+                display: "Muse Spark 1.3",
+            },
+            ModelPatternRule {
+                any_of: &["1.2"],
+                all_of: &[],
+                display: "Muse Spark 1.2",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -278,8 +372,16 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#EF4444", // Grok Crimson
         brand_icon: "rocket_launch",
         patterns: &[
-            ModelPatternRule { any_of: &["3"], all_of: &[], display: "Grok 3 (x.com)" },
-            ModelPatternRule { any_of: &["2"], all_of: &[], display: "Grok 2 (x.com)" },
+            ModelPatternRule {
+                any_of: &["3"],
+                all_of: &[],
+                display: "Grok 3 (x.com)",
+            },
+            ModelPatternRule {
+                any_of: &["2"],
+                all_of: &[],
+                display: "Grok 2 (x.com)",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -309,9 +411,21 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#2563EB", // Cobalt Azure
         brand_icon: "smart_toy",
         patterns: &[
-            ModelPatternRule { any_of: &["v4.1", "v4-1"], all_of: &[], display: "DeepSeek V4.1" },
-            ModelPatternRule { any_of: &["v4"], all_of: &[], display: "DeepSeek V4" },
-            ModelPatternRule { any_of: &["coder"], all_of: &[], display: "DeepSeek Coder" },
+            ModelPatternRule {
+                any_of: &["v4.1", "v4-1"],
+                all_of: &[],
+                display: "DeepSeek V4.1",
+            },
+            ModelPatternRule {
+                any_of: &["v4"],
+                all_of: &[],
+                display: "DeepSeek V4",
+            },
+            ModelPatternRule {
+                any_of: &["coder"],
+                all_of: &[],
+                display: "DeepSeek Coder",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -327,8 +441,16 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
         brand_color: "#06B6D4", // Electric Mint
         brand_icon: "bolt",
         patterns: &[
-            ModelPatternRule { any_of: &["m3"], all_of: &[], display: "MiniMax M3" },
-            ModelPatternRule { any_of: &["m2.7"], all_of: &[], display: "MiniMax M2.7" },
+            ModelPatternRule {
+                any_of: &["m3"],
+                all_of: &[],
+                display: "MiniMax M3",
+            },
+            ModelPatternRule {
+                any_of: &["m2.7"],
+                all_of: &[],
+                display: "MiniMax M2.7",
+            },
         ],
         strip_prefixes: &[],
         prefix_format: None,
@@ -367,14 +489,22 @@ pub static STATIC_BRAND_RULES: &[ModelBrandRule] = &[
 
 fn load_custom_agent_rules() -> Vec<CustomAgentRule> {
     let candidate_paths = [
-        crate::domain::branding::config_home().join("astral-plasma").join("settings.json"),
+        crate::domain::branding::config_home()
+            .join("astral-plasma")
+            .join("settings.json"),
         std::path::PathBuf::from("config/settings.json"),
     ];
     for path in &candidate_paths {
         if let Ok(content) = std::fs::read_to_string(path) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                if let Some(rules) = v.get("ai").and_then(|a| a.get("agents")).and_then(|ag| ag.get("custom_rules")) {
-                    if let Ok(parsed) = serde_json::from_value::<Vec<CustomAgentRule>>(rules.clone()) {
+                if let Some(rules) = v
+                    .get("ai")
+                    .and_then(|a| a.get("agents"))
+                    .and_then(|ag| ag.get("custom_rules"))
+                {
+                    if let Ok(parsed) =
+                        serde_json::from_value::<Vec<CustomAgentRule>>(rules.clone())
+                    {
                         return parsed;
                     }
                 }
@@ -389,7 +519,10 @@ pub fn resolve_model_metadata(raw_model: &str, tool_source: &str) -> AiAgentIden
     let unescaped_model = if raw_model.trim().starts_with('{') {
         serde_json::from_str::<serde_json::Value>(raw_model)
             .ok()
-            .and_then(|v| v.get("id").and_then(|id| id.as_str().map(|s| s.to_string())))
+            .and_then(|v| {
+                v.get("id")
+                    .and_then(|id| id.as_str().map(|s| s.to_string()))
+            })
             .unwrap_or_else(|| raw_model.to_string())
     } else {
         raw_model.to_string()
@@ -401,8 +534,14 @@ pub fn resolve_model_metadata(raw_model: &str, tool_source: &str) -> AiAgentIden
     // 1. Check custom overrides configured by the user in settings.json
     let custom_rules = load_custom_agent_rules();
     for custom in &custom_rules {
-        let matches_model = custom.model_keywords.iter().any(|kw| lower_model.contains(&kw.to_lowercase()));
-        let matches_tool = custom.tool_keywords.iter().any(|kw| lower_tool.contains(&kw.to_lowercase()));
+        let matches_model = custom
+            .model_keywords
+            .iter()
+            .any(|kw| lower_model.contains(&kw.to_lowercase()));
+        let matches_tool = custom
+            .tool_keywords
+            .iter()
+            .any(|kw| lower_tool.contains(&kw.to_lowercase()));
         if matches_model || matches_tool {
             let display = custom.display_name.clone().unwrap_or_else(|| {
                 if raw_model.is_empty() {
@@ -413,7 +552,11 @@ pub fn resolve_model_metadata(raw_model: &str, tool_source: &str) -> AiAgentIden
             });
             return AiAgentIdentity {
                 tool_source: custom.tool_id.clone(),
-                model_id: if raw_model.is_empty() { custom.tool_id.clone() } else { raw_model.to_string() },
+                model_id: if raw_model.is_empty() {
+                    custom.tool_id.clone()
+                } else {
+                    raw_model.to_string()
+                },
                 display_name: display,
                 brand_color: custom.brand_color.clone(),
                 brand_icon: custom.brand_icon.clone(),
@@ -447,11 +590,12 @@ pub fn resolve_model_metadata(raw_model: &str, tool_source: &str) -> AiAgentIden
                     rule.default_display_name.to_string()
                 } else if rule.resolve_inner {
                     let inner = resolve_model_metadata(raw_model, "");
-                    let inner_name = if inner.display_name != "AI Agent" && !inner.display_name.is_empty() {
-                        inner.display_name
-                    } else {
-                        format_clean_model_name(raw_model)
-                    };
+                    let inner_name =
+                        if inner.display_name != "AI Agent" && !inner.display_name.is_empty() {
+                            inner.display_name
+                        } else {
+                            format_clean_model_name(raw_model)
+                        };
                     if let Some(fmt) = rule.prefix_format {
                         fmt.replace("{}", &inner_name)
                     } else {
@@ -519,7 +663,11 @@ pub fn resolve_model_metadata(raw_model: &str, tool_source: &str) -> AiAgentIden
     AiAgentIdentity {
         tool_source: tool_source.to_string(),
         model_id: raw_model.to_string(),
-        display_name: if raw_model.is_empty() { "AI Agent".to_string() } else { format_clean_model_name(raw_model) },
+        display_name: if raw_model.is_empty() {
+            "AI Agent".to_string()
+        } else {
+            format_clean_model_name(raw_model)
+        },
         brand_color: "#10B981".to_string(), // OpenCode / Terminal Emerald
         brand_icon: "token".to_string(),
     }

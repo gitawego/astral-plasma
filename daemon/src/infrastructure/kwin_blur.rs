@@ -30,7 +30,10 @@ pub struct BlurSettings {
 
 impl Default for BlurSettings {
     fn default() -> Self {
-        Self { strength: DEFAULT_STRENGTH, noise_strength: 0 }
+        Self {
+            strength: DEFAULT_STRENGTH,
+            noise_strength: 0,
+        }
     }
 }
 
@@ -49,9 +52,12 @@ impl BlurSettings {
     pub fn from_normalized(preference: f64) -> Self {
         let p = preference.clamp(0.0, 1.0);
         // 1.0 -> strength 1 (crispest), 0.0 -> strength 10 (most diffuse)
-        let strength = (MAX_STRENGTH as f64 - p * (MAX_STRENGTH as f64 - MIN_STRENGTH as f64))
-            .round() as u32;
-        Self { strength: strength.clamp(MIN_STRENGTH, MAX_STRENGTH), noise_strength: 0 }
+        let strength =
+            (MAX_STRENGTH as f64 - p * (MAX_STRENGTH as f64 - MIN_STRENGTH as f64)).round() as u32;
+        Self {
+            strength: strength.clamp(MIN_STRENGTH, MAX_STRENGTH),
+            noise_strength: 0,
+        }
     }
 }
 
@@ -78,7 +84,9 @@ pub struct KWinBlurAdapter {
 
 impl KWinBlurAdapter {
     pub fn new() -> Self {
-        Self { shortcuts: KWinShortcutsAdapter::new() }
+        Self {
+            shortcuts: KWinShortcutsAdapter::new(),
+        }
     }
 
     fn kwinrc_path(&self) -> std::path::PathBuf {
@@ -89,8 +97,16 @@ impl KWinBlurAdapter {
     /// the KDE INI round-trip is unit-testable without touching the filesystem.
     pub fn render_kwinrc(existing: &str, settings: &BlurSettings) -> String {
         let mut ini = KdeIniFile::parse(existing);
-        ini.set("Effect-blur", "BlurStrength", &settings.strength.to_string());
-        ini.set("Effect-blur", "NoiseStrength", &settings.noise_strength.to_string());
+        ini.set(
+            "Effect-blur",
+            "BlurStrength",
+            &settings.strength.to_string(),
+        );
+        ini.set(
+            "Effect-blur",
+            "NoiseStrength",
+            &settings.noise_strength.to_string(),
+        );
         ini.serialize()
     }
 

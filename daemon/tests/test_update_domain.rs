@@ -151,9 +151,13 @@ fn manifests_are_validated_before_they_can_offer_anything() {
 
     let mut bad_schema = manifest("0.2.0", "stable");
     bad_schema.schema = 99;
-    assert!(bad_schema.validate().unwrap_err().to_string().contains("schema"));
+    assert!(bad_schema
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("schema"));
 
-    let mut bad_version = manifest("not-a-version", "stable");
+    let bad_version = manifest("not-a-version", "stable");
     assert!(bad_version.validate().is_err());
 
     let mut no_artifacts = manifest("0.2.0", "stable");
@@ -161,15 +165,23 @@ fn manifests_are_validated_before_they_can_offer_anything() {
     assert!(no_artifacts.validate().is_err());
 
     let mut bad_digest = manifest("0.2.0", "stable");
-    bad_digest.artifacts.insert("x86_64".into(), artifact("https://x/y", "abc", 10));
+    bad_digest
+        .artifacts
+        .insert("x86_64".into(), artifact("https://x/y", "abc", 10));
     assert!(
-        bad_digest.validate().unwrap_err().to_string().contains("sha256"),
+        bad_digest
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("sha256"),
         "an artifact without a usable digest can never be verified"
     );
 
     let mut huge = manifest("0.2.0", "stable");
-    huge.artifacts
-        .insert("x86_64".into(), artifact("https://x/y", &"b".repeat(64), MAX_ARTIFACT_BYTES + 1));
+    huge.artifacts.insert(
+        "x86_64".into(),
+        artifact("https://x/y", &"b".repeat(64), MAX_ARTIFACT_BYTES + 1),
+    );
     assert!(huge.validate().unwrap_err().to_string().contains("bytes"));
 
     assert!(ReleaseManifest::parse(b"not json").is_err());
@@ -193,9 +205,18 @@ fn version_helpers_are_semver_enough_for_releases() {
     assert!(!is_version("0.1"));
     assert!(!is_version("v0.1.3"));
 
-    assert_eq!(compare_versions("0.10.0", "0.9.0"), std::cmp::Ordering::Greater);
-    assert_eq!(compare_versions("0.2.0-beta", "0.2.0"), std::cmp::Ordering::Less);
-    assert_eq!(compare_versions("1.0.0", "1.0.0"), std::cmp::Ordering::Equal);
+    assert_eq!(
+        compare_versions("0.10.0", "0.9.0"),
+        std::cmp::Ordering::Greater
+    );
+    assert_eq!(
+        compare_versions("0.2.0-beta", "0.2.0"),
+        std::cmp::Ordering::Less
+    );
+    assert_eq!(
+        compare_versions("1.0.0", "1.0.0"),
+        std::cmp::Ordering::Equal
+    );
 
     // The candidate view is what the shell consumes; keep it flat and stable.
     let view = CandidateView {
@@ -206,7 +227,10 @@ fn version_helpers_are_semver_enough_for_releases() {
     };
     let json = serde_json::to_value(&view).unwrap();
     assert_eq!(json["version"], "0.2.0");
-    assert!(json.get("sha256").is_none(), "the shell has no use for the digest");
+    assert!(
+        json.get("sha256").is_none(),
+        "the shell has no use for the digest"
+    );
 }
 
 #[test]
@@ -221,5 +245,8 @@ fn a_candidate_round_trips_through_the_state_cache() {
         size: 10,
     };
     let json = serde_json::to_string(&candidate).unwrap();
-    assert_eq!(serde_json::from_str::<UpdateCandidate>(&json).unwrap(), candidate);
+    assert_eq!(
+        serde_json::from_str::<UpdateCandidate>(&json).unwrap(),
+        candidate
+    );
 }

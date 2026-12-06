@@ -1,7 +1,9 @@
 use crate::domain::branding;
 use crate::domain::desktop_integration::ClaimStamp;
 use crate::domain::ports::{DynResult, ShortcutControlPort};
-use crate::domain::shortcuts::{AstralShortcutSessionBackup, DisplacedShortcut, GranularShortcutSnapshot};
+use crate::domain::shortcuts::{
+    AstralShortcutSessionBackup, DisplacedShortcut, GranularShortcutSnapshot,
+};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::PathBuf;
@@ -264,13 +266,28 @@ pub fn rearm_snippet(backup: &AstralShortcutSessionBackup) -> String {
     };
 
     for entry in &backup.affected_entries {
-        push(&entry.group, &entry.key, entry.previous_value.as_deref(), &entry.keys);
+        push(
+            &entry.group,
+            &entry.key,
+            entry.previous_value.as_deref(),
+            &entry.keys,
+        );
     }
     for displaced in &backup.displaced_actions {
-        push(&displaced.group, &displaced.key, Some(&displaced.full_value), &displaced.keys);
+        push(
+            &displaced.group,
+            &displaced.key,
+            Some(&displaced.full_value),
+            &displaced.keys,
+        );
     }
     if let Some(displaced) = &backup.displaced_action {
-        push(&displaced.group, &displaced.key, Some(&displaced.full_value), &displaced.keys);
+        push(
+            &displaced.group,
+            &displaced.key,
+            Some(&displaced.full_value),
+            &displaced.keys,
+        );
     }
 
     if calls.is_empty() {
@@ -301,7 +318,10 @@ impl KdeIniFile {
                 if !current_group.is_empty() {
                     let key = line[..idx].trim().to_string();
                     let val = line[idx + 1..].trim().to_string();
-                    groups.entry(current_group.clone()).or_default().insert(key, val);
+                    groups
+                        .entry(current_group.clone())
+                        .or_default()
+                        .insert(key, val);
                 }
             }
         }
@@ -456,9 +476,9 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
                 }
                 let (primary_sc, alt_scs) = parse_kde_shortcuts(v);
 
-                let matches_any = target_keys.iter().any(|&tk| {
-                    primary_sc == tk || alt_scs.split('\t').any(|alt| alt.trim() == tk)
-                });
+                let matches_any = target_keys
+                    .iter()
+                    .any(|&tk| primary_sc == tk || alt_scs.split('\t').any(|alt| alt.trim() == tk));
 
                 if matches_any {
                     displaced_actions.push(DisplacedShortcut {
@@ -492,7 +512,8 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
                 }
             }
             for displaced in displaced_actions.iter_mut() {
-                if let Some(codes) = captured.get(&(displaced.group.clone(), displaced.key.clone())) {
+                if let Some(codes) = captured.get(&(displaced.group.clone(), displaced.key.clone()))
+                {
                     displaced.keys = codes.clone();
                 }
             }
@@ -521,8 +542,11 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
         // `monitored_keys` after the session started), keep every recorded
         // original untouched, and rewrite only when something was appended.
         if let Some(existing) = existing {
-            let (mut merged, changed) =
-                crate::domain::shortcuts::merge_missing_entries_multi(existing, affected, displaced_actions);
+            let (mut merged, changed) = crate::domain::shortcuts::merge_missing_entries_multi(
+                existing,
+                affected,
+                displaced_actions,
+            );
             // A journal written before the mode was recorded still vouches for
             // the session; filling the mode in is what lets a restart resume the
             // user's choice instead of resetting it.
@@ -614,7 +638,12 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
         // 3. Live Compositor and DBus Cleanup (skipped in test mode)
         if !branding::test_mode() {
             let _ = Command::new("qdbus6")
-                .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.unloadScript", branding::KWIN_SCRIPT_SHORTCUTS])
+                .args([
+                    "org.kde.KWin",
+                    "/Scripting",
+                    "org.kde.kwin.Scripting.unloadScript",
+                    branding::KWIN_SCRIPT_SHORTCUTS,
+                ])
                 .status();
 
             let _ = Command::new("qdbus6")
@@ -622,7 +651,8 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
                 .status();
 
             // Clear in-memory shortcuts over dbus python script
-            let clear_py = format!(r#"
+            let clear_py = format!(
+                r#"
 import dbus
 try:
     bus = dbus.SessionBus()
@@ -746,10 +776,7 @@ except Exception:
             .filter(|path| path.exists())
             .unwrap_or_else(|| PathBuf::from("./scripts/bind_shortcuts.sh"));
 
-        let _ = Command::new("bash")
-            .arg(script)
-            .arg(mode)
-            .status();
+        let _ = Command::new("bash").arg(script).arg(mode).status();
 
         Ok(())
     }

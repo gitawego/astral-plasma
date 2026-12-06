@@ -148,7 +148,12 @@ pub fn has_gpu_hardware() -> bool {
 
 /// Detects whether ggml GPU acceleration library (CUDA or Vulkan) is installed.
 pub fn has_ggml_gpu_backend() -> bool {
-    let candidate_dirs = ["/usr/lib/ggml", "/usr/lib", "/usr/local/lib/ggml", "/usr/local/lib"];
+    let candidate_dirs = [
+        "/usr/lib/ggml",
+        "/usr/lib",
+        "/usr/local/lib/ggml",
+        "/usr/local/lib",
+    ];
     for dir in candidate_dirs {
         let p = std::path::Path::new(dir);
         if p.join("libggml-cuda.so").exists() || p.join("libggml-vulkan.so").exists() {
@@ -237,7 +242,11 @@ pub fn parse_version(text: &str) -> Option<String> {
             }
         }
         if dots >= 1 && j > i + 1 {
-            let end = if i > 0 && chars[i - 1] == 'v' { i - 1 } else { i };
+            let end = if i > 0 && chars[i - 1] == 'v' {
+                i - 1
+            } else {
+                i
+            };
             let token: String = chars[end..j].iter().collect();
             // Skip leading-zero values and implausibly long tokens: those are
             // sample rates or parameter defaults, not a version.
@@ -305,7 +314,11 @@ pub fn audio_context_for(duration_ms: u64) -> u32 {
 ///
 /// `audio_duration_ms` is the duration of the *trimmed* utterance and sizes the
 /// encoder window (see [`audio_context_for`]).
-pub fn build_args(inv: &EngineInvocation, audio_path: &Path, audio_duration_ms: u64) -> Vec<String> {
+pub fn build_args(
+    inv: &EngineInvocation,
+    audio_path: &Path,
+    audio_duration_ms: u64,
+) -> Vec<String> {
     let caps = &inv.capabilities;
     let mut args: Vec<String> = Vec::with_capacity(16);
 
@@ -683,9 +696,7 @@ fn is_banner_line(line: &str) -> bool {
     match line.split_once(':') {
         Some((key, rest)) => {
             let key = key.trim();
-            !key.is_empty()
-                && !key.contains(char::is_whitespace)
-                && rest.contains('=')
+            !key.is_empty() && !key.contains(char::is_whitespace) && rest.contains('=')
         }
         None => false,
     }
@@ -824,7 +835,10 @@ impl SpeechToTextPort for WhisperCppAdapter {
     fn probe(&self) -> DynResult<EngineProbe> {
         Ok(EngineProbe {
             engine_id: ENGINE_ID.to_string(),
-            binary_path: self.binary.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            binary_path: self
+                .binary
+                .as_ref()
+                .map(|p| p.to_string_lossy().into_owned()),
             version: self.version.clone(),
             capabilities: self.capabilities.clone(),
         })
@@ -859,8 +873,9 @@ impl WhisperCppAdapter {
         language: &str,
     ) -> DynResult<Transcript> {
         let inv = self.prepare(model_id, language, "", &[], None)?;
-        let meta = std::fs::metadata(audio_path)
-            .map_err(|e| -> DynError { format!("Cannot read audio file {}: {e}", audio_path.display()).into() })?;
+        let meta = std::fs::metadata(audio_path).map_err(|e| -> DynError {
+            format!("Cannot read audio file {}: {e}", audio_path.display()).into()
+        })?;
         // Approximate duration from file size if WAV
         let duration_ms = (meta.len().saturating_sub(44) as u64 * 1000) / (16000 * 2);
         self.transcribe(&inv, audio_path, duration_ms, model_id)
@@ -898,7 +913,9 @@ impl WhisperCppAdapter {
         let resident_sock = crate::infrastructure::voice_server::ensure_resident_server();
         let wants_streaming = std::env::var("ASTRAL_VOICE_STREAMING")
             .map(|v| v == "1" || v == "true")
-            .unwrap_or_else(|_| resident_sock.is_some() || std::env::var("ASTRAL_VOICE_SERVER_SOCK").is_ok());
+            .unwrap_or_else(|_| {
+                resident_sock.is_some() || std::env::var("ASTRAL_VOICE_SERVER_SOCK").is_ok()
+            });
         let mut decoder = if wants_streaming && inv.binary.is_file() {
             Some(StreamingDecoder::new(
                 self.clone(),
@@ -930,12 +947,24 @@ impl WhisperCppAdapter {
         // means "unavailable", and silence means silence.
         let (pcm, has_speech) = match apply_neural_vad(&full_pcm, cfg) {
             Some((Some((first, last)), true)) => (
-                trim_to_speech(&full_pcm, cfg.sample_rate, cfg.frame_len, Some(first), Some(last)),
+                trim_to_speech(
+                    &full_pcm,
+                    cfg.sample_rate,
+                    cfg.frame_len,
+                    Some(first),
+                    Some(last),
+                ),
                 true,
             ),
             Some((_, neural_speech)) => (Vec::new(), neural_speech),
             None => (
-                trim_to_speech(&full_pcm, cfg.sample_rate, cfg.frame_len, energy_first, energy_last),
+                trim_to_speech(
+                    &full_pcm,
+                    cfg.sample_rate,
+                    cfg.frame_len,
+                    energy_first,
+                    energy_last,
+                ),
                 match vad_generic_prob(&full_pcm) {
                     Some(p) => vad_is_speech(p),
                     None => energy_speech,
@@ -1094,10 +1123,11 @@ impl WhisperCppAdapter {
 
         // Resident-server fast path (audit §4.3): a warm Unix-socket server
         // answers without a model reload. Falls back to one-shot CLI below.
-        let transcript = match self.transcribe_via_server(&effective, audio_path, duration_ms, model_id) {
-            Some(result) => result?,
-            None => self.transcribe(&effective, audio_path, duration_ms, model_id)?,
-        };
+        let transcript =
+            match self.transcribe_via_server(&effective, audio_path, duration_ms, model_id) {
+                Some(result) => result?,
+                None => self.transcribe(&effective, audio_path, duration_ms, model_id)?,
+            };
 
         if wants_detection {
             // Display-only reading from the decode just finished.
@@ -1272,7 +1302,11 @@ pub const AEC_SOURCE_ENV: &str = "ASTRAL_VOICE_AEC_SOURCE";
 /// back to the default source rather than breaking dictation.
 fn resolve_capture_node(cfg: &VoiceSessionConfig) -> Option<String> {
     if let Ok(explicit) = std::env::var(AEC_SOURCE_ENV) {
-        return if explicit.is_empty() { None } else { Some(explicit) };
+        return if explicit.is_empty() {
+            None
+        } else {
+            Some(explicit)
+        };
     }
     if let Some(node) = crate::infrastructure::noise_suppress::resolve_node(cfg.noise_suppress) {
         return Some(node);
@@ -1282,7 +1316,6 @@ fn resolve_capture_node(cfg: &VoiceSessionConfig) -> Option<String> {
     }
     crate::infrastructure::echo_cancel::ensure_source()
 }
-
 
 /// Generic float-probability VAD sidecar (`$ASTRAL_VOICE_VAD_BIN <wav-path>`).
 fn vad_generic_prob(pcm: &[u8]) -> Option<f32> {
@@ -1295,7 +1328,11 @@ fn vad_generic_prob(pcm: &[u8]) -> Option<f32> {
     let spec = PcmSpec::speech();
     std::fs::create_dir_all(&dir).ok()?;
     std::fs::write(&path, wav_container(spec, pcm)).ok()?;
-    let out = Command::new(&bin).arg(&path).stdin(Stdio::null()).output().ok()?;
+    let out = Command::new(&bin)
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
     let _ = std::fs::remove_file(&path);
     if !out.status.success() {
         return None;
@@ -1378,7 +1415,11 @@ pub(crate) fn apply_neural_vad(
     std::fs::write(&path, wav_container(PcmSpec::speech(), full_pcm)).ok()?;
     let mut cmd = Command::new(&binary);
     if let Some(m) = &model {
-        cmd.arg("-f").arg(&path).arg("--vad-model").arg(m).arg("-np");
+        cmd.arg("-f")
+            .arg(&path)
+            .arg("--vad-model")
+            .arg(m)
+            .arg("-np");
     } else {
         cmd.arg(&path);
     }
@@ -1574,14 +1615,7 @@ pub(crate) fn capture_utterance_streaming(
     // happens in the caller, which prefers neural segment bounds (audit §4.2)
     // and falls back to these energy bounds: the VAD needs the FULL capture,
     // so trimming here would amputate the signal it must judge.
-    result.map(|pcm| {
-        (
-            pcm,
-            speech.first,
-            speech.last,
-            detector.has_speech(),
-        )
-    })
+    result.map(|pcm| (pcm, speech.first, speech.last, detector.has_speech()))
 }
 
 /// Records one utterance from the in-process device (`cpal` backend).
@@ -1609,8 +1643,17 @@ fn capture_utterance_native(
     let mut source = ChannelFrameRead::new(rx);
     let mut noop = || {};
     let result = capture_loop(
-        &mut source, &mut noop, &mut pcm, &mut detector, started, &mut speech, cancel, sink,
-        cfg, frame_bytes, streaming.as_deref_mut(),
+        &mut source,
+        &mut noop,
+        &mut pcm,
+        &mut detector,
+        started,
+        &mut speech,
+        cancel,
+        sink,
+        cfg,
+        frame_bytes,
+        streaming.as_deref_mut(),
     );
     drop(stream);
     result.map(|pcm| (pcm, speech.first, speech.last, detector.has_speech()))
@@ -1624,11 +1667,7 @@ fn capture_utterance_native(
 /// sample channel, and the device name for diagnostics.
 pub(crate) fn open_native_input(
     sample_rate: u32,
-) -> DynResult<(
-    cpal::Stream,
-    std::sync::mpsc::Receiver<Vec<i16>>,
-    String,
-)> {
+) -> DynResult<(cpal::Stream, std::sync::mpsc::Receiver<Vec<i16>>, String)> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
     let host = cpal::default_host();
@@ -1640,14 +1679,15 @@ pub(crate) fn open_native_input(
     let wanted = wanted.trim().to_string();
     let device = if wanted.is_empty() {
         host.default_input_device().ok_or_else(|| -> DynError {
-            "No audio input device: check the microphone, or unset ASTRAL_VOICE_CAPTURE_BACKEND".into()
+            "No audio input device: check the microphone, or unset ASTRAL_VOICE_CAPTURE_BACKEND"
+                .into()
         })?
     } else {
         let mut available = Vec::new();
         let mut picked = None;
-        let devices = host.input_devices().map_err(|e| -> DynError {
-            format!("Cannot list input devices: {e}").into()
-        })?;
+        let devices = host
+            .input_devices()
+            .map_err(|e| -> DynError { format!("Cannot list input devices: {e}").into() })?;
         for d in devices {
             let name = d
                 .description()
@@ -1700,7 +1740,8 @@ pub(crate) fn open_native_input(
         }
     }
     let (range, format) = chosen.ok_or_else(|| -> DynError {
-        format!("{device_name} offers no 16 kHz mono input; unset ASTRAL_VOICE_CAPTURE_BACKEND").into()
+        format!("{device_name} offers no 16 kHz mono input; unset ASTRAL_VOICE_CAPTURE_BACKEND")
+            .into()
     })?;
     let stream_config: cpal::StreamConfig = range
         .try_with_sample_rate(sample_rate)
@@ -1774,7 +1815,10 @@ pub(crate) struct ChannelFrameRead {
 
 impl ChannelFrameRead {
     pub(crate) fn new(rx: std::sync::mpsc::Receiver<Vec<i16>>) -> Self {
-        Self { rx, carry: Vec::new() }
+        Self {
+            rx,
+            carry: Vec::new(),
+        }
     }
 }
 
@@ -1872,12 +1916,20 @@ impl StreamingDecoder {
                 let spec = PcmSpec::speech();
                 let duration_ms = spec.duration_ns(pcm.len()) / 1_000_000;
                 let wav = wav_container(spec, &pcm);
-                let tmp_file = std::env::temp_dir().join(format!("astral-streaming-{}-{}.wav", std::process::id(), file_idx));
+                let tmp_file = std::env::temp_dir().join(format!(
+                    "astral-streaming-{}-{}.wav",
+                    std::process::id(),
+                    file_idx
+                ));
                 file_idx += 1;
                 if std::fs::write(&tmp_file, &wav).is_ok() {
-                    let text = if let Some(Ok(res)) = adapter.transcribe_via_server(&inv, &tmp_file, duration_ms, &model_id) {
+                    let text = if let Some(Ok(res)) =
+                        adapter.transcribe_via_server(&inv, &tmp_file, duration_ms, &model_id)
+                    {
                         res.text
-                    } else if let Ok(res) = adapter.transcribe(&inv, &tmp_file, duration_ms, &model_id) {
+                    } else if let Ok(res) =
+                        adapter.transcribe(&inv, &tmp_file, duration_ms, &model_id)
+                    {
                         res.text
                     } else {
                         String::new()
@@ -2000,7 +2052,9 @@ fn capture_loop(
 
             if let Some(stream_dec) = streaming.as_deref_mut() {
                 stream_dec.poll_events(sink);
-                if detector.has_speech() && frame_index.saturating_sub(last_stream_snapshot_frame) >= 25 {
+                if detector.has_speech()
+                    && frame_index.saturating_sub(last_stream_snapshot_frame) >= 25
+                {
                     last_stream_snapshot_frame = frame_index;
                     stream_dec.push_snapshot(pcm);
                 }
@@ -2167,10 +2221,12 @@ pub fn has_audio_source() -> bool {
     which("pw-record").is_ok() || which("parecord").is_ok()
 }
 
-
 /// Streams stdout of a child process line-by-line to `sink`. Used by the model
 /// downloader, which shells out to `curl` exactly as `ai_quota_adapter` does.
-pub fn stream_lines<F: FnMut(&str)>(mut child: std::process::Child, mut sink: F) -> std::io::Result<()> {
+pub fn stream_lines<F: FnMut(&str)>(
+    mut child: std::process::Child,
+    mut sink: F,
+) -> std::io::Result<()> {
     if let Some(out) = child.stdout.take() {
         let reader = std::io::BufReader::new(out);
         for line in reader.split(b'\n') {
@@ -2261,7 +2317,10 @@ mod tests {
         };
         let args = build_args(&inv, Path::new("/tmp/u.wav"), 3_000);
         // Model and file are always required, so always present.
-        assert_eq!(flag_value(&args, "-m"), Some("/models/ggml-base.bin".to_string()));
+        assert_eq!(
+            flag_value(&args, "-m"),
+            Some("/models/ggml-base.bin".to_string())
+        );
         assert_eq!(flag_value(&args, "-f"), Some("/tmp/u.wav".to_string()));
         assert_eq!(flag_value(&args, "-l"), Some("auto".to_string()));
         // Unsupported optional flags must be absent.
@@ -2302,12 +2361,18 @@ mod tests {
             },
         };
         let args = build_args(&inv, Path::new("/tmp/u.wav"), 4_000);
-        assert!(args.iter().any(|a| a == "-np"), "progress bars would corrupt the transcript parse");
+        assert!(
+            args.iter().any(|a| a == "-np"),
+            "progress bars would corrupt the transcript parse"
+        );
         assert!(args.iter().any(|a| a == "-oj"));
         assert!(!args.iter().any(|a| a == "--vad"),
             "engine VAD rewrites the audio before language detection and costs ~3 dB of detection headroom");
         assert!(!args.iter().any(|a| a == "--vad-model"));
-        assert_eq!(flag_value(&args, "-ac"), Some(audio_context_for(4_000).to_string()));
+        assert_eq!(
+            flag_value(&args, "-ac"),
+            Some(audio_context_for(4_000).to_string())
+        );
         assert_eq!(flag_value(&args, "-bs"), Some("1".to_string()));
         assert_eq!(flag_value(&args, "-bo"), Some("1".to_string()));
         assert!(args.iter().any(|a| a == "-nf"));
@@ -2333,7 +2398,10 @@ mod tests {
             },
         };
         let args = build_args(&inv, Path::new("/tmp/real.wav"), 2_000);
-        assert!(!args.iter().any(|a| a == "-"), "must not request a stdin pipe");
+        assert!(
+            !args.iter().any(|a| a == "-"),
+            "must not request a stdin pipe"
+        );
         assert_eq!(flag_value(&args, "-f"), Some("/tmp/real.wav".to_string()));
     }
 
@@ -2362,7 +2430,11 @@ mod tests {
         let frame_bytes = frame_len * 2;
         let pcm = vec![0u8; frame_bytes * 30]; // 300 ms < 2 x padding
         let trimmed = trim_to_speech(&pcm, 16_000, frame_len, Some(0), Some(29));
-        assert_eq!(trimmed.len(), pcm.len(), "padding must not exceed the buffer");
+        assert_eq!(
+            trimmed.len(),
+            pcm.len(),
+            "padding must not exceed the buffer"
+        );
     }
 
     #[test]
@@ -2371,7 +2443,11 @@ mod tests {
         let frame_bytes = frame_len * 2;
         let pcm = vec![0u8; frame_bytes * 200];
         let trimmed = trim_to_speech(&pcm, 16_000, frame_len, Some(100), Some(100));
-        assert_eq!(trimmed.len(), frame_bytes * 51, "one speech frame plus both pads");
+        assert_eq!(
+            trimmed.len(),
+            frame_bytes * 51,
+            "one speech frame plus both pads"
+        );
     }
 
     #[test]
@@ -2385,23 +2461,35 @@ mod tests {
         // whisper-cli's `-oj` saves the JSON document beside the audio file and
         // still prints the timestamped transcript to stdout. Feeding stdout to
         // the JSON parser emptied every transcript - the live bug this pins.
-        let audio = std::env::temp_dir()
-            .join(format!("astral-voice-read-{}.wav", std::process::id()));
+        let audio =
+            std::env::temp_dir().join(format!("astral-voice-read-{}.wav", std::process::id()));
         let sidecar = json_sidecar_path(&audio);
-        let caps = EngineCapabilities { output_json: true, ..Default::default() };
+        let caps = EngineCapabilities {
+            output_json: true,
+            ..Default::default()
+        };
         let stdout = "[00:00:00.000 --> 00:00:02.000]   from stdout\n";
 
-        std::fs::write(&sidecar,
-            r#"{"result":{"language":"fr"},"transcription":[{"text":" from json"}]}"#).unwrap();
+        std::fs::write(
+            &sidecar,
+            r#"{"result":{"language":"fr"},"transcription":[{"text":" from json"}]}"#,
+        )
+        .unwrap();
         let from_json = read_transcript(&audio, stdout, &caps);
         assert_eq!(from_json.text, "from json");
-        assert_eq!(from_json.language.as_deref(), Some("fr"),
-            "the sidecar's detected language must be reported, not discarded");
+        assert_eq!(
+            from_json.language.as_deref(),
+            Some("fr"),
+            "the sidecar's detected language must be reported, not discarded"
+        );
         let _ = std::fs::remove_file(&sidecar);
 
         // A missing sidecar must not discard the transcript stdout already carries.
         assert_eq!(read_transcript(&audio, stdout, &caps).text, "from stdout");
-        assert_eq!(read_transcript(&audio, stdout, &EngineCapabilities::default()).text, "from stdout");
+        assert_eq!(
+            read_transcript(&audio, stdout, &EngineCapabilities::default()).text,
+            "from stdout"
+        );
         assert_eq!(read_transcript(&audio, stdout, &caps).language, None);
     }
 
@@ -2442,7 +2530,10 @@ mod tests {
 
     #[test]
     fn version_parsing_picks_up_a_version_token() {
-        assert_eq!(parse_version("whisper-cli v1.9.4 built with whisper.cpp"), Some("v1.9.4".into()));
+        assert_eq!(
+            parse_version("whisper-cli v1.9.4 built with whisper.cpp"),
+            Some("v1.9.4".into())
+        );
     }
 
     #[test]
@@ -2455,11 +2546,17 @@ mod tests {
 
         h.request_stop();
         assert!(h.is_stopped(), "stop must interrupt the capture loop");
-        assert!(!h.is_discarded(), "stop must keep the audio for transcription");
+        assert!(
+            !h.is_discarded(),
+            "stop must keep the audio for transcription"
+        );
 
         let c = CancelHandle::new();
         c.request_cancel();
-        assert!(c.is_stopped(), "cancel must also interrupt the capture loop");
+        assert!(
+            c.is_stopped(),
+            "cancel must also interrupt the capture loop"
+        );
         assert!(c.is_discarded(), "cancel must discard the audio");
     }
 
@@ -2474,11 +2571,17 @@ mod tests {
             clone.is_stopped()
         });
         assert!(t.join().expect("reader thread must not panic"));
-        assert!(h.is_stopped(), "the signal must be visible to the capture loop");
+        assert!(
+            h.is_stopped(),
+            "the signal must be visible to the capture loop"
+        );
     }
 
     fn flag_value(args: &[String], flag: &str) -> Option<String> {
-        args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
     }
 
     pub(crate) fn server_env_lock() -> &'static std::sync::Mutex<()> {
@@ -2505,8 +2608,14 @@ mod tests {
             let mut reader = BufReader::new(stream.try_clone().unwrap());
             let mut header = String::new();
             reader.read_line(&mut header).unwrap();
-            assert!(header.contains("\"language\":\"en\""), "prior must travel: {header}");
-            assert!(header.contains("\"model\":\"ggml-tiny\""), "model must travel: {header}");
+            assert!(
+                header.contains("\"language\":\"en\""),
+                "prior must travel: {header}"
+            );
+            assert!(
+                header.contains("\"model\":\"ggml-tiny\""),
+                "model must travel: {header}"
+            );
             let mut len_buf = [0u8; 8];
             reader.read_exact(&mut len_buf).unwrap();
             let len = u64::from_le_bytes(len_buf) as usize;
@@ -2543,7 +2652,10 @@ mod tests {
 
         let transcript = result.expect("server reachable").expect("transcript");
         assert_eq!(transcript.text, "served transcript");
-        assert_eq!(transcript.language, "en", "the prior stands on the server path");
+        assert_eq!(
+            transcript.language, "en",
+            "the prior stands on the server path"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2571,8 +2683,12 @@ mod tests {
         let dir = std::env::temp_dir();
         let audio = dir.join(format!("astral-voice-nosrv-{}.wav", std::process::id()));
         std::fs::write(&audio, b"wav").unwrap();
-        assert!(adapter.transcribe_via_server(&inv, &audio, 10, "ggml-tiny").is_none(),
-            "an unreachable server must yield the CLI fallback, not an error");
+        assert!(
+            adapter
+                .transcribe_via_server(&inv, &audio, 10, "ggml-tiny")
+                .is_none(),
+            "an unreachable server must yield the CLI fallback, not an error"
+        );
         std::env::remove_var("ASTRAL_VOICE_SERVER_SOCK");
         let _ = std::fs::remove_file(&audio);
     }

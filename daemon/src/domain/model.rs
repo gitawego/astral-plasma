@@ -74,7 +74,6 @@ pub struct TrayMenuItem {
     pub children: Vec<TrayMenuItem>,
 }
 
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Desktop {
     pub index: u32,
@@ -85,10 +84,10 @@ pub struct Desktop {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct CpuMetrics {
-    pub usage: f64,               // 0.0 - 1.0
-    pub temperature: f64,         // °C (e.g. 74.0)
-    pub frequency_ghz: f64,       // GHz (e.g. 3.98)
-    pub model: String,            // e.g. "12th Gen Intel(R) Core(TM) i9-12900HX"
+    pub usage: f64,         // 0.0 - 1.0
+    pub temperature: f64,   // °C (e.g. 74.0)
+    pub frequency_ghz: f64, // GHz (e.g. 3.98)
+    pub model: String,      // e.g. "12th Gen Intel(R) Core(TM) i9-12900HX"
     pub processes: u32,
     pub threads: u32,
     pub load_1m: f64,
@@ -96,12 +95,12 @@ pub struct CpuMetrics {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MemoryMetrics {
-    pub usage: f64,               // 0.0 - 1.0
+    pub usage: f64, // 0.0 - 1.0
     pub total_bytes: u64,
     pub used_bytes: u64,
     pub available_bytes: u64,
     pub cached_bytes: u64,
-    pub swap_usage: f64,          // 0.0 - 1.0
+    pub swap_usage: f64, // 0.0 - 1.0
     pub swap_total_bytes: u64,
     pub swap_used_bytes: u64,
 }
@@ -109,23 +108,23 @@ pub struct MemoryMetrics {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct GpuMetrics {
     #[serde(default)]
-    pub id: String,                // e.g. "gpu-0", "gpu-1"
+    pub id: String, // e.g. "gpu-0", "gpu-1"
     #[serde(default)]
-    pub index: u32,                // e.g. 0, 1
+    pub index: u32, // e.g. 0, 1
     #[serde(default)]
-    pub name: String,              // e.g. "GPU 0", "GPU 1"
+    pub name: String, // e.g. "GPU 0", "GPU 1"
     #[serde(default)]
-    pub vendor: String,            // e.g. "Intel", "NVIDIA", "AMD"
+    pub vendor: String, // e.g. "Intel", "NVIDIA", "AMD"
     #[serde(default)]
     pub model: String,
     #[serde(default)]
-    pub gpu_type: String,          // "integrated" or "discrete"
+    pub gpu_type: String, // "integrated" or "discrete"
     #[serde(default)]
-    pub driver: String,            // "i915", "nvidia", "amdgpu", etc.
+    pub driver: String, // "i915", "nvidia", "amdgpu", etc.
     #[serde(default)]
-    pub pci_slot: String,          // e.g. "0000:00:02.0"
-    pub usage: f64,                // 0.0 - 1.0
-    pub temperature: f64,          // °C
+    pub pci_slot: String, // e.g. "0000:00:02.0"
+    pub usage: f64,       // 0.0 - 1.0
+    pub temperature: f64, // °C
     pub memory_used_bytes: u64,
     pub memory_total_bytes: u64,
     pub clock_ghz: f64,
@@ -144,7 +143,7 @@ pub struct BatteryMetrics {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct DiskMetrics {
-    pub usage: f64,               // 0.0 - 1.0
+    pub usage: f64, // 0.0 - 1.0
     pub total_bytes: u64,
     pub used_bytes: u64,
     pub available_bytes: u64,
@@ -325,7 +324,11 @@ pub struct DesktopSessionSnapshot {
     pub revision: u64,
     pub connection: SessionConnectionState,
     pub profile: String,
-    #[serde(rename = "focusedOutputId", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "focusedOutputId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub focused_output_id: Option<String>,
     #[serde(default)]
     pub outputs: Vec<Output>,
@@ -342,13 +345,30 @@ pub struct DesktopSessionSnapshot {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum DesktopEvent {
-    SessionConnectionChanged { state: SessionConnectionState },
-    WorkspaceActivated { id: String, output_id: Option<String> },
-    WindowFocused { id: String },
-    WindowListChanged { windows: Vec<Window> },
-    OutputChanged { output: Output },
-    ShellSurfaceVisibilityChanged { surface_id: String, visible: bool },
-    CapabilityChanged { capabilities: HashMap<String, Capability> },
-    ActionCompleted { result: ActionResult },
+    SessionConnectionChanged {
+        state: SessionConnectionState,
+    },
+    WorkspaceActivated {
+        id: String,
+        output_id: Option<String>,
+    },
+    WindowFocused {
+        id: String,
+    },
+    WindowListChanged {
+        windows: Vec<Window>,
+    },
+    OutputChanged {
+        output: Output,
+    },
+    ShellSurfaceVisibilityChanged {
+        surface_id: String,
+        visible: bool,
+    },
+    CapabilityChanged {
+        capabilities: HashMap<String, Capability>,
+    },
+    ActionCompleted {
+        result: ActionResult,
+    },
 }
-

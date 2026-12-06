@@ -4,6 +4,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/config"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
@@ -18,13 +19,13 @@ Item {
 
     readonly property var providersList: {
         if (testMode && testProviders !== null) return testProviders;
-        if (typeof AiTokenService !== "undefined" && AiTokenService.providers) return AiTokenService.providers;
+        if (typeof AiPort !== "undefined" && AiPort.providers) return AiPort.providers;
         return [];
     }
 
     readonly property string warningLevel: {
         if (testMode) return testWarningLevel;
-        if (typeof AiTokenService !== "undefined" && AiTokenService.warningLevel) return AiTokenService.warningLevel;
+        if (typeof AiPort !== "undefined" && AiPort.warningLevel) return AiPort.warningLevel;
         return "normal";
     }
 
@@ -41,7 +42,11 @@ Item {
     readonly property string statusText: {
         if (warningLevel === "critical") return "Critical Quota Alert (>= 95%)";
         if (warningLevel === "warning") return "Quota Warning (>= 80%)";
-        if (providerErrorCount > 0) return "Sign-in required";
+        if (providerErrorCount > 0) {
+            return providerErrorCount === 1
+                ? "1 provider needs attention"
+                : providerErrorCount + " providers need attention";
+        }
         return "All Quotas Healthy";
     }
 
@@ -52,7 +57,7 @@ Item {
     }
 
     readonly property bool isRefreshing: {
-        if (typeof AiTokenService !== "undefined") return AiTokenService.isRefreshing;
+        if (typeof AiPort !== "undefined") return AiPort.isRefreshing;
         return false;
     }
 
@@ -84,8 +89,8 @@ Item {
 
     function syncActiveTab() {
         if (!root.providersList || root.providersList.length === 0) return;
-        const lastId = (typeof AiTokenService !== "undefined" && AiTokenService.lastActiveProviderId)
-            ? AiTokenService.lastActiveProviderId
+        const lastId = (typeof AiPort !== "undefined" && AiPort.lastActiveProviderId)
+            ? AiPort.lastActiveProviderId
             : "";
         if (lastId) {
             for (let i = 0; i < root.providersList.length; i++) {
@@ -124,7 +129,7 @@ Item {
 
     readonly property var activeAccount: {
         if (!currentProvider || !currentProvider.accounts) return null;
-        const activeGemini = (typeof AiTokenService !== "undefined" && AiTokenService.activeGeminiEmail) ? AiTokenService.activeGeminiEmail.toLowerCase() : "";
+        const activeGemini = (typeof AiPort !== "undefined" && AiPort.activeGeminiEmail) ? AiPort.activeGeminiEmail.toLowerCase() : "";
         if (activeGemini && (currentProvider.provider_id === "gemini" || currentProvider.provider === "gemini")) {
             for (let i = 0; i < currentProvider.accounts.length; i++) {
                 if (currentProvider.accounts[i].identity.toLowerCase() === activeGemini || currentProvider.accounts[i].id === activeGemini) {
@@ -157,15 +162,67 @@ Item {
         && (!currentWindows || currentWindows.length === 0)
 
     readonly property Item providerErrorBanner: providerErrorBannerItem
+    readonly property Item payAsYouGoItem: payAsYouGoRow
+    readonly property Item selectedAccountHintItem: selectedAccountHintRow
+
+    /// A selected account is a preview, not a switch. Only the active account has a
+    /// quota read (the official CLI runs as the active account), so an inactive
+    /// preview must never inherit the active account's windows.
+    readonly property bool selectedAccountHasNoQuota: selectedAccount !== null
+        && !selectedAccount.is_active
+        && (!selectedAccount.windows || selectedAccount.windows.length === 0)
+        && currentProvider && currentProvider.accounts && currentProvider.accounts.length > 0
+        && !hasProviderError
+
+    readonly property bool isPayAsYouGo: currentProvider !== null
+        && !selectedAccountHasNoQuota
+        && !hasProviderError
+        && currentProvider.is_available !== false
+        && (!currentWindows || currentWindows.length === 0)
 
     readonly property var currentWindows: {
-        if (selectedAccount && selectedAccount.windows && selectedAccount.windows.length > 0) {
-            return selectedAccount.windows;
+        if (selectedAccount) {
+            if (selectedAccount.windows && selectedAccount.windows.length > 0) {
+                return selectedAccount.windows;
+            }
+            // The active account's meter is the provider's meter; a stale/absent
+            // account copy falls back only for the account the CLI actually read.
+            if (selectedAccount.is_active && currentProvider && currentProvider.windows) {
+                return currentProvider.windows;
+            }
+            return [];
         }
         if (currentProvider && currentProvider.windows && currentProvider.windows.length > 0) {
             return currentProvider.windows;
         }
         return [];
+    }
+
+    /// One compact line for an account row, using whichever windows this account
+    /// actually reports. A weekly-only free account must not disappear because the
+    /// 5-hour field is null.
+    function accountQuotaText(account) {
+        if (!account) return "";
+        const parts = [];
+        const windows = account.windows || [];
+        for (let i = 0; i < windows.length; i++) {
+            const window = windows[i];
+            if (!window || window.remaining_percent === undefined || window.remaining_percent === null)
+                continue;
+            const label = window.label === "5h" ? "5h" : (window.label === "weekly" ? "wk" : window.label);
+            parts.push(label + " " + Math.round(window.remaining_percent) + "%");
+        }
+        if (parts.length === 0) {
+            if (account.five_hour_remaining_percent !== undefined && account.five_hour_remaining_percent !== null)
+                parts.push("5h " + Math.round(account.five_hour_remaining_percent) + "%");
+            if (account.weekly_remaining_percent !== undefined && account.weekly_remaining_percent !== null)
+                parts.push("wk " + Math.round(account.weekly_remaining_percent) + "%");
+        }
+        return parts.join(" · ");
+    }
+
+    function hasAccountQuota(account) {
+        return accountQuotaText(account) !== "";
     }
 
     function formatResetTime(resetAtStr) {
@@ -272,8 +329,8 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (typeof AiTokenService !== "undefined") {
-                            AiTokenService.refresh(true);
+                        if (typeof AiPort !== "undefined") {
+                            AiPort.refresh(true);
                         }
                     }
                 }
@@ -489,8 +546,8 @@ Item {
                             onClicked: {
                                 root.activeProviderIndex = index;
                                 const pid = modelData.provider_id || modelData.provider;
-                                if (typeof AiTokenService !== "undefined" && pid) {
-                                    AiTokenService.lastActiveProviderId = pid;
+                                if (typeof AiPort !== "undefined" && pid) {
+                                    AiPort.lastActiveProviderId = pid;
                                 }
                             }
                         }
@@ -570,7 +627,7 @@ Item {
                     }
 
                     Text {
-                        text: "Active in CLI: " + ((root.currentProvider && (root.currentProvider.provider_id === "gemini" || root.currentProvider.provider === "gemini") && typeof AiTokenService !== "undefined" && AiTokenService.activeGeminiEmail) ? AiTokenService.activeGeminiEmail : (root.currentProvider ? (root.currentProvider.account_email || root.currentProvider.account_name || "") : ""))
+                        text: "Active in CLI: " + ((root.currentProvider && (root.currentProvider.provider_id === "gemini" || root.currentProvider.provider === "gemini") && typeof AiPort !== "undefined" && AiPort.activeGeminiEmail) ? AiPort.activeGeminiEmail : (root.currentProvider ? (root.currentProvider.account_email || root.currentProvider.account_name || "") : ""))
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.Medium
@@ -631,8 +688,8 @@ Item {
                             id: accRow
                             required property var modelData
 
-                            readonly property bool isAccountActive: (typeof AiTokenService !== "undefined" && AiTokenService.activeGeminiEmail)
-                                ? (modelData.identity.toLowerCase() === AiTokenService.activeGeminiEmail.toLowerCase() || modelData.id === AiTokenService.activeGeminiEmail)
+                            readonly property bool isAccountActive: (typeof AiPort !== "undefined" && AiPort.activeGeminiEmail)
+                                ? (modelData.identity.toLowerCase() === AiPort.activeGeminiEmail.toLowerCase() || modelData.id === AiPort.activeGeminiEmail)
                                 : modelData.is_active
 
                             readonly property bool isSelected: root.selectedAccount
@@ -686,18 +743,32 @@ Item {
                                 }
 
                                 Text {
-                                    visible: modelData.five_hour_remaining_percent !== null && modelData.five_hour_remaining_percent !== undefined
-                                    text: Math.round(modelData.five_hour_remaining_percent) + "%"
-                                        + ((modelData.weekly_remaining_percent !== null && modelData.weekly_remaining_percent !== undefined) ? (" · " + Math.round(modelData.weekly_remaining_percent) + "%") : "")
+                                    objectName: "accountQuotaText"
+                                    visible: root.hasAccountQuota(modelData)
+                                    text: root.accountQuotaText(modelData)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 10
                                     font.weight: Font.DemiBold
                                     horizontalAlignment: Text.AlignRight
-                                    Layout.preferredWidth: 82
+                                    Layout.preferredWidth: 116
                                     Layout.alignment: Qt.AlignVCenter
-                                    color: (modelData.five_hour_remaining_percent < 20)
-                                        ? "#EF4444"
-                                        : ((modelData.five_hour_remaining_percent <= 50) ? "#F59E0B" : Colors.primary)
+                                    color: {
+                                        const windows = modelData.windows || [];
+                                        let remaining = 100.0;
+                                        for (let i = 0; i < windows.length; i++) {
+                                            if (windows[i] && windows[i].remaining_percent !== undefined)
+                                                remaining = Math.min(remaining, windows[i].remaining_percent);
+                                        }
+                                        if (windows.length === 0) {
+                                            if (modelData.five_hour_remaining_percent !== undefined && modelData.five_hour_remaining_percent !== null)
+                                                remaining = Math.min(remaining, modelData.five_hour_remaining_percent);
+                                            if (modelData.weekly_remaining_percent !== undefined && modelData.weekly_remaining_percent !== null)
+                                                remaining = Math.min(remaining, modelData.weekly_remaining_percent);
+                                        }
+                                        return (remaining < 20)
+                                            ? "#EF4444"
+                                            : ((remaining <= 50) ? "#F59E0B" : Colors.primary);
+                                    }
                                 }
 
                                 // Status Badge / Switch Button: Fixed width 46px container for strict tabular alignment
@@ -727,8 +798,8 @@ Item {
                                         fontPixelSize: 9
                                         onClicked: {
                                             root.selectedAccountIdentity = modelData.identity || modelData.id;
-                                            if (typeof AiTokenService !== "undefined") {
-                                                AiTokenService.switchGeminiAccount(modelData.identity || modelData.id);
+                                            if (typeof AiPort !== "undefined") {
+                                                AiPort.switchGeminiAccount(modelData.identity || modelData.id);
                                             }
                                         }
                                     }
@@ -857,11 +928,36 @@ Item {
                     }
                 }
 
-                // 6. Pay-as-you-go State (When provider has no quota limits)
+                // 6a. An inactive account is a preview: its quota has not been read.
+                // Never fall back to the active account's numbers for this row.
                 RowLayout {
+                    id: selectedAccountHintRow
                     Layout.fillWidth: true
                     spacing: 8
-                    visible: root.currentProvider !== null && (!root.currentWindows || root.currentWindows.length === 0)
+                    visible: root.selectedAccountHasNoQuota
+
+                    MaterialIcon {
+                        text: "info"
+                        size: 14
+                        color: Colors.m3onSurfaceVariant
+                    }
+
+                    Text {
+                        text: "Switch to this account to refresh its quota."
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        color: Colors.m3onSurfaceVariant
+                        Layout.fillWidth: true
+                    }
+                }
+
+                // 6b. Pay-as-you-go State (only for an available provider that really
+                // reports no windows; never while a provider is failing to answer)
+                RowLayout {
+                    id: payAsYouGoRow
+                    Layout.fillWidth: true
+                    spacing: 8
+                    visible: root.isPayAsYouGo
 
                     MaterialIcon {
                         text: "verified"

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 
 // Workspaces app (`manifest.entry.dashboardTab` = "workspaces").
 //
@@ -14,6 +13,12 @@ Item {
     property var session: null
     property var workspaces: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     readonly property var windows: session !== null ? (session.windows || []) : []
     readonly property var desktops: workspaces !== null ? (workspaces.desktops || []) : []
@@ -116,34 +121,34 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: (typeof Theme !== "undefined" && Theme.padLarge) ? Theme.padLarge : 16
-        spacing: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 12
+        anchors.margins: (typeof Theme !== "undefined" && theme.padLarge) ? theme.padLarge : 16
+        spacing: (typeof Theme !== "undefined" && theme.spaceMedium) ? theme.spaceMedium : 12
 
         // ==========================================
         // Top Toolbar: Title, Telemetry & Operations
         // ==========================================
         RowLayout {
             Layout.fillWidth: true
-            spacing: (typeof Theme !== "undefined" && Theme.spaceMedium) ? Theme.spaceMedium : 10
+            spacing: (typeof Theme !== "undefined" && theme.spaceMedium) ? theme.spaceMedium : 10
 
             Row {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: (typeof Theme !== "undefined" && Theme.spaceSmall) ? Theme.spaceSmall : 8
+                spacing: (typeof Theme !== "undefined" && theme.spaceSmall) ? theme.spaceSmall : 8
 
                 MaterialIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "workspaces"
                     size: 20
-                    color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                    color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Workspaces & Stage"
-                    font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                    font.pixelSize: (typeof Theme !== "undefined" && Theme.fontTitleMedium) ? Theme.fontTitleMedium : 16
+                    font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                    font.pixelSize: (typeof Theme !== "undefined" && theme.fontTitleMedium) ? theme.fontTitleMedium : 16
                     font.weight: Font.DemiBold
-                    color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                    color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                 }
 
                 // Counter pill
@@ -152,18 +157,18 @@ Item {
                     height: 22
                     width: counterText.implicitWidth + 14
                     radius: 11
-                    color: (typeof Colors !== "undefined" && Colors.m3surfaceVariant) ? Qt.alpha(Colors.m3surfaceVariant, 0.45) : Qt.rgba(1, 1, 1, 0.08)
+                    color: (typeof Colors !== "undefined" && colors.m3surfaceVariant) ? Qt.alpha(colors.m3surfaceVariant, 0.45) : Qt.rgba(1, 1, 1, 0.08)
                     border.width: 1
-                    border.color: (typeof Colors !== "undefined" && Colors.glassBorderSubtle) ? Colors.glassBorderSubtle : Qt.rgba(1, 1, 1, 0.12)
+                    border.color: (typeof Colors !== "undefined" && colors.glassBorderSubtle) ? colors.glassBorderSubtle : Qt.rgba(1, 1, 1, 0.12)
 
                     Text {
                         id: counterText
                         anchors.centerIn: parent
                         text: root.totalDesktopsCount + " Desktops • " + root.totalWindowsCount + " Windows"
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                        font.pixelSize: (typeof Theme !== "undefined" && Theme.fontLabelSmall) ? Theme.fontLabelSmall : 11
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                        font.pixelSize: (typeof Theme !== "undefined" && theme.fontLabelSmall) ? theme.fontLabelSmall : 11
                         font.weight: Font.Medium
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                     }
                 }
             }
@@ -188,15 +193,15 @@ Item {
                     MaterialIcon {
                         text: "search"
                         size: 15
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                     }
 
                     TextInput {
                         id: searchBox
                         Layout.fillWidth: true
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                        font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodySmall) ? Theme.fontBodySmall : 12
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                        font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodySmall) ? theme.fontBodySmall : 12
+                        color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                         clip: true
                         verticalAlignment: TextInput.AlignVCenter
                         onTextChanged: root.searchQuery = text
@@ -218,7 +223,7 @@ Item {
                             text: "Find window..."
                             font.family: searchBox.font.family
                             font.pixelSize: searchBox.font.pixelSize
-                            color: (typeof Colors !== "undefined" && Colors.m3outline) ? Colors.m3outline : Qt.rgba(1, 1, 1, 0.4)
+                            color: (typeof Colors !== "undefined" && colors.m3outline) ? colors.m3outline : Qt.rgba(1, 1, 1, 0.4)
                         }
                     }
 
@@ -227,7 +232,7 @@ Item {
                         visible: searchBox.text.length > 0
                         text: "close"
                         size: 14
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                        color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
 
                         MouseArea {
                             anchors.fill: parent
@@ -258,16 +263,16 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "grid_view"
                         size: 15
-                        color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                        color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Overview"
-                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                        font.pixelSize: (typeof Theme !== "undefined" && Theme.fontLabelSmall) ? Theme.fontLabelSmall : 11
+                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                        font.pixelSize: (typeof Theme !== "undefined" && theme.fontLabelSmall) ? theme.fontLabelSmall : 11
                         font.weight: Font.Medium
-                        color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                        color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                     }
                 }
 
@@ -297,7 +302,7 @@ Item {
                     anchors.centerIn: parent
                     text: "add"
                     size: 18
-                    color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                    color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                 }
 
                 MouseArea {
@@ -336,7 +341,7 @@ Item {
                 delegate: LiquidGlassCard {
                     width: searchListView.width
                     height: 52
-                    radius: (typeof Theme !== "undefined" && Theme.radiusMedium) ? Theme.radiusMedium : 10
+                    radius: (typeof Theme !== "undefined" && theme.radiusMedium) ? theme.radiusMedium : 10
                     interactive: true
                     hovered: itemMouse.containsMouse
                     elevation: itemMouse.containsMouse ? 6 : 2
@@ -358,7 +363,7 @@ Item {
                         MaterialIcon {
                             text: modelData.materialIcon || "desktop_windows"
                             size: 20
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                         }
 
                         ColumnLayout {
@@ -368,18 +373,18 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.title || modelData.appName || "Window"
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                             }
 
                             Text {
                                 text: (modelData.appName || "App") + (modelData.isMaximized ? " • Maximized" : "")
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                font.pixelSize: (typeof Theme !== "undefined" && Theme.fontLabelSmall) ? Theme.fontLabelSmall : 11
-                                color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                font.pixelSize: (typeof Theme !== "undefined" && theme.fontLabelSmall) ? theme.fontLabelSmall : 11
+                                color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                             }
                         }
 
@@ -388,18 +393,18 @@ Item {
                             height: 22
                             width: wsTagText.implicitWidth + 12
                             radius: 11
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Qt.alpha(Colors.primary, 0.15) : Qt.rgba(1, 1, 1, 0.1)
+                            color: (typeof Colors !== "undefined" && colors.primary) ? Qt.alpha(colors.primary, 0.15) : Qt.rgba(1, 1, 1, 0.1)
                             border.width: 1
-                            border.color: (typeof Colors !== "undefined" && Colors.primary) ? Qt.alpha(Colors.primary, 0.35) : Qt.rgba(1, 1, 1, 0.2)
+                            border.color: (typeof Colors !== "undefined" && colors.primary) ? Qt.alpha(colors.primary, 0.35) : Qt.rgba(1, 1, 1, 0.2)
 
                             Text {
                                 id: wsTagText
                                 anchors.centerIn: parent
                                 text: root.getDesktopNameForWindow(modelData)
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 11
                                 font.weight: Font.Medium
-                                color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                             }
                         }
 
@@ -408,15 +413,15 @@ Item {
                             height: 26
                             width: 58
                             radius: 13
-                            color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                            color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "Focus"
-                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                 font.pixelSize: 11
                                 font.weight: Font.Bold
-                                color: (typeof Colors !== "undefined" && Colors.m3onPrimary) ? Colors.m3onPrimary : "#00325b"
+                                color: (typeof Colors !== "undefined" && colors.m3onPrimary) ? colors.m3onPrimary : "#00325b"
                             }
 
                             MouseArea {
@@ -437,7 +442,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: "close"
                                 size: 14
-                                color: closeMouse.containsMouse ? "#ff6b6b" : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5")
+                                color: closeMouse.containsMouse ? "#ff6b6b" : ((typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5")
                             }
 
                             MouseArea {
@@ -461,9 +466,9 @@ Item {
                 anchors.centerIn: parent
                 visible: root.searchQuery.trim().length > 0 && root.filteredWindows.length === 0
                 text: "No windows matching \"" + root.searchQuery + "\""
-                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
-                color: (typeof Colors !== "undefined" && Colors.m3outline) ? Colors.m3outline : Qt.rgba(1, 1, 1, 0.4)
+                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
+                color: (typeof Colors !== "undefined" && colors.m3outline) ? colors.m3outline : Qt.rgba(1, 1, 1, 0.4)
             }
 
             // ------------------------------------------
@@ -500,7 +505,7 @@ Item {
                             id: desktopCard
                             Layout.fillWidth: true
                             implicitHeight: 114
-                            radius: (typeof Theme !== "undefined" && Theme.radiusLarge) ? Theme.radiusLarge : 14
+                            radius: (typeof Theme !== "undefined" && theme.radiusLarge) ? theme.radiusLarge : 14
                             interactive: true
                             selected: Boolean(modelData.active)
                             hovered: wsCardMouse.containsMouse
@@ -538,16 +543,16 @@ Item {
                                         text: modelData.active ? "radio_button_checked" : "radio_button_unchecked"
                                         size: 15
                                         color: modelData.active 
-                                            ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                            : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5")
+                                            ? ((typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb")
+                                            : ((typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5")
                                     }
 
                                     Text {
                                         text: modelData.name || ("Desktop " + (modelData.index + 1))
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
-                                        font.pixelSize: (typeof Theme !== "undefined" && Theme.fontBodyMedium) ? Theme.fontBodyMedium : 13
+                                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
+                                        font.pixelSize: (typeof Theme !== "undefined" && theme.fontBodyMedium) ? theme.fontBodyMedium : 13
                                         font.weight: modelData.active ? Font.Bold : Font.DemiBold
-                                        color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                        color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                         elide: Text.ElideRight
                                         Layout.maximumWidth: desktopCard.width < 340 ? 85 : 150
                                     }
@@ -558,16 +563,16 @@ Item {
                                         height: 18
                                         width: activeBadgeText.implicitWidth + 10
                                         radius: 9
-                                        color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                        color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
 
                                         Text {
                                             id: activeBadgeText
                                             anchors.centerIn: parent
                                             text: "Active"
-                                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                             font.pixelSize: 10
                                             font.weight: Font.Bold
-                                            color: (typeof Colors !== "undefined" && Colors.m3onPrimary) ? Colors.m3onPrimary : "#00325b"
+                                            color: (typeof Colors !== "undefined" && colors.m3onPrimary) ? colors.m3onPrimary : "#00325b"
                                         }
                                     }
 
@@ -584,10 +589,10 @@ Item {
                                             id: countBadgeText
                                             anchors.centerIn: parent
                                             text: desktopCard.winsOnDesktop.length === 0 ? "Empty" : (desktopCard.winsOnDesktop.length + (desktopCard.winsOnDesktop.length === 1 ? " win" : " wins"))
-                                            font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                            font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                             font.pixelSize: 10
                                             font.weight: Font.Medium
-                                            color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                                            color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                                         }
                                     }
 
@@ -603,7 +608,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: "close"
                                             size: 12
-                                            color: delWsMouse.containsMouse ? "#ff6b6b" : ((typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5")
+                                            color: delWsMouse.containsMouse ? "#ff6b6b" : ((typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5")
                                         }
 
                                         MouseArea {
@@ -632,12 +637,12 @@ Item {
                                         anchors.left: parent.left
                                         visible: desktopCard.winsOnDesktop.length === 0
                                         text: "No open windows on this stage"
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 11
                                         font.italic: true
                                         elide: Text.ElideRight
                                         width: parent.width
-                                        color: (typeof Colors !== "undefined" && Colors.m3outline) ? Colors.m3outline : Qt.rgba(1, 1, 1, 0.35)
+                                        color: (typeof Colors !== "undefined" && colors.m3outline) ? colors.m3outline : Qt.rgba(1, 1, 1, 0.35)
                                     }
 
                                     // Flow of window chips
@@ -656,10 +661,10 @@ Item {
                                                 radius: 14
                                                 color: chipMouse.containsMouse 
                                                     ? Qt.rgba(1, 1, 1, 0.16) 
-                                                    : (modelData.isActive ? Qt.alpha(Colors.primary, 0.22) : Qt.rgba(1, 1, 1, 0.08))
+                                                    : (modelData.isActive ? Qt.alpha(colors.primary, 0.22) : Qt.rgba(1, 1, 1, 0.08))
                                                 border.width: 1
                                                 border.color: modelData.isActive 
-                                                    ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
+                                                    ? ((typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb")
                                                     : Qt.rgba(1, 1, 1, 0.15)
 
                                                 Row {
@@ -672,19 +677,19 @@ Item {
                                                         text: modelData.materialIcon || "desktop_windows"
                                                         size: 14
                                                         color: modelData.isActive 
-                                                            ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                                            : ((typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF")
+                                                            ? ((typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb")
+                                                            : ((typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF")
                                                     }
 
                                                     Text {
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         text: modelData.appName || modelData.title || "Window"
-                                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                                         font.pixelSize: 11
                                                         font.weight: modelData.isActive ? Font.Bold : Font.Normal
                                                         elide: Text.ElideRight
                                                         width: Math.min(desktopCard.maxLabelWidth, implicitWidth)
-                                                        color: (typeof Colors !== "undefined" && Colors.m3onSurface) ? Colors.m3onSurface : "#FFFFFF"
+                                                        color: (typeof Colors !== "undefined" && colors.m3onSurface) ? colors.m3onSurface : "#FFFFFF"
                                                     }
                                                 }
 
@@ -714,10 +719,10 @@ Item {
                                                 id: overflowText
                                                 anchors.centerIn: parent
                                                 text: "+" + (desktopCard.winsOnDesktop.length - desktopCard.maxVisibleChips)
-                                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                                 font.pixelSize: 11
                                                 font.weight: Font.Bold
-                                                color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                                                color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                                             }
 
                                             MouseArea {
@@ -759,16 +764,16 @@ Item {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 text: "south_west"
                                                 size: 12
-                                                color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                                color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                                             }
 
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 text: "Move active here"
-                                                font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                                font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                                 font.pixelSize: 10
                                                 font.weight: Font.Medium
-                                                color: (typeof Colors !== "undefined" && Colors.m3onSurfaceVariant) ? Colors.m3onSurfaceVariant : "#c4c7c5"
+                                                color: (typeof Colors !== "undefined" && colors.m3onSurfaceVariant) ? colors.m3onSurfaceVariant : "#c4c7c5"
                                             }
                                         }
 
@@ -789,21 +794,21 @@ Item {
                                     Text {
                                         visible: Boolean(modelData.active)
                                         text: "Current Workspace"
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 10
                                         font.weight: Font.Medium
-                                        color: (typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb"
+                                        color: (typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb"
                                     }
 
                                     Item { Layout.fillWidth: true }
 
                                     Text {
                                         text: "Click to switch"
-                                        font.family: (typeof Theme !== "undefined" && Theme.fontFamily) ? Theme.fontFamily : "sans-serif"
+                                        font.family: (typeof Theme !== "undefined" && theme.fontFamily) ? theme.fontFamily : "sans-serif"
                                         font.pixelSize: 10
                                         color: wsCardMouse.containsMouse 
-                                            ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#9bcbfb")
-                                            : Qt.alpha(Colors.m3onSurfaceVariant, 0.5)
+                                            ? ((typeof Colors !== "undefined" && colors.primary) ? colors.primary : "#9bcbfb")
+                                            : Qt.alpha(colors.m3onSurfaceVariant, 0.5)
                                     }
                                 }
                             }
@@ -820,7 +825,7 @@ Item {
                 width: 3
                 height: Math.max(20, stageFlickable.visibleArea.heightRatio * stageFlickable.height)
                 radius: 1.5
-                color: (typeof Colors !== "undefined" && Colors.primary) ? Qt.alpha(Colors.primary, 0.5) : Qt.rgba(1, 1, 1, 0.3)
+                color: (typeof Colors !== "undefined" && colors.primary) ? Qt.alpha(colors.primary, 0.5) : Qt.rgba(1, 1, 1, 0.3)
                 visible: stageFlickable.visible && stageFlickable.visibleArea.heightRatio < 0.99
             }
         }

@@ -14,7 +14,10 @@ fn test_systemd_service_rust_use_case() {
 
     std::env::set_var(branding::ENV_SYSTEMD_DIR, &mock_systemd_dir);
     std::env::set_var(branding::ENV_TEST_MODE, "1");
-    std::env::set_var(branding::ENV_BIN_PATH, tmpdir.path().join("bin/astral-plasma"));
+    std::env::set_var(
+        branding::ENV_BIN_PATH,
+        tmpdir.path().join("bin/astral-plasma"),
+    );
 
     let adapter = SystemdAdapter::new();
     let use_case = SystemdControlUseCase::new(adapter);
@@ -48,7 +51,10 @@ fn test_systemd_service_rust_use_case() {
 /// install written that way displaced the user's panels and never put them back.
 #[test]
 fn the_user_unit_starts_the_supervisor_not_quickshell() {
-    let content = generate_unit_file_content("/home/u/.local/share/astral-plasma/bin/astral-plasma", "/home/u/.local/share/astral-plasma/package");
+    let content = generate_unit_file_content(
+        "/home/u/.local/share/astral-plasma/bin/astral-plasma",
+        "/home/u/.local/share/astral-plasma/package",
+    );
 
     let exec = content
         .lines()

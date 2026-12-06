@@ -100,8 +100,20 @@ fn test_desktop_session_snapshot_schema_roundtrip() {
     assert_eq!(deserialized.outputs.len(), 1);
     assert_eq!(deserialized.outputs[0].refresh_rate, 165.0);
     assert_eq!(deserialized.workspaces.len(), 1);
-    assert!(deserialized.capabilities.get("workspaceSwitch").unwrap().available);
-    assert!(!deserialized.capabilities.get("focusRestore").unwrap().available);
+    assert!(
+        deserialized
+            .capabilities
+            .get("workspaceSwitch")
+            .unwrap()
+            .available
+    );
+    assert!(
+        !deserialized
+            .capabilities
+            .get("focusRestore")
+            .unwrap()
+            .available
+    );
 }
 
 #[test]
@@ -255,4 +267,3 @@ fn test_desktop_factory_detection() {
             || prof == EnvironmentProfile::Omarchy
     );
 }
-

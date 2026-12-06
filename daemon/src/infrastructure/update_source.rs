@@ -41,7 +41,8 @@ const ARTIFACT_TIMEOUT_SECS: u32 = 600;
 
 /// Manifest URL this process should use.
 pub fn manifest_url() -> String {
-    crate::domain::branding::env_value(ENV_MANIFEST_URL).unwrap_or_else(|| DEFAULT_MANIFEST_URL.to_string())
+    crate::domain::branding::env_value(ENV_MANIFEST_URL)
+        .unwrap_or_else(|| DEFAULT_MANIFEST_URL.to_string())
 }
 
 #[derive(Debug, Clone, Default)]
@@ -76,7 +77,9 @@ impl UpdateSourcePort for CurlUpdateSource {
             .arg("--write-out")
             .arg("%{http_code}");
         if let Some(etag) = etag.filter(|value| !value.trim().is_empty()) {
-            command.arg("--header").arg(format!("If-None-Match: {etag}"));
+            command
+                .arg("--header")
+                .arg(format!("If-None-Match: {etag}"));
         }
         command.arg(url);
 
@@ -181,7 +184,9 @@ impl UpdateSourcePort for CurlUpdateSource {
             .len();
         if written == 0 || written > max_bytes {
             let _ = fs::remove_file(&partial);
-            return Err(format!("downloaded update has an unacceptable size ({written} bytes)").into());
+            return Err(
+                format!("downloaded update has an unacceptable size ({written} bytes)").into(),
+            );
         }
         fs::rename(&partial, dest)?;
         Ok(written)
@@ -202,7 +207,10 @@ fn protocols_for(url: &str) -> &'static str {
 fn read_etag(path: &Path) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     text.lines()
-        .filter_map(|line| line.split_once(':').map(|(name, value)| (name.trim(), value.trim())))
+        .filter_map(|line| {
+            line.split_once(':')
+                .map(|(name, value)| (name.trim(), value.trim()))
+        })
         .find(|(name, _)| name.eq_ignore_ascii_case("etag"))
         .map(|(_, value)| value.trim_matches('"').to_string())
 }

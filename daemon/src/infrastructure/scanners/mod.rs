@@ -52,7 +52,11 @@ impl ToolConfigAggregator {
     }
 
     /// Finds the best matching credential for a given provider ID, matching aliases.
-    pub fn find_credential_for(&self, provider_id: &str, alt_keys: &[&str]) -> Option<DiscoveredCredential> {
+    pub fn find_credential_for(
+        &self,
+        provider_id: &str,
+        alt_keys: &[&str],
+    ) -> Option<DiscoveredCredential> {
         let all = self.scan_all();
         let target = provider_id.to_lowercase();
 

@@ -1,6 +1,6 @@
+use crate::domain::ports::DynResult;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use crate::domain::ports::DynResult;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WallpaperType {
@@ -118,15 +118,18 @@ impl Wallpaper {
         // than the one the scan happened to pick produces a card named
         // "5120x2880" instead of "Air".
         let mut category = category;
-        if let Some(package_name) = kde_wallpaper_package(file_path)
-            .and_then(|package| package.file_name().map(|name| name.to_string_lossy().to_string()))
-        {
+        if let Some(package_name) = kde_wallpaper_package(file_path).and_then(|package| {
+            package
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+        }) {
             category = package_name.clone();
             name = package_name;
         } else {
             // If name looks like a resolution (e.g. "1920x1080", "1080x1920",
             // "3840x2160"), use category name
-            let is_resolution_stem = name.contains('x') && name.chars().all(|c| c.is_ascii_digit() || c == 'x');
+            let is_resolution_stem =
+                name.contains('x') && name.chars().all(|c| c.is_ascii_digit() || c == 'x');
             if is_resolution_stem && category != "General" {
                 name = category.clone();
             }
@@ -171,4 +174,3 @@ pub trait WallpaperPort: Send + Sync {
     fn set_active_wallpaper(&self, path: &Path) -> DynResult<()>;
     fn extract_palette(&self, path: &Path) -> DynResult<ColorPalette>;
 }
-

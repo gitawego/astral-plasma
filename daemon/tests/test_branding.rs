@@ -18,7 +18,9 @@ fn canonical_paths_and_temporary_names_are_derived_from_one_identity() {
         tmp.file_name().unwrap().to_string_lossy(),
         "astral_plasma_kwin_query.js"
     );
-    assert!(branding::art_cache_dir().to_string_lossy().contains(branding::TMP_PREFIX));
+    assert!(branding::art_cache_dir()
+        .to_string_lossy()
+        .contains(branding::TMP_PREFIX));
 }
 
 #[test]

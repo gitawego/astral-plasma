@@ -1,0 +1,53 @@
+module Astral.Kernel
+ActionPill 1.0 components/ActionPill.qml
+ActionToggleItem 1.0 components/ActionToggleItem.qml
+AppUnavailableHint 1.0 components/AppUnavailableHint.qml
+AstroidIcon 1.0 components/AstroidIcon.qml
+AudioStreamMatcher 1.0 components/AudioStreamMatcher.qml
+BotMessageSquareIcon 1.0 components/BotMessageSquareIcon.qml
+Card 1.0 components/Card.qml
+CornerFillet 1.0 components/CornerFillet.qml
+CyberOscilloscope 1.0 components/CyberOscilloscope.qml
+DockItemMetrics 1.0 components/DockItemMetrics.qml
+DownloadBorderEffect 1.0 components/DownloadBorderEffect.qml
+FusedEdgePanel 1.0 components/FusedEdgePanel.qml
+FusedPanel 1.0 components/FusedPanel.qml
+GlassCard 1.0 components/GlassCard.qml
+GlassPill 1.0 components/GlassPill.qml
+GlassScrollIndicator 1.0 components/GlassScrollIndicator.qml
+GlassSurface 1.0 components/GlassSurface.qml
+HeatmapCoverRing 1.0 components/HeatmapCoverRing.qml
+HeatmapSpeakerPlayer 1.0 components/HeatmapSpeakerPlayer.qml
+InputMethodList 1.0 components/InputMethodList.qml
+LevelBar 1.0 components/LevelBar.qml
+LiquidGlassButton 1.0 components/LiquidGlassButton.qml
+LiquidGlassCard 1.0 components/LiquidGlassCard.qml
+LiveWindowThumbnail 1.0 components/LiveWindowThumbnail.qml
+MaterialIcon 1.0 components/MaterialIcon.qml
+MatrixBorderEffect 1.0 components/MatrixBorderEffect.qml
+MediaAvatar 1.0 components/MediaAvatar.qml
+MicVocalIcon 1.0 components/MicVocalIcon.qml
+MotionPacer 1.0 components/motion/MotionPacer.qml
+MotionTick 1.0 components/motion/MotionTick.qml
+MotionTween 1.0 components/motion/MotionTween.qml
+MotionValue 1.0 components/motion/MotionValue.qml
+OverviewLayout 1.0 components/OverviewLayout.qml
+PacmanIcon 1.0 components/PacmanIcon.qml
+PillButton 1.0 components/PillButton.qml
+PreviewCycle 1.0 components/PreviewCycle.qml
+QuotaRunway 1.0 components/QuotaRunway.qml
+RadialCoverRing 1.0 components/RadialCoverRing.qml
+RadialCoverVisualiser 1.0 components/RadialCoverVisualiser.qml
+SectionHeader 1.0 components/SectionHeader.qml
+SmoothFlickable 1.0 components/SmoothFlickable.qml
+SmoothGridView 1.0 components/SmoothGridView.qml
+SmoothListView 1.0 components/SmoothListView.qml
+SmoothWheelHandler 1.0 components/SmoothWheelHandler.qml
+TabBar 1.0 components/TabBar.qml
+TelemetryBar 1.0 components/TelemetryBar.qml
+ThemedIcon 1.0 components/ThemedIcon.qml
+ThemedImage 1.0 components/ThemedImage.qml
+VinylPlayer 1.0 components/VinylPlayer.qml
+singleton Colors 1.0 tokens/Colors.qml
+singleton MotionClock 1.0 components/motion/MotionClock.qml
+singleton Theme 1.0 tokens/Theme.qml

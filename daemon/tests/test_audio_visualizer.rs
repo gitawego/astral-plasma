@@ -1,26 +1,46 @@
 use astral_plasma::application::audio_visualizer::{
-    build_pw_record_args, drain_pipe_backlog, pcm_bytes_to_samples, AudioAnalyzer,
-    VisualizerFrame, NUM_BANDS, SAMPLE_RATE, WINDOW_SIZE,
+    build_pw_record_args, drain_pipe_backlog, pcm_bytes_to_samples, AudioAnalyzer, VisualizerFrame,
+    NUM_BANDS, SAMPLE_RATE, WINDOW_SIZE,
 };
 
 #[test]
 fn test_pw_record_sink_monitor_args_capture_sink_not_mic() {
     let args = build_pw_record_args();
-    assert!(args.contains(&"--raw".to_string()), "pw-record must include --raw to avoid AU container header corruption");
+    assert!(
+        args.contains(&"--raw".to_string()),
+        "pw-record must include --raw to avoid AU container header corruption"
+    );
 
-    let p_idx = args.iter().position(|a| a == "-P").expect("pw-record must include -P properties flag for sink monitor capture");
+    let p_idx = args
+        .iter()
+        .position(|a| a == "-P")
+        .expect("pw-record must include -P properties flag for sink monitor capture");
     assert_eq!(args[p_idx + 1], "stream.capture.sink=true",
         "pw-record must set stream.capture.sink=true so PipeWire links to speaker/headphone monitor rather than physical microphone");
 
-    let target_idx = args.iter().position(|a| a == "--target").expect("pw-record must specify target");
-    assert_eq!(args[target_idx + 1], "@DEFAULT_AUDIO_SINK@", "pw-record must target @DEFAULT_AUDIO_SINK@");
+    let target_idx = args
+        .iter()
+        .position(|a| a == "--target")
+        .expect("pw-record must specify target");
+    assert_eq!(
+        args[target_idx + 1],
+        "@DEFAULT_AUDIO_SINK@",
+        "pw-record must target @DEFAULT_AUDIO_SINK@"
+    );
 }
 
 #[test]
 fn test_pw_record_args_include_low_latency() {
     let args = build_pw_record_args();
-    let lat_idx = args.iter().position(|a| a == "--latency").expect("pw-record must specify --latency flag for real-time streaming");
-    assert_eq!(args[lat_idx + 1], "32ms", "pw-record must request 32ms latency to match 256-sample window @ 8000Hz");
+    let lat_idx = args
+        .iter()
+        .position(|a| a == "--latency")
+        .expect("pw-record must specify --latency flag for real-time streaming");
+    assert_eq!(
+        args[lat_idx + 1],
+        "32ms",
+        "pw-record must request 32ms latency to match 256-sample window @ 8000Hz"
+    );
 }
 
 #[test]
@@ -40,19 +60,27 @@ fn test_drain_pipe_backlog_drops_stale_bytes() {
     data.extend(vec![0x44u8; chunk_size]);
 
     let mut cursor = Cursor::new(data);
-    let skipped = drain_pipe_backlog(&mut cursor, 2048, chunk_size).expect("Draining backlog must succeed");
+    let skipped =
+        drain_pipe_backlog(&mut cursor, 2048, chunk_size).expect("Draining backlog must succeed");
 
     // Must discard 3 chunks (1536 bytes) so exactly 1 chunk (the newest 512 bytes) remains
     assert_eq!(skipped, 1536, "Must skip (4 - 1) * 512 = 1536 stale bytes");
 
     let mut remaining = vec![0u8; chunk_size];
     std::io::Read::read_exact(&mut cursor, &mut remaining).expect("Must read final chunk");
-    assert_eq!(remaining[0], 0x44, "The remaining chunk must be the newest live audio frame (0x44)");
+    assert_eq!(
+        remaining[0], 0x44,
+        "The remaining chunk must be the newest live audio frame (0x44)"
+    );
 
     // When backlog <= chunk_size * 2, no frames should be skipped (normal jitter tolerance)
     let mut jitter_cursor = Cursor::new(vec![0xAAu8; 800]);
-    let skipped_jitter = drain_pipe_backlog(&mut jitter_cursor, 800, chunk_size).expect("Jitter drain must succeed");
-    assert_eq!(skipped_jitter, 0, "Do not skip bytes when backlog is within normal jitter (< 2 chunks)");
+    let skipped_jitter =
+        drain_pipe_backlog(&mut jitter_cursor, 800, chunk_size).expect("Jitter drain must succeed");
+    assert_eq!(
+        skipped_jitter, 0,
+        "Do not skip bytes when backlog is within normal jitter (< 2 chunks)"
+    );
 }
 
 #[test]
@@ -62,13 +90,23 @@ fn test_rms_calculation() {
 
     // Constant DC flatline (e.g. Wine paused DAC latching to -1.0 or 1.0) must produce 0.0 RMS
     let wine_paused_dc = vec![-1.0f32; 256];
-    assert_eq!(AudioAnalyzer::calculate_rms(&wine_paused_dc), 0.0, "Wine paused DC flatline must be 0.0 energy");
+    assert_eq!(
+        AudioAnalyzer::calculate_rms(&wine_paused_dc),
+        0.0,
+        "Wine paused DC flatline must be 0.0 energy"
+    );
 
     let positive_dc = vec![1.0f32; 256];
-    assert_eq!(AudioAnalyzer::calculate_rms(&positive_dc), 0.0, "Constant DC offset must be 0.0 acoustic energy");
+    assert_eq!(
+        AudioAnalyzer::calculate_rms(&positive_dc),
+        0.0,
+        "Constant DC offset must be 0.0 acoustic energy"
+    );
 
     // True AC square wave alternating between -1.0 and 1.0 has RMS of 1.0
-    let max_ac_square: Vec<f32> = (0..256).map(|i| if i % 2 == 0 { 1.0 } else { -1.0 }).collect();
+    let max_ac_square: Vec<f32> = (0..256)
+        .map(|i| if i % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
     assert!((AudioAnalyzer::calculate_rms(&max_ac_square) - 1.0).abs() < 1e-4);
 
     let empty: [f32; 0] = [];
@@ -81,9 +119,15 @@ fn test_wine_paused_dc_frame_is_completely_silent() {
     let wine_paused = vec![-1.0f32; WINDOW_SIZE];
 
     let frame = analyzer.process_samples(&wine_paused);
-    assert_eq!(frame.energy, 0.0, "Energy must be 0.0 on Wine paused DC latch");
+    assert_eq!(
+        frame.energy, 0.0,
+        "Energy must be 0.0 on Wine paused DC latch"
+    );
     assert_eq!(frame.beat, 0.0, "Beat must be 0.0 on Wine paused DC latch");
-    assert!(frame.bands.iter().all(|&b| b == 0.0), "All frequency bands must be 0.0 on Wine paused DC latch");
+    assert!(
+        frame.bands.iter().all(|&b| b == 0.0),
+        "All frequency bands must be 0.0 on Wine paused DC latch"
+    );
 }
 
 #[test]
@@ -95,12 +139,25 @@ fn test_wine_paused_rail_underrun_glitch_is_silent() {
         glitch[i] = -0.85;
     }
 
-    assert_eq!(AudioAnalyzer::calculate_rms(&glitch), 0.0, "Negative-rail glitch must be identified as 0.0 DC silence");
+    assert_eq!(
+        AudioAnalyzer::calculate_rms(&glitch),
+        0.0,
+        "Negative-rail glitch must be identified as 0.0 DC silence"
+    );
 
     let frame = analyzer.process_samples(&glitch);
-    assert_eq!(frame.energy, 0.0, "Energy must be 0.0 on Wine negative-rail glitch");
-    assert_eq!(frame.beat, 0.0, "Beat must never trigger on Wine negative-rail glitch");
-    assert!(frame.bands.iter().all(|&b| b == 0.0), "All bands must remain 0.0 on Wine negative-rail glitch");
+    assert_eq!(
+        frame.energy, 0.0,
+        "Energy must be 0.0 on Wine negative-rail glitch"
+    );
+    assert_eq!(
+        frame.beat, 0.0,
+        "Beat must never trigger on Wine negative-rail glitch"
+    );
+    assert!(
+        frame.bands.iter().all(|&b| b == 0.0),
+        "All bands must remain 0.0 on Wine negative-rail glitch"
+    );
 }
 
 #[test]
@@ -114,12 +171,25 @@ fn test_wine_paused_step_underrun_glitch_is_silent() {
         glitch[i] = -1.0;
     }
 
-    assert_eq!(AudioAnalyzer::calculate_rms(&glitch), 0.0, "Step DC glitch between rail and zero must be 0.0 silence");
+    assert_eq!(
+        AudioAnalyzer::calculate_rms(&glitch),
+        0.0,
+        "Step DC glitch between rail and zero must be 0.0 silence"
+    );
 
     let frame = analyzer.process_samples(&glitch);
-    assert_eq!(frame.energy, 0.0, "Energy must be 0.0 on Wine step underrun glitch");
-    assert_eq!(frame.beat, 0.0, "Beat must never trigger on Wine step underrun glitch");
-    assert!(frame.bands.iter().all(|&b| b == 0.0), "All bands must remain 0.0 on Wine step underrun glitch");
+    assert_eq!(
+        frame.energy, 0.0,
+        "Energy must be 0.0 on Wine step underrun glitch"
+    );
+    assert_eq!(
+        frame.beat, 0.0,
+        "Beat must never trigger on Wine step underrun glitch"
+    );
+    assert!(
+        frame.bands.iter().all(|&b| b == 0.0),
+        "All bands must remain 0.0 on Wine step underrun glitch"
+    );
 }
 
 #[test]
@@ -152,8 +222,16 @@ fn test_goertzel_magnitude() {
     let mag_100 = AudioAnalyzer::goertzel_magnitude(&samples, 100.0, SAMPLE_RATE as f32);
     let mag_3000 = AudioAnalyzer::goertzel_magnitude(&samples, 3000.0, SAMPLE_RATE as f32);
 
-    assert!(mag_100 > 0.5, "Expected strong response at 100 Hz, got {}", mag_100);
-    assert!(mag_3000 < 0.2, "Expected weak response at 3000 Hz for 100 Hz input, got {}", mag_3000);
+    assert!(
+        mag_100 > 0.5,
+        "Expected strong response at 100 Hz, got {}",
+        mag_100
+    );
+    assert!(
+        mag_3000 < 0.2,
+        "Expected weak response at 3000 Hz for 100 Hz input, got {}",
+        mag_3000
+    );
 }
 
 #[test]
@@ -200,7 +278,11 @@ fn test_dsp_beat_transient_response() {
         kick.push(0.95 * (2.0 * std::f32::consts::PI * 70.0 * t).sin());
     }
     let kick_frame = analyzer.process_samples(&kick);
-    assert!(kick_frame.beat > 0.1, "Dynamic DSP beat must trigger on sudden kick drum transient, got {}", kick_frame.beat);
+    assert!(
+        kick_frame.beat > 0.1,
+        "Dynamic DSP beat must trigger on sudden kick drum transient, got {}",
+        kick_frame.beat
+    );
 
     // 3. Dead silence -> beat must be exactly 0.0
     let silence = vec![0.0f32; WINDOW_SIZE];
@@ -232,7 +314,10 @@ fn test_instant_zero_on_silence() {
     assert_eq!(frame.mid, 0.0, "Mid must be 0.0 on silence");
     assert_eq!(frame.treble, 0.0, "Treble must be 0.0 on silence");
     assert_eq!(frame.beat, 0.0, "Beat must be 0.0 on silence");
-    assert!(frame.bands.iter().all(|&b| b == 0.0), "All bands must be 0.0 on silence");
+    assert!(
+        frame.bands.iter().all(|&b| b == 0.0),
+        "All bands must be 0.0 on silence"
+    );
 }
 
 #[test]
@@ -253,9 +338,20 @@ fn test_adaptive_gain_control_scales_moderate_listening_audio() {
     }
 
     // Adaptive gain must lift moderate audio into energetic visual range
-    assert!(last_frame.energy >= 0.40, "Adaptive AGC must scale moderate audio energy >= 0.40, got {}", last_frame.energy);
-    assert!(last_frame.bass >= 0.35, "Adaptive AGC must scale bass >= 0.35, got {}", last_frame.bass);
-    assert!(last_frame.bands.iter().any(|&b| b >= 0.30), "At least one band must be active >= 0.30");
+    assert!(
+        last_frame.energy >= 0.40,
+        "Adaptive AGC must scale moderate audio energy >= 0.40, got {}",
+        last_frame.energy
+    );
+    assert!(
+        last_frame.bass >= 0.35,
+        "Adaptive AGC must scale bass >= 0.35, got {}",
+        last_frame.bass
+    );
+    assert!(
+        last_frame.bands.iter().any(|&b| b >= 0.30),
+        "At least one band must be active >= 0.30"
+    );
 }
 
 #[test]
@@ -279,7 +375,11 @@ fn test_moderate_level_kick_triggers_transient_beat() {
         kick.push(0.28 * (2.0 * std::f32::consts::PI * 80.0 * t).sin());
     }
     let kick_frame = analyzer.process_samples(&kick);
-    assert!(kick_frame.beat > 0.10, "Kick transient in moderate audio must trigger beat > 0.10, got {}", kick_frame.beat);
+    assert!(
+        kick_frame.beat > 0.10,
+        "Kick transient in moderate audio must trigger beat > 0.10, got {}",
+        kick_frame.beat
+    );
 }
 
 #[test]
@@ -301,7 +401,8 @@ fn test_json_serialization() {
     assert!(json.contains("\"beat\":0.75"));
     assert!(json.contains("\"bands\":["));
 
-    let deserialized: VisualizerFrame = serde_json::from_str(&json).expect("Failed to deserialize frame");
+    let deserialized: VisualizerFrame =
+        serde_json::from_str(&json).expect("Failed to deserialize frame");
     assert_eq!(deserialized, frame);
 }
 
@@ -330,7 +431,13 @@ fn test_analyzer_silence_decay() {
     for _ in 0..10 {
         final_frame = analyzer.process_samples(&silence);
     }
-    assert_eq!(final_frame.energy, 0.0, "Energy must decay to 0.0 on pause/silence");
+    assert_eq!(
+        final_frame.energy, 0.0,
+        "Energy must decay to 0.0 on pause/silence"
+    );
     assert_eq!(final_frame.beat, 0.0, "Beat must be 0.0 on pause/silence");
-    assert!(final_frame.bands.iter().all(|&b| b == 0.0), "All bands must decay to 0.0 on silence");
+    assert!(
+        final_frame.bands.iter().all(|&b| b == 0.0),
+        "All bands must decay to 0.0 on silence"
+    );
 }

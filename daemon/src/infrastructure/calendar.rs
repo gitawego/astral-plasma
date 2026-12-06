@@ -69,9 +69,7 @@ pub fn settings_tool_available() -> bool {
         return false;
     };
     std::env::var_os("PATH")
-        .map(|paths| {
-            std::env::split_paths(&paths).any(|dir| dir.join(binary).is_file())
-        })
+        .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join(binary).is_file()))
         .unwrap_or(false)
 }
 
@@ -124,14 +122,19 @@ pub fn calendar_options(candidates: &[String], dirs: &[PathBuf]) -> Vec<Calendar
                 .and_then(|path| std::fs::read_to_string(path).ok())
                 .and_then(|content| desktop_entry_name(&content))
                 .unwrap_or_else(|| id.clone());
-            CalendarOption { id: id.clone(), name }
+            CalendarOption {
+                id: id.clone(),
+                name,
+            }
         })
         .collect()
 }
 
 impl CalendarAdapter {
     pub fn new() -> Self {
-        Self { user_override: None }
+        Self {
+            user_override: None,
+        }
     }
 
     pub fn with_override(override_id: &str) -> Self {
@@ -283,7 +286,6 @@ impl crate::domain::ports::CalendarPort for CalendarAdapter {
 }
 
 impl CalendarAdapter {
-
     /// Directories searched for `*.desktop` files, highest precedence first.
     /// Mirrors [`crate::domain::app_identity::AppIdentityIndex::search_dirs`]
     /// so both resolvers see the same installed applications.
@@ -450,10 +452,7 @@ fn launch_settings_tool() -> bool {
     let Some(binary) = parts.next() else {
         return false;
     };
-    Command::new(binary)
-        .args(parts.copied())
-        .spawn()
-        .is_ok()
+    Command::new(binary).args(parts.copied()).spawn().is_ok()
 }
 
 fn launch_desktop_id(id: &str) {

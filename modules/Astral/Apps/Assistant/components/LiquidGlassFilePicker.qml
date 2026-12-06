@@ -1,11 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.folderlistmodel
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     signal accepted(var files)
     signal canceled()
@@ -133,17 +139,17 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(parent.width - 24, 760)
         height: Math.min(parent.height - 24, 560)
-        radius: (typeof Theme !== "undefined") ? Theme.radiusGlassModal : 20
+        radius: (theme.radiusGlassModal !== undefined) ? theme.radiusGlassModal : 20
         clip: true
 
         color: {
-            if (typeof Colors === "undefined") return "#1e1e2e";
-            let base = Colors.isDarkMode ? Qt.rgba(0.09, 0.10, 0.15, 0.96) : Qt.rgba(0.96, 0.97, 1.0, 0.97);
-            return Qt.tint(base, Qt.alpha(Colors.primary, Colors.isDarkMode ? 0.05 : 0.03));
+            if (colors.isDarkMode === undefined || colors.primary === undefined) return "#1e1e2e";
+            let base = colors.isDarkMode ? Qt.rgba(0.09, 0.10, 0.15, 0.96) : Qt.rgba(0.96, 0.97, 1.0, 0.97);
+            return Qt.tint(base, Qt.alpha(colors.primary, colors.isDarkMode ? 0.05 : 0.03));
         }
 
         border.width: 1
-        border.color: Colors.glassBorderSpecular
+        border.color: colors.glassBorderSpecular
 
         // Consume clicks inside dialog card
         MouseArea {
@@ -185,22 +191,22 @@ Rectangle {
                             width: 32
                             height: 32
                             radius: 8
-                            color: Colors.primaryContainer
+                            color: colors.primaryContainer
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 iconName: "attach_file"
                                 size: 16
-                                color: Colors.primary
+                                color: colors.primary
                             }
                         }
 
                         Text {
                             text: "Select Files to Attach"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontTitleSmall
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontTitleSmall
                             font.weight: Font.DemiBold
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                         }
                     }
 
@@ -211,9 +217,9 @@ Rectangle {
                         implicitWidth: 170
                         implicitHeight: 32
                         radius: 8
-                        color: Colors.surfaceContainerHighest
+                        color: colors.surfaceContainerHighest
                         border.width: 1
-                        border.color: searchInput.activeFocus ? Colors.primary : Colors.glassBorderSpecular
+                        border.color: searchInput.activeFocus ? colors.primary : colors.glassBorderSpecular
 
                         RowLayout {
                             anchors.fill: parent
@@ -224,15 +230,15 @@ Rectangle {
                             MaterialIcon {
                                 iconName: "search"
                                 size: 14
-                                color: Colors.m3onSurfaceVariant
+                                color: colors.m3onSurfaceVariant
                             }
 
                             TextInput {
                                 id: searchInput
                                 Layout.fillWidth: true
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 11
-                                color: Colors.m3onSurface
+                                color: colors.m3onSurface
                                 clip: true
                                 onTextChanged: root.searchQuery = text.trim().toLowerCase()
 
@@ -241,9 +247,9 @@ Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !searchInput.text && !searchInput.activeFocus
                                     text: "Filter files..."
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
-                                    color: Colors.m3onSurfaceVariant
+                                    color: colors.m3onSurfaceVariant
                                 }
                             }
 
@@ -258,7 +264,7 @@ Rectangle {
                                     anchors.centerIn: parent
                                     iconName: "close"
                                     size: 12
-                                    color: Colors.m3onSurfaceVariant
+                                    color: colors.m3onSurfaceVariant
                                 }
                             }
                         }
@@ -275,7 +281,7 @@ Rectangle {
                             anchors.centerIn: parent
                             iconName: "close"
                             size: 16
-                            color: closeMouse.containsMouse ? Colors.m3error : Colors.m3onSurfaceVariant
+                            color: closeMouse.containsMouse ? colors.m3error : colors.m3onSurfaceVariant
                         }
 
                         MouseArea {
@@ -293,7 +299,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: Colors.glassBorderSpecular
+                    color: colors.glassBorderSpecular
                 }
             }
 
@@ -314,15 +320,15 @@ Rectangle {
                         width: 26
                         height: 26
                         radius: 6
-                        color: upMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                        color: upMouse.containsMouse ? colors.glassCardHover : "transparent"
                         border.width: 1
-                        border.color: Colors.glassBorderSpecular
+                        border.color: colors.glassBorderSpecular
 
                         MaterialIcon {
                             anchors.centerIn: parent
                             iconName: "arrow_upward"
                             size: 13
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                         }
 
                         MouseArea {
@@ -382,16 +388,16 @@ Rectangle {
                                         implicitHeight: 24
                                         implicitWidth: segTxt.implicitWidth + 12
                                         radius: 6
-                                        color: segMouse.containsMouse ? Colors.primaryContainer : "transparent"
+                                        color: segMouse.containsMouse ? colors.primaryContainer : "transparent"
 
                                         Text {
                                             id: segTxt
                                             anchors.centerIn: parent
                                             text: modelData.name
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: 11
                                             font.weight: (index === breadcrumbRow.segments.length - 1) ? Font.Bold : Font.Normal
-                                            color: (index === breadcrumbRow.segments.length - 1) ? Colors.primary : Colors.m3onSurfaceVariant
+                                            color: (index === breadcrumbRow.segments.length - 1) ? colors.primary : colors.m3onSurfaceVariant
                                         }
 
                                         MouseArea {
@@ -406,9 +412,9 @@ Rectangle {
                                     Text {
                                         visible: index < breadcrumbRow.segments.length - 1
                                         text: ">"
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 10
-                                        color: Colors.m3onSurfaceVariant
+                                        color: colors.m3onSurfaceVariant
                                         opacity: 0.6
                                     }
                                 }
@@ -422,7 +428,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: Colors.glassBorderSpecular
+                    color: colors.glassBorderSpecular
                 }
             }
 
@@ -445,10 +451,10 @@ Rectangle {
 
                         Text {
                             text: "QUICK PLACES"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 9
                             font.weight: Font.Bold
-                            color: Colors.m3onSurfaceVariant
+                            color: colors.m3onSurfaceVariant
                             opacity: 0.7
                             Layout.leftMargin: 6
                             Layout.topMargin: 4
@@ -465,11 +471,11 @@ Rectangle {
                                 readonly property bool isActive: root.currentFolder === modelData.path
 
                                 color: isActive
-                                    ? Colors.primaryContainer
-                                    : (placeMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                    ? colors.primaryContainer
+                                    : (placeMouse.containsMouse ? colors.glassCardHover : "transparent")
 
                                 border.width: isActive ? 1 : 0
-                                border.color: Colors.primary
+                                border.color: colors.primary
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -480,15 +486,15 @@ Rectangle {
                                     MaterialIcon {
                                         iconName: modelData.icon
                                         size: 15
-                                        color: isActive ? Colors.primary : Colors.m3onSurfaceVariant
+                                        color: isActive ? colors.primary : colors.m3onSurfaceVariant
                                     }
 
                                     Text {
                                         text: modelData.name
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 11
                                         font.weight: isActive ? Font.DemiBold : Font.Normal
-                                        color: isActive ? Colors.m3onPrimaryContainer : Colors.m3onSurface
+                                        color: isActive ? colors.m3onPrimaryContainer : colors.m3onSurface
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -512,7 +518,7 @@ Rectangle {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: 1
-                        color: Colors.glassBorderSpecular
+                        color: colors.glassBorderSpecular
                     }
                 }
 
@@ -544,19 +550,19 @@ Rectangle {
                                         implicitWidth: catTxt.implicitWidth + 12
                                         radius: 6
                                         color: root.filterCategory === index
-                                            ? (typeof Colors !== "undefined" ? Colors.primaryContainer : Qt.rgba(1, 1, 1, 0.2))
-                                            : (catMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                            ? (colors.primaryContainer !== undefined ? colors.primaryContainer : Qt.rgba(1, 1, 1, 0.2))
+                                            : (catMouse.containsMouse ? colors.glassCardHover : "transparent")
                                         border.width: 1
-                                        border.color: root.filterCategory === index ? Colors.primary : Colors.glassBorderSpecular
+                                        border.color: root.filterCategory === index ? colors.primary : colors.glassBorderSpecular
 
                                         Text {
                                             id: catTxt
                                             anchors.centerIn: parent
                                             text: modelData.name
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: 10
                                             font.weight: root.filterCategory === index ? Font.Bold : Font.Normal
-                                            color: root.filterCategory === index ? Colors.primary : Colors.m3onSurfaceVariant
+                                            color: root.filterCategory === index ? colors.primary : colors.m3onSurfaceVariant
                                         }
 
                                         MouseArea {
@@ -577,9 +583,9 @@ Rectangle {
                                 implicitHeight: 26
                                 implicitWidth: sortRow.implicitWidth + 14
                                 radius: 6
-                                color: sortBtnMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                                color: sortBtnMouse.containsMouse ? colors.glassCardHover : "transparent"
                                 border.width: 1
-                                border.color: Colors.glassBorderSpecular
+                                border.color: colors.glassBorderSpecular
 
                                 RowLayout {
                                     id: sortRow
@@ -589,7 +595,7 @@ Rectangle {
                                     MaterialIcon {
                                         iconName: "sort"
                                         size: 13
-                                        color: Colors.m3onSurfaceVariant
+                                        color: colors.m3onSurfaceVariant
                                     }
 
                                     Text {
@@ -599,10 +605,10 @@ Rectangle {
                                             }
                                             return "Name";
                                         }
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 10
                                         font.weight: Font.Medium
-                                        color: Colors.m3onSurface
+                                        color: colors.m3onSurface
                                     }
                                 }
 
@@ -625,15 +631,15 @@ Rectangle {
                                 width: 26
                                 height: 26
                                 radius: 6
-                                color: sortDirMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                                color: sortDirMouse.containsMouse ? colors.glassCardHover : "transparent"
                                 border.width: 1
-                                border.color: Colors.glassBorderSpecular
+                                border.color: colors.glassBorderSpecular
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     iconName: root.sortReversed ? "arrow_downward" : "arrow_upward"
                                     size: 13
-                                    color: root.sortReversed ? Colors.primary : Colors.m3onSurface
+                                    color: root.sortReversed ? colors.primary : colors.m3onSurface
                                 }
 
                                 MouseArea {
@@ -648,7 +654,7 @@ Rectangle {
                             Rectangle {
                                 width: 1
                                 height: 16
-                                color: Colors.glassBorderSpecular
+                                color: colors.glassBorderSpecular
                             }
 
                             // View Mode / Size Buttons
@@ -657,15 +663,15 @@ Rectangle {
                                 width: 26
                                 height: 26
                                 radius: 6
-                                color: root.viewMode === "grid_small" ? Colors.primaryContainer : (viewSmallMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                color: root.viewMode === "grid_small" ? colors.primaryContainer : (viewSmallMouse.containsMouse ? colors.glassCardHover : "transparent")
                                 border.width: 1
-                                border.color: root.viewMode === "grid_small" ? Colors.primary : Colors.glassBorderSpecular
+                                border.color: root.viewMode === "grid_small" ? colors.primary : colors.glassBorderSpecular
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     iconName: "apps"
                                     size: 13
-                                    color: root.viewMode === "grid_small" ? Colors.primary : Colors.m3onSurfaceVariant
+                                    color: root.viewMode === "grid_small" ? colors.primary : colors.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -682,15 +688,15 @@ Rectangle {
                                 width: 26
                                 height: 26
                                 radius: 6
-                                color: root.viewMode === "grid_medium" ? Colors.primaryContainer : (viewMedMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                color: root.viewMode === "grid_medium" ? colors.primaryContainer : (viewMedMouse.containsMouse ? colors.glassCardHover : "transparent")
                                 border.width: 1
-                                border.color: root.viewMode === "grid_medium" ? Colors.primary : Colors.glassBorderSpecular
+                                border.color: root.viewMode === "grid_medium" ? colors.primary : colors.glassBorderSpecular
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     iconName: "grid_view"
                                     size: 13
-                                    color: root.viewMode === "grid_medium" ? Colors.primary : Colors.m3onSurfaceVariant
+                                    color: root.viewMode === "grid_medium" ? colors.primary : colors.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -707,15 +713,15 @@ Rectangle {
                                 width: 26
                                 height: 26
                                 radius: 6
-                                color: root.viewMode === "grid_large" ? Colors.primaryContainer : (viewLargeMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                color: root.viewMode === "grid_large" ? colors.primaryContainer : (viewLargeMouse.containsMouse ? colors.glassCardHover : "transparent")
                                 border.width: 1
-                                border.color: root.viewMode === "grid_large" ? Colors.primary : Colors.glassBorderSpecular
+                                border.color: root.viewMode === "grid_large" ? colors.primary : colors.glassBorderSpecular
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     iconName: "crop_square"
                                     size: 14
-                                    color: root.viewMode === "grid_large" ? Colors.primary : Colors.m3onSurfaceVariant
+                                    color: root.viewMode === "grid_large" ? colors.primary : colors.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -732,15 +738,15 @@ Rectangle {
                                 width: 26
                                 height: 26
                                 radius: 6
-                                color: root.viewMode === "list" ? Colors.primaryContainer : (viewListMouse.containsMouse ? Colors.glassCardHover : "transparent")
+                                color: root.viewMode === "list" ? colors.primaryContainer : (viewListMouse.containsMouse ? colors.glassCardHover : "transparent")
                                 border.width: 1
-                                border.color: root.viewMode === "list" ? Colors.primary : Colors.glassBorderSpecular
+                                border.color: root.viewMode === "list" ? colors.primary : colors.glassBorderSpecular
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
                                     iconName: "view_list"
                                     size: 14
-                                    color: root.viewMode === "list" ? Colors.primary : Colors.m3onSurfaceVariant
+                                    color: root.viewMode === "list" ? colors.primary : colors.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -758,7 +764,7 @@ Rectangle {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             height: 1
-                            color: Colors.glassBorderSpecular
+                            color: colors.glassBorderSpecular
                         }
                     }
 
@@ -812,13 +818,13 @@ Rectangle {
                                 opacity: visible ? 1.0 : 0.0
 
                                 color: isItemSel
-                                    ? Qt.alpha((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#7aa2f7", 0.18)
-                                    : (itemMouse.containsMouse ? ((typeof Colors !== "undefined" && Colors.glassCardHover) ? Colors.glassCardHover : Qt.rgba(1, 1, 1, 0.08)) : Qt.rgba(0, 0, 0, 0.18))
+                                    ? Qt.alpha((colors.primary) ? colors.primary : "#7aa2f7", 0.18)
+                                    : (itemMouse.containsMouse ? ((colors.glassCardHover) ? colors.glassCardHover : Qt.rgba(1, 1, 1, 0.08)) : Qt.rgba(0, 0, 0, 0.18))
 
                                 border.width: isItemSel ? 2 : 1
                                 border.color: isItemSel
-                                    ? ((typeof Colors !== "undefined" && Colors.primary) ? Colors.primary : "#7aa2f7")
-                                    : ((typeof Colors !== "undefined" && Colors.glassBorderSpecular) ? Colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.10))
+                                    ? ((colors.primary) ? colors.primary : "#7aa2f7")
+                                    : ((colors.glassBorderSpecular) ? colors.glassBorderSpecular : Qt.rgba(1, 1, 1, 0.10))
 
                                 // --- List View Layout ---
                                 RowLayout {
@@ -833,16 +839,16 @@ Rectangle {
                                         width: 16
                                         height: 16
                                         radius: 4
-                                        color: itemDelegate.isItemSel ? Qt.alpha(Colors.primary, 0.25) : Qt.rgba(1, 1, 1, 0.08)
+                                        color: itemDelegate.isItemSel ? Qt.alpha(colors.primary, 0.25) : Qt.rgba(1, 1, 1, 0.08)
                                         border.width: 1
-                                        border.color: itemDelegate.isItemSel ? Colors.primary : Colors.glassBorderSpecular
+                                        border.color: itemDelegate.isItemSel ? colors.primary : colors.glassBorderSpecular
                                         visible: !itemDelegate.isDir
 
                                         MaterialIcon {
                                             anchors.centerIn: parent
                                             iconName: "check"
                                             size: 11
-                                            color: Colors.primary
+                                            color: colors.primary
                                             visible: itemDelegate.isItemSel
                                         }
                                     }
@@ -856,7 +862,7 @@ Rectangle {
                                             anchors.centerIn: parent
                                             iconName: "folder"
                                             size: 20
-                                            color: Colors.primary
+                                            color: colors.primary
                                             visible: itemDelegate.isDir
                                         }
 
@@ -874,18 +880,18 @@ Rectangle {
                                             width: 22
                                             height: 16
                                             radius: 3
-                                            color: Qt.alpha(Colors.primary, 0.20)
+                                            color: Qt.alpha(colors.primary, 0.20)
                                             border.width: 1
-                                            border.color: Qt.alpha(Colors.primary, 0.40)
+                                            border.color: Qt.alpha(colors.primary, 0.40)
                                             visible: !itemDelegate.isDir && !itemDelegate.isImg
 
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: root.getFileExtension(itemDelegate.fullPath)
-                                                font.family: Theme.fontMonospace
+                                                font.family: theme.fontMonospace
                                                 font.pixelSize: 8
                                                 font.weight: Font.Bold
-                                                color: Colors.primary
+                                                color: colors.primary
                                             }
                                         }
                                     }
@@ -893,10 +899,10 @@ Rectangle {
                                     // Name
                                     Text {
                                         text: itemDelegate.name
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 11
                                         font.weight: itemDelegate.isDir ? Font.DemiBold : Font.Normal
-                                        color: itemDelegate.isDir ? Colors.primary : Colors.m3onSurface
+                                        color: itemDelegate.isDir ? colors.primary : colors.m3onSurface
                                         elide: Text.ElideMiddle
                                         Layout.fillWidth: true
                                     }
@@ -904,9 +910,9 @@ Rectangle {
                                     // Size
                                     Text {
                                         text: itemDelegate.isDir ? "--" : root.formatSize(itemDelegate.fileSizeSafe)
-                                        font.family: Theme.fontMonospace
+                                        font.family: theme.fontMonospace
                                         font.pixelSize: 10
-                                        color: Colors.m3onSurfaceVariant
+                                        color: colors.m3onSurfaceVariant
                                         Layout.preferredWidth: 60
                                         horizontalAlignment: Text.AlignRight
                                     }
@@ -914,9 +920,9 @@ Rectangle {
                                     // Date Modified
                                     Text {
                                         text: root.formatTime(itemDelegate.fileModSafe)
-                                        font.family: Theme.fontFamily
+                                        font.family: theme.fontFamily
                                         font.pixelSize: 10
-                                        color: Colors.m3onSurfaceVariant
+                                        color: colors.m3onSurfaceVariant
                                         opacity: 0.8
                                         Layout.preferredWidth: 70
                                         horizontalAlignment: Text.AlignRight
@@ -938,14 +944,14 @@ Rectangle {
                                             Layout.alignment: Qt.AlignHCenter
                                             iconName: "folder"
                                             size: root.viewMode === "grid_small" ? 28 : (root.viewMode === "grid_large" ? 44 : 34)
-                                            color: Colors.primary
+                                            color: colors.primary
                                         }
 
                                         Text {
                                             text: itemDelegate.name
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: root.viewMode === "grid_small" ? 9 : 10
-                                            color: Colors.m3onSurface
+                                            color: colors.m3onSurface
                                             elide: Text.ElideMiddle
                                             Layout.maximumWidth: itemDelegate.width - 12
                                             horizontalAlignment: Text.AlignHCenter
@@ -974,25 +980,25 @@ Rectangle {
                                             implicitWidth: root.viewMode === "grid_small" ? 32 : 40
                                             implicitHeight: root.viewMode === "grid_small" ? 20 : 24
                                             radius: 4
-                                            color: Qt.alpha(Colors.primary, 0.20)
+                                            color: Qt.alpha(colors.primary, 0.20)
                                             border.width: 1
-                                            border.color: Qt.alpha(Colors.primary, 0.40)
+                                            border.color: Qt.alpha(colors.primary, 0.40)
 
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: root.getFileExtension(itemDelegate.fullPath)
-                                                font.family: Theme.fontMonospace
+                                                font.family: theme.fontMonospace
                                                 font.pixelSize: root.viewMode === "grid_small" ? 8 : 10
                                                 font.weight: Font.Bold
-                                                color: Colors.primary
+                                                color: colors.primary
                                             }
                                         }
 
                                         Text {
                                             text: itemDelegate.name
-                                            font.family: Theme.fontFamily
+                                            font.family: theme.fontFamily
                                             font.pixelSize: root.viewMode === "grid_small" ? 8 : 10
-                                            color: Colors.m3onSurface
+                                            color: colors.m3onSurface
                                             elide: Text.ElideMiddle
                                             Layout.maximumWidth: itemDelegate.width - 12
                                             horizontalAlignment: Text.AlignHCenter
@@ -1000,9 +1006,9 @@ Rectangle {
 
                                         Text {
                                             text: root.formatSize(itemDelegate.fileSizeSafe)
-                                            font.family: Theme.fontMonospace
+                                            font.family: theme.fontMonospace
                                             font.pixelSize: 8
-                                            color: Colors.m3onSurfaceVariant
+                                            color: colors.m3onSurfaceVariant
                                             Layout.alignment: Qt.AlignHCenter
                                         }
                                     }
@@ -1027,7 +1033,7 @@ Rectangle {
 
                                             Text {
                                                 text: itemDelegate.name
-                                                font.family: Theme.fontFamily
+                                                font.family: theme.fontFamily
                                                 font.pixelSize: root.viewMode === "grid_small" ? 8 : 9
                                                 font.weight: Font.Medium
                                                 color: "#FFFFFF"
@@ -1037,7 +1043,7 @@ Rectangle {
 
                                             Text {
                                                 text: root.formatSize(itemDelegate.fileSizeSafe)
-                                                font.family: Theme.fontMonospace
+                                                font.family: theme.fontMonospace
                                                 font.pixelSize: 7
                                                 color: Qt.rgba(1, 1, 1, 0.70)
                                                 visible: root.viewMode !== "grid_small"
@@ -1054,15 +1060,15 @@ Rectangle {
                                         anchors.right: parent.right
                                         anchors.margins: 4
                                         visible: itemDelegate.isItemSel && !itemDelegate.isDir
-                                        color: Qt.alpha(Colors.primary, 0.30)
+                                        color: Qt.alpha(colors.primary, 0.30)
                                         border.width: 1
-                                        border.color: Colors.primary
+                                        border.color: colors.primary
 
                                         MaterialIcon {
                                             anchors.centerIn: parent
                                             iconName: "check"
                                             size: 11
-                                            color: Colors.primary
+                                            color: colors.primary
                                         }
                                     }
                                 }
@@ -1102,15 +1108,15 @@ Rectangle {
                                 Layout.alignment: Qt.AlignHCenter
                                 iconName: "folder_open"
                                 size: 40
-                                color: Colors.m3onSurfaceVariant
+                                color: colors.m3onSurfaceVariant
                                 opacity: 0.5
                             }
 
                             Text {
                                 text: "No matching files found in this folder"
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 12
-                                color: Colors.m3onSurfaceVariant
+                                color: colors.m3onSurfaceVariant
                                 opacity: 0.7
                             }
                         }
@@ -1143,9 +1149,9 @@ Rectangle {
                                 return root.selectedFiles.length + " files selected";
                             }
                         }
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 11
-                        color: root.selectedFiles.length > 0 ? Colors.primary : Colors.m3onSurfaceVariant
+                        color: root.selectedFiles.length > 0 ? colors.primary : colors.m3onSurfaceVariant
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -1157,18 +1163,18 @@ Rectangle {
                         radius: 16
                         scale: cancelMouse.pressed ? 0.94 : (cancelMouse.containsMouse ? 1.04 : 1.0)
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                        color: cancelMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                        color: cancelMouse.containsMouse ? colors.glassCardHover : "transparent"
                         border.width: 1
-                        border.color: cancelMouse.containsMouse ? Colors.primary : Colors.glassBorderSpecular
+                        border.color: cancelMouse.containsMouse ? colors.primary : colors.glassBorderSpecular
 
                         Text {
                             id: cancelTxt
                             anchors.centerIn: parent
                             text: "Cancel"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
                             font.weight: Font.Medium
-                            color: Colors.m3onSurface
+                            color: colors.m3onSurface
                         }
 
                         MouseArea {
@@ -1191,11 +1197,11 @@ Rectangle {
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
                         color: canAttach
-                            ? (attachMouse.containsMouse ? Qt.alpha(Colors.primary, 0.32) : Qt.alpha(Colors.primary, 0.18))
+                            ? (attachMouse.containsMouse ? Qt.alpha(colors.primary, 0.32) : Qt.alpha(colors.primary, 0.18))
                             : Qt.rgba(1, 1, 1, 0.06)
 
                         border.width: 1
-                        border.color: canAttach ? Colors.primary : Colors.glassBorderSpecular
+                        border.color: canAttach ? colors.primary : colors.glassBorderSpecular
 
                         Behavior on color { ColorAnimation { duration: 150 } }
                         Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -1204,10 +1210,10 @@ Rectangle {
                             id: attachTxt
                             anchors.centerIn: parent
                             text: root.selectedFiles.length > 1 ? ("Attach (" + root.selectedFiles.length + ")") : "Attach File"
-                            font.family: Theme.fontFamily
+                            font.family: theme.fontFamily
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
-                            color: parent.canAttach ? Colors.primary : Colors.m3onSurfaceVariant
+                            color: parent.canAttach ? colors.primary : colors.m3onSurfaceVariant
                         }
 
                         MouseArea {
@@ -1229,7 +1235,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: Colors.glassBorderSpecular
+                    color: colors.glassBorderSpecular
                 }
             }
         }

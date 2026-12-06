@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::application::app_service::{installed_app, read_registry};
-use crate::domain::app_bundle::Bundle;
 use crate::domain::app_compat::HostApi;
 use crate::domain::app_reconcile::Action;
 use crate::domain::broker::RateLimiter;
@@ -219,8 +218,8 @@ pub fn payload_dir(apps_root: &Path, app_id: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::app_sdk::{create_app, pack_dir, Template};
     use crate::application::app_install::install_file;
+    use crate::application::app_sdk::{create_app, pack_dir, Template};
     use crate::domain::app_compat::{HostApi, APP_API_LEVEL};
 
     struct Fixture {
@@ -229,10 +228,16 @@ mod tests {
 
     impl Fixture {
         fn new() -> Self {
-            Self { dir: tempfile::tempdir().unwrap() }
+            Self {
+                dir: tempfile::tempdir().unwrap(),
+            }
         }
-        fn data(&self) -> PathBuf { self.dir.path().join("data") }
-        fn apps(&self) -> PathBuf { self.dir.path().join("apps") }
+        fn data(&self) -> PathBuf {
+            self.dir.path().join("data")
+        }
+        fn apps(&self) -> PathBuf {
+            self.dir.path().join("apps")
+        }
         fn package(&self) -> PathBuf {
             let package = self.dir.path().join("package");
             std::fs::create_dir_all(package.join("Astral/AppKit")).unwrap();
@@ -255,20 +260,30 @@ mod tests {
             let app = self.dir.path().join(format!("src-{id}"));
             create_app(id, Template::Surface, &app).unwrap();
             let packed = pack_dir(&app, Some(self.dir.path())).unwrap();
-            let host = HostApi { level: APP_API_LEVEL, floor: APP_API_LEVEL, quickshell: None };
-            install_file(&self.data(), &self.apps(), &packed.path, &host, false, false).unwrap();
+            let host = HostApi {
+                level: APP_API_LEVEL,
+                floor: APP_API_LEVEL,
+                quickshell: None,
+            };
+            install_file(
+                &self.data(),
+                &self.apps(),
+                &packed.path,
+                &host,
+                false,
+                false,
+            )
+            .unwrap();
             packed.path
         }
     }
 
     fn host() -> HostApi {
-        HostApi { level: APP_API_LEVEL, floor: APP_API_LEVEL, quickshell: None }
-    }
-
-    fn with_wayland<T>(f: impl FnOnce() -> T) -> T {
-        // The plan resolves the session's Wayland socket from the environment.
-        std::env::set_var("WAYLAND_DISPLAY", "wayland-1");
-        f()
+        HostApi {
+            level: APP_API_LEVEL,
+            floor: APP_API_LEVEL,
+            quickshell: None,
+        }
     }
 
     #[test]
@@ -276,15 +291,33 @@ mod tests {
         let fixture = Fixture::new();
         fixture.install("io.github.alice.clock");
         let launch = prepare(
-            &fixture.data(), &fixture.apps(), &fixture.package(), &fixture.runtime(),
-            &fixture.broker_socket(), None, "io.github.alice.clock", &host(), "tok-fixture",
-        ).unwrap_or_else(|err| panic!("launch must prepare: {err}"));
+            &fixture.data(),
+            &fixture.apps(),
+            &fixture.package(),
+            &fixture.runtime(),
+            &fixture.broker_socket(),
+            None,
+            "io.github.alice.clock",
+            &host(),
+            "tok-fixture",
+        )
+        .unwrap_or_else(|err| panic!("launch must prepare: {err}"));
 
-        assert_eq!(launch.token, "tok-fixture", "the caller's token is the launch's token");
+        assert_eq!(
+            launch.token, "tok-fixture",
+            "the caller's token is the launch's token"
+        );
         assert_eq!(launch.plan.argv[0], "bwrap");
-        assert!(launch.plan.env.iter().any(|(k, v)| k == "ASTRAL_APP_TOKEN" && *v == launch.token));
-        assert!(launch.plan.env.iter().any(|(k, v)| k == "ASTRAL_APP_ID"
-            && v == "io.github.alice.clock"));
+        assert!(launch
+            .plan
+            .env
+            .iter()
+            .any(|(k, v)| k == "ASTRAL_APP_TOKEN" && *v == launch.token));
+        assert!(launch
+            .plan
+            .env
+            .iter()
+            .any(|(k, v)| k == "ASTRAL_APP_ID" && v == "io.github.alice.clock"));
     }
 
     #[test]
@@ -296,9 +329,17 @@ mod tests {
         crate::application::app_service::write_registry(&fixture.data(), &registry).unwrap();
 
         let error = prepare(
-            &fixture.data(), &fixture.apps(), &fixture.package(), &fixture.runtime(),
-            &fixture.broker_socket(), None, "io.github.alice.clock", &host(), "tok-fixture",
-        ).unwrap_err();
+            &fixture.data(),
+            &fixture.apps(),
+            &fixture.package(),
+            &fixture.runtime(),
+            &fixture.broker_socket(),
+            None,
+            "io.github.alice.clock",
+            &host(),
+            "tok-fixture",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("disabled"), "got: {error}");
     }
 
@@ -307,22 +348,47 @@ mod tests {
         let fixture = Fixture::new();
         fixture.install("io.github.alice.clock");
         let payload = payload_dir(&fixture.apps(), "io.github.alice.clock");
-        std::fs::write(payload.join("shell.qml"), "import QtQuick\nItem { } // edited\n").unwrap();
+        std::fs::write(
+            payload.join("shell.qml"),
+            "import QtQuick\nItem { } // edited\n",
+        )
+        .unwrap();
 
         let error = prepare(
-            &fixture.data(), &fixture.apps(), &fixture.package(), &fixture.runtime(),
-            &fixture.broker_socket(), None, "io.github.alice.clock", &host(), "tok-fixture",
-        ).unwrap_err();
-        assert!(error.to_string().contains("does not match its install record"), "got: {error}");
+            &fixture.data(),
+            &fixture.apps(),
+            &fixture.package(),
+            &fixture.runtime(),
+            &fixture.broker_socket(),
+            None,
+            "io.github.alice.clock",
+            &host(),
+            "tok-fixture",
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("does not match its install record"),
+            "got: {error}"
+        );
     }
 
     #[test]
     fn an_unknown_app_is_refused_by_name() {
         let fixture = Fixture::new();
         let error = prepare(
-            &fixture.data(), &fixture.apps(), &fixture.package(), &fixture.runtime(),
-            &fixture.broker_socket(), None, "io.github.alice.ghost", &host(), "tok-fixture",
-        ).unwrap_err();
+            &fixture.data(),
+            &fixture.apps(),
+            &fixture.package(),
+            &fixture.runtime(),
+            &fixture.broker_socket(),
+            None,
+            "io.github.alice.ghost",
+            &host(),
+            "tok-fixture",
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("io.github.alice.ghost"));
     }
 
@@ -345,11 +411,21 @@ mod tests {
         crate::application::app_service::write_registry(&fixture.data(), &registry).unwrap();
 
         let error = prepare(
-            &fixture.data(), &fixture.apps(), &fixture.package(), &fixture.runtime(),
-            &fixture.broker_socket(), None, "io.github.alice.clock", &host(), "tok",
+            &fixture.data(),
+            &fixture.apps(),
+            &fixture.package(),
+            &fixture.runtime(),
+            &fixture.broker_socket(),
+            None,
+            "io.github.alice.clock",
+            &host(),
+            "tok",
         )
         .unwrap_err();
-        assert!(error.to_string().contains("no proxy socket"), "got: {error}");
+        assert!(
+            error.to_string().contains("no proxy socket"),
+            "got: {error}"
+        );
     }
 
     #[test]
@@ -358,10 +434,17 @@ mod tests {
             "org.freedesktop.Notifications".to_string(),
             "org.mpris.MediaPlayer2".to_string(),
         ];
-        let argv = dbus_proxy_command("unix:path=/run/user/1000/bus", Path::new("/run/x.sock"), &names);
+        let argv = dbus_proxy_command(
+            "unix:path=/run/user/1000/bus",
+            Path::new("/run/x.sock"),
+            &names,
+        );
         assert_eq!(argv[0], "xdg-dbus-proxy");
         assert!(argv.contains(&"--filter".to_string()));
-        assert_eq!(argv.iter().filter(|arg| arg.starts_with("--talk=")).count(), 2);
+        assert_eq!(
+            argv.iter().filter(|arg| arg.starts_with("--talk=")).count(),
+            2
+        );
         assert!(argv.contains(&"--talk=org.freedesktop.Notifications".to_string()));
         assert!(!argv.iter().any(|arg| arg == "--see" || arg == "--talk=*"));
     }

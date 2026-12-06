@@ -22,7 +22,11 @@ async fn succeeds_after_transient_failures() {
     .await;
 
     assert_eq!(result.unwrap(), "acquired");
-    assert_eq!(attempts.load(Ordering::SeqCst), 3, "stops retrying once it succeeds");
+    assert_eq!(
+        attempts.load(Ordering::SeqCst),
+        3,
+        "stops retrying once it succeeds"
+    );
 }
 
 #[tokio::test]
@@ -34,6 +38,10 @@ async fn reports_the_last_error_after_exhausting_the_attempts() {
     })
     .await;
 
-    assert_eq!(result.unwrap_err(), "failure 3", "the last error is reported");
+    assert_eq!(
+        result.unwrap_err(),
+        "failure 3",
+        "the last error is reported"
+    );
     assert_eq!(attempts.load(Ordering::SeqCst), 3, "attempts are bounded");
 }

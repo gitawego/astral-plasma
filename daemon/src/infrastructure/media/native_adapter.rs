@@ -1,7 +1,9 @@
-use std::sync::Arc;
-use crate::domain::media::{MediaAction, MediaPlayerKind, MediaPlayerPort, MediaTrack, PlaybackState};
+use crate::domain::media::{
+    MediaAction, MediaPlayerKind, MediaPlayerPort, MediaTrack, PlaybackState,
+};
 use crate::domain::ports::DynResult;
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
+use std::sync::Arc;
 
 pub struct NativeMprisAdapter {
     bus_name: String,
@@ -27,7 +29,10 @@ impl NativeMprisAdapter {
     /// Enriches track art URL if missing from native player metadata.
     pub fn enrich_track(&self, mut track: MediaTrack) -> MediaTrack {
         if track.art_url.is_empty() && !track.title.is_empty() {
-            if let Some(art) = self.cover_resolver.resolve_art(&track.title, &track.artist, None) {
+            if let Some(art) = self
+                .cover_resolver
+                .resolve_art(&track.title, &track.artist, None)
+            {
                 track.art_url = art;
             }
         }
@@ -66,7 +71,11 @@ impl MediaPlayerPort for NativeMprisAdapter {
 
         let full_name = self.full_dbus_name();
         let _ = std::process::Command::new("qdbus6")
-            .args([&full_name, "/org/mpris/MediaPlayer2", &format!("org.mpris.MediaPlayer2.Player.{}", member)])
+            .args([
+                &full_name,
+                "/org/mpris/MediaPlayer2",
+                &format!("org.mpris.MediaPlayer2.Player.{}", member),
+            ])
             .output();
 
         Ok(())
@@ -87,7 +96,9 @@ mod tests {
     #[test]
     fn test_native_adapter_enrich_missing_art() {
         let temp = tempfile::tempdir().expect("tempdir");
-        let resolver = Arc::new(UniversalCoverResolver::with_cache_dir(temp.path().to_path_buf()));
+        let resolver = Arc::new(UniversalCoverResolver::with_cache_dir(
+            temp.path().to_path_buf(),
+        ));
         let adapter = NativeMprisAdapter::new("elisa".to_string(), resolver);
 
         let input_track = MediaTrack {

@@ -96,19 +96,29 @@ fn voice_absence_does_not_break_the_overall_report() {
         .filter(|c| c.name.contains("Voice Input"))
         .filter(|c| c.status == CheckStatus::Fail)
         .count();
-    assert_eq!(voice_problems, 0, "voice must never contribute a hard failure");
+    assert_eq!(
+        voice_problems, 0,
+        "voice must never contribute a hard failure"
+    );
 }
 
 #[test]
 fn doctor_report_stays_well_formed_with_the_voice_entry() {
     let report = DoctorService::new().run_diagnostics();
     // The voice check must not disturb the existing checks or ordering contract.
-    assert!(report.checks.len() >= 10, "expected the full check list, got {}", report.checks.len());
+    assert!(
+        report.checks.len() >= 10,
+        "expected the full check list, got {}",
+        report.checks.len()
+    );
     for name in ["Quickshell", "PipeWire Audio Subsystem"] {
         assert!(
             report.checks.iter().any(|c| c.name == name),
             "existing check {name} must still be present"
         );
     }
-    assert!(!report.summary.is_empty(), "the report summary must remain populated");
+    assert!(
+        !report.summary.is_empty(),
+        "the report summary must remain populated"
+    );
 }

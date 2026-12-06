@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
+import Astral.Kernel.Host 1.0
 
 Card {
     id: root
@@ -29,7 +30,7 @@ Card {
 
                 MaterialIcon {
                     anchors.centerIn: parent
-                    iconName: WindowService.appId
+                    iconName: WindowPort.appId
                     text: "desktop"
                     size: 24
                     color: Colors.primary
@@ -41,7 +42,7 @@ Card {
                 spacing: 2
 
                 Text {
-                    text: WindowService.title
+                    text: WindowPort.title
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyMedium
                     font.weight: Font.DemiBold
@@ -51,7 +52,7 @@ Card {
                 }
 
                 Text {
-                    text: WindowService.appId ? WindowService.appId : "Desktop"
+                    text: WindowPort.appId ? WindowPort.appId : "Desktop"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontLabelSmall
                     color: Colors.m3onSurfaceVariant
@@ -74,7 +75,7 @@ Card {
                     label: "Focus"
                     iconText: "search"
                     onClicked: {
-                        if (WindowService.activeWindow) WindowService.activeWindow.activate();
+                        if (WindowPort.activeWindow) WindowPort.activeWindow.activate();
                     }
                 }
 
@@ -82,8 +83,8 @@ Card {
                     label: "Maximize"
                     iconText: "dashboard"
                     onClicked: {
-                        if (WindowService.activeWindow) {
-                            WindowService.activeWindow.maximized = !WindowService.activeWindow.maximized;
+                        if (WindowPort.activeWindow) {
+                            WindowPort.activeWindow.maximized = !WindowPort.activeWindow.maximized;
                         }
                     }
                 }
@@ -93,7 +94,7 @@ Card {
                     iconText: "close"
                     activeColor: Qt.rgba(0.9, 0.2, 0.2, 0.15)
                     onClicked: {
-                        if (WindowService.activeWindow) WindowService.activeWindow.close();
+                        if (WindowPort.activeWindow) WindowPort.activeWindow.close();
                     }
                 }
             }

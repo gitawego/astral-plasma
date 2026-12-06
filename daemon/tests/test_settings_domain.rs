@@ -1,10 +1,10 @@
+use astral_plasma::application::settings_service::{
+    AudioControlUseCase, BluetoothControlUseCase, NetworkControlUseCase,
+};
 use astral_plasma::domain::ports::DynResult;
 use astral_plasma::domain::system_settings::{
     AudioAppStream, AudioDevice, AudioPort, AudioStatus, BluetoothDevice, BluetoothPort,
     BluetoothStatus, NetworkPort, NetworkStatus, WifiAccessPoint,
-};
-use astral_plasma::application::settings_service::{
-    AudioControlUseCase, BluetoothControlUseCase, NetworkControlUseCase,
 };
 use std::sync::{Arc, Mutex};
 

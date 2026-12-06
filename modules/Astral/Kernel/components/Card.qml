@@ -1,5 +1,5 @@
 import QtQuick
-import "../theme"
+import "../tokens"
 
 LiquidGlassCard {
     id: root

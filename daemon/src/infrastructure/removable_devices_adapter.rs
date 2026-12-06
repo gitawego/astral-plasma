@@ -1,7 +1,7 @@
 use crate::domain::ports::DynResult;
 use crate::domain::removable_devices::{
-    match_storage_device_for_notification, parse_lsblk_removable_devices, resolve_device_for_query, select_primary_partition,
-    RemovableDevice,
+    match_storage_device_for_notification, parse_lsblk_removable_devices, resolve_device_for_query,
+    select_primary_partition, RemovableDevice,
 };
 use regex::Regex;
 use std::process::Command;
@@ -16,7 +16,11 @@ impl RemovableDevicesAdapter {
     /// Queries the kernel block subsystem via lsblk to find all hotplug/removable storage devices.
     pub fn list_devices(&self) -> DynResult<Vec<RemovableDevice>> {
         let output = Command::new("lsblk")
-            .args(["-J", "-o", "NAME,LABEL,MOUNTPOINTS,SIZE,MODEL,RM,TYPE,HOTPLUG"])
+            .args([
+                "-J",
+                "-o",
+                "NAME,LABEL,MOUNTPOINTS,SIZE,MODEL,RM,TYPE,HOTPLUG",
+            ])
             .output()?;
 
         if !output.status.success() {
@@ -66,7 +70,9 @@ impl RemovableDevicesAdapter {
             // Match "Mounted ... at /path" or "already mounted at /path"
             let re = Regex::new(r"(?:Mounted \S+ at|already mounted at)\s+(\S+)")?;
             if let Some(caps) = re.captures(&out_str) {
-                let mp = caps.get(1).map(|m| m.as_str().trim_end_matches('.').to_string());
+                let mp = caps
+                    .get(1)
+                    .map(|m| m.as_str().trim_end_matches('.').to_string());
                 mp.ok_or_else(|| "Failed to parse mount point from udisksctl")?
             } else if out.status.success() {
                 // Query lsblk again to find updated mountpoint
@@ -77,7 +83,11 @@ impl RemovableDevicesAdapter {
                     if let Some(m) = up.mountpoints.first() {
                         m.clone()
                     } else {
-                        return Err(format!("udisksctl mounted but mountpoint unknown: {}", out_str).into());
+                        return Err(format!(
+                            "udisksctl mounted but mountpoint unknown: {}",
+                            out_str
+                        )
+                        .into());
                     }
                 } else {
                     return Err(format!("udisksctl output: {}", out_str).into());

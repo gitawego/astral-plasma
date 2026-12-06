@@ -9,8 +9,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::domain::ports::DynResult;
-
 /// How to authenticate one fetch.
 #[derive(Debug, Clone, Default)]
 pub struct FetchAuth {
@@ -87,17 +85,29 @@ impl GitCli {
     ///
     /// This is what the "Add source" dialog calls: one round trip, and the answer is `ok`,
     /// `not found` or `no access` before the user commits to anything (spec §8.2).
-    pub fn check_access(&self, url: &str, ref_name: Option<&str>, auth: &FetchAuth) -> Result<String, FetchError> {
+    pub fn check_access(
+        &self,
+        url: &str,
+        ref_name: Option<&str>,
+        auth: &FetchAuth,
+    ) -> Result<String, FetchError> {
         let want = ref_name.unwrap_or("HEAD");
         let mut command = Command::new("git");
         command.args(["ls-remote", url, want]);
         apply_auth(&mut command, auth);
         let output = command.output().map_err(|err| FetchError {
-            kind: if err.kind() == std::io::ErrorKind::NotFound { FetchErrorKind::GitMissing } else { FetchErrorKind::Other },
+            kind: if err.kind() == std::io::ErrorKind::NotFound {
+                FetchErrorKind::GitMissing
+            } else {
+                FetchErrorKind::Other
+            },
             detail: err.to_string(),
         })?;
         if !output.status.success() {
-            return Err(classify(&redact(&String::from_utf8_lossy(&output.stderr), auth)));
+            return Err(classify(&redact(
+                &String::from_utf8_lossy(&output.stderr),
+                auth,
+            )));
         }
         let text = String::from_utf8_lossy(&output.stdout);
         let first = text.lines().next().unwrap_or("");
@@ -113,7 +123,12 @@ impl GitCli {
     }
 
     /// Fetch `url` at `ref_name` (branch, tag or full SHA) and read its files.
-    pub fn fetch(&self, url: &str, ref_name: Option<&str>, auth: &FetchAuth) -> Result<FetchedRepo, FetchError> {
+    pub fn fetch(
+        &self,
+        url: &str,
+        ref_name: Option<&str>,
+        auth: &FetchAuth,
+    ) -> Result<FetchedRepo, FetchError> {
         let want = ref_name.map(str::to_string);
         let key = cache_key(url, want.as_deref());
         let workdir = self.cache.join(&key);
@@ -132,7 +147,19 @@ impl GitCli {
         let reference = want.clone().unwrap_or_else(|| "HEAD".to_string());
         // Depth 1 is the same shallow checkout `git clone --depth 1` makes: one commit,
         // one tree, no history. `--no-tags` keeps a tag farm out of a discovery cache.
-        run(&workdir, &["fetch", "--depth", "1", "--no-tags", "--quiet", "origin", &reference], auth)?;
+        run(
+            &workdir,
+            &[
+                "fetch",
+                "--depth",
+                "1",
+                "--no-tags",
+                "--quiet",
+                "origin",
+                &reference,
+            ],
+            auth,
+        )?;
         run(&workdir, &["checkout", "--quiet", "FETCH_HEAD"], auth)?;
 
         let sha = capture(&workdir, &["rev-parse", "HEAD"], auth)?;
@@ -169,7 +196,11 @@ fn cache_key(url: &str, reference: Option<&str>) -> String {
         .rev()
         .collect::<Vec<_>>()
         .join("-");
-    format!("{}-{}", crate::domain::skill_source::slug(&label), &digest[..12])
+    format!(
+        "{}-{}",
+        crate::domain::skill_source::slug(&label),
+        &digest[..12]
+    )
 }
 
 fn apply_auth(command: &mut Command, auth: &FetchAuth) {
@@ -179,7 +210,10 @@ fn apply_auth(command: &mut Command, auth: &FetchAuth) {
         command.env("GIT_CONFIG_KEY_0", "http.extraHeader");
         command.env(
             "GIT_CONFIG_VALUE_0",
-            format!("Authorization: Basic {}", base64(format!("x-access-token:{token}"))),
+            format!(
+                "Authorization: Basic {}",
+                base64(format!("x-access-token:{token}"))
+            ),
         );
     }
     if let Some(key) = &auth.ssh_key {
@@ -203,8 +237,16 @@ fn base64(input: String) -> String {
         let triple = (b0 << 16) | (b1 << 8) | b2;
         out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
         out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
-        out.push(if chunk.len() > 1 { TABLE[((triple >> 6) & 0x3f) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3f) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -214,13 +256,20 @@ fn run(workdir: &Path, args: &[&str], auth: &FetchAuth) -> Result<(), FetchError
     command.current_dir(workdir).args(args);
     apply_auth(&mut command, auth);
     let output = command.output().map_err(|err| FetchError {
-        kind: if err.kind() == std::io::ErrorKind::NotFound { FetchErrorKind::GitMissing } else { FetchErrorKind::Other },
+        kind: if err.kind() == std::io::ErrorKind::NotFound {
+            FetchErrorKind::GitMissing
+        } else {
+            FetchErrorKind::Other
+        },
         detail: err.to_string(),
     })?;
     if output.status.success() {
         return Ok(());
     }
-    Err(classify(&redact(&String::from_utf8_lossy(&output.stderr), auth)))
+    Err(classify(&redact(
+        &String::from_utf8_lossy(&output.stderr),
+        auth,
+    )))
 }
 
 fn capture(workdir: &Path, args: &[&str], auth: &FetchAuth) -> Result<String, FetchError> {
@@ -383,7 +432,11 @@ mod tests {
                 .args(args)
                 .output()
                 .unwrap();
-            assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+            assert!(
+                output.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
 
@@ -413,15 +466,30 @@ mod tests {
     #[test]
     fn a_repository_is_fetched_and_its_skills_can_be_discovered() {
         let repo = Repo::new(&[
-            ("web-design/SKILL.md", "---\nname: web-design\ndescription: UI\n---\n"),
-            ("llm/SKILL.md", "---\nname: secure-llm-apps\ndescription: audit\n---\n"),
+            (
+                "web-design/SKILL.md",
+                "---\nname: web-design\ndescription: UI\n---\n",
+            ),
+            (
+                "llm/SKILL.md",
+                "---\nname: secure-llm-apps\ndescription: audit\n---\n",
+            ),
             ("README.md", "# skills\n"),
         ]);
         let (_cache, cli) = cli();
         let fetched = cli.fetch(&repo.url(), None, &FetchAuth::default()).unwrap();
         assert_eq!(fetched.sha, repo.head());
-        assert!(fetched.files.iter().any(|(path, _)| path == "web-design/SKILL.md"));
-        assert!(!fetched.files.iter().any(|(path, _)| path.starts_with(".git/")), "the git dir is not content");
+        assert!(fetched
+            .files
+            .iter()
+            .any(|(path, _)| path == "web-design/SKILL.md"));
+        assert!(
+            !fetched
+                .files
+                .iter()
+                .any(|(path, _)| path.starts_with(".git/")),
+            "the git dir is not content"
+        );
         let skills = discover(&fetched.files, None, false);
         let ids: Vec<&str> = skills.iter().map(|skill| skill.id.as_str()).collect();
         assert_eq!(ids, vec!["secure-llm-apps", "web-design"]);
@@ -453,23 +521,39 @@ mod tests {
         repo.commit(&[("b/SKILL.md", "---\nname: b\n---\n")], "second");
 
         let (_cache, cli) = cli();
-        let branch = cli.fetch(&repo.url(), Some("main"), &FetchAuth::default()).unwrap();
+        let branch = cli
+            .fetch(&repo.url(), Some("main"), &FetchAuth::default())
+            .unwrap();
         assert_eq!(branch.sha, repo.head());
-        let tag = cli.fetch(&repo.url(), Some("v1"), &FetchAuth::default()).unwrap();
+        let tag = cli
+            .fetch(&repo.url(), Some("v1"), &FetchAuth::default())
+            .unwrap();
         assert_eq!(tag.sha, first);
-        let sha = cli.fetch(&repo.url(), Some(&first), &FetchAuth::default()).unwrap();
+        let sha = cli
+            .fetch(&repo.url(), Some(&first), &FetchAuth::default())
+            .unwrap();
         assert_eq!(sha.sha, first);
-        assert_eq!(sha.ref_name, first.trim(), "an explicit sha is reported as the ref used");
+        assert_eq!(
+            sha.ref_name,
+            first.trim(),
+            "an explicit sha is reported as the ref used"
+        );
     }
 
     #[test]
     fn access_is_checked_without_fetching_content() {
         let repo = Repo::new(&[("a/SKILL.md", "x")]);
         let (_cache, cli) = cli();
-        assert_eq!(cli.check_access(&repo.url(), None, &FetchAuth::default()).unwrap(), repo.head());
+        assert_eq!(
+            cli.check_access(&repo.url(), None, &FetchAuth::default())
+                .unwrap(),
+            repo.head()
+        );
 
         let missing = format!("file://{}/nope", repo.path().display());
-        let error = cli.check_access(&missing, None, &FetchAuth::default()).unwrap_err();
+        let error = cli
+            .check_access(&missing, None, &FetchAuth::default())
+            .unwrap_err();
         assert!(
             matches!(error.kind, FetchErrorKind::NotFound | FetchErrorKind::Other),
             "got {:?}: {error}",
@@ -480,7 +564,10 @@ mod tests {
 
     #[test]
     fn a_token_is_passed_by_configuration_and_redacted_from_output() {
-        let auth = FetchAuth { token: Some("ghp_secret_value".to_string()), ssh_key: None };
+        let auth = FetchAuth {
+            token: Some("ghp_secret_value".to_string()),
+            ssh_key: None,
+        };
         let mut command = Command::new("git");
         apply_auth(&mut command, &auth);
         // The token appears only inside the base64 header value, never as its own argv/env entry
@@ -496,10 +583,19 @@ mod tests {
     #[test]
     fn git_errors_are_classified_into_the_four_outcomes() {
         let cases = [
-            ("fatal: could not resolve host: github.com", FetchErrorKind::Network),
+            (
+                "fatal: could not resolve host: github.com",
+                FetchErrorKind::Network,
+            ),
             ("remote: Repository not found.", FetchErrorKind::NotFound),
-            ("fatal: Authentication failed for 'https://github.com/x/y.git'", FetchErrorKind::AuthFailed),
-            ("remote: Permission to x/y.git denied", FetchErrorKind::AuthFailed),
+            (
+                "fatal: Authentication failed for 'https://github.com/x/y.git'",
+                FetchErrorKind::AuthFailed,
+            ),
+            (
+                "remote: Permission to x/y.git denied",
+                FetchErrorKind::AuthFailed,
+            ),
             ("error: RPC failed; HTTP 403", FetchErrorKind::NoAccess),
             ("something else entirely", FetchErrorKind::Other),
         ];

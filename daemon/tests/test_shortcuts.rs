@@ -42,7 +42,10 @@ fn displaced_action(group: &str, key: &str) -> DisplacedShortcut {
 // overwrite the true pre-session state with the already-modified value.
 #[test]
 fn merge_appends_missing_keys_and_preserves_recorded_values() {
-    let existing = backup(vec![snap("kwin", "AstralLauncher", Some("none,none,Launcher"))], None);
+    let existing = backup(
+        vec![snap("kwin", "AstralLauncher", Some("none,none,Launcher"))],
+        None,
+    );
     let fresh = vec![
         snap("kwin", "AstralLauncher", Some("Meta+Space,none,Launcher")),
         snap("kwin", "AstralOverview", None),
@@ -55,8 +58,15 @@ fn merge_appends_missing_keys_and_preserves_recorded_values() {
 
     let (merged, changed) = merge_missing_entries(existing, fresh, None);
 
-    assert!(changed, "appending a missing key must mark the backup changed");
-    assert_eq!(merged.affected_entries.len(), 3, "all three keys must be recorded");
+    assert!(
+        changed,
+        "appending a missing key must mark the backup changed"
+    );
+    assert_eq!(
+        merged.affected_entries.len(),
+        3,
+        "all three keys must be recorded"
+    );
 
     let launcher = merged
         .affected_entries
@@ -90,7 +100,11 @@ fn merge_is_a_noop_when_everything_is_recorded() {
     );
     let fresh = vec![snap("kwin", "AstralLauncher", Some("modified-later"))];
 
-    let (merged, changed) = merge_missing_entries(existing, fresh, Some(displaced_action("kwin", "OtherAction")));
+    let (merged, changed) = merge_missing_entries(
+        existing,
+        fresh,
+        Some(displaced_action("kwin", "OtherAction")),
+    );
 
     assert!(!changed, "nothing missing means nothing changed");
     assert_eq!(merged.affected_entries.len(), 1);
@@ -116,10 +130,16 @@ fn merge_fills_displaced_only_when_absent() {
     let (merged, changed) = merge_missing_entries(
         existing,
         fresh,
-        Some(displaced_action("plasmashell", "activate application launcher")),
+        Some(displaced_action(
+            "plasmashell",
+            "activate application launcher",
+        )),
     );
 
-    assert!(changed, "filling the displaced action must mark the backup changed");
+    assert!(
+        changed,
+        "filling the displaced action must mark the backup changed"
+    );
     let disp = merged.displaced_action.expect("displaced must be filled");
     assert_eq!(disp.group, "plasmashell");
 }
@@ -166,10 +186,15 @@ fn snapshot_reaches_the_adapter_even_with_an_active_backup() {
     }
 
     let counter = Arc::new(AtomicU32::new(0));
-    let port = CountingPort { snapshots: counter.clone(), backup_active: true };
+    let port = CountingPort {
+        snapshots: counter.clone(),
+        backup_active: true,
+    };
     let use_case = ShortcutControlUseCase::new(port);
 
-    use_case.snapshot("meta-space").expect("snapshot must succeed");
+    use_case
+        .snapshot("meta-space")
+        .expect("snapshot must succeed");
 
     assert_eq!(
         counter.load(Ordering::SeqCst),
@@ -240,21 +265,39 @@ fn the_rearm_step_hands_the_recorded_codes_back() {
     };
 
     let snippet = rearm_snippet(&partial_journal);
-    assert!(snippet.contains("setForeignShortcut"), "the replay must use setForeignShortcut:\n{snippet}");
-    assert!(snippet.contains("'Overview'"), "the overview action must be re-armed:\n{snippet}");
-    assert!(snippet.contains("268435543"), "the recorded code must be replayed:\n{snippet}");
-    assert!(snippet.contains("'Show Desktop'") && snippet.contains("268435524"),
-        "every displaced action must be re-armed:\n{snippet}");
-    assert!(snippet.contains("Toggle Overview"),
-        "the replay must use the action's own label, not a placeholder:\n{snippet}");
+    assert!(
+        snippet.contains("setForeignShortcut"),
+        "the replay must use setForeignShortcut:\n{snippet}"
+    );
+    assert!(
+        snippet.contains("'Overview'"),
+        "the overview action must be re-armed:\n{snippet}"
+    );
+    assert!(
+        snippet.contains("268435543"),
+        "the recorded code must be replayed:\n{snippet}"
+    );
+    assert!(
+        snippet.contains("'Show Desktop'") && snippet.contains("268435524"),
+        "every displaced action must be re-armed:\n{snippet}"
+    );
+    assert!(
+        snippet.contains("Toggle Overview"),
+        "the replay must use the action's own label, not a placeholder:\n{snippet}"
+    );
 
     // An entry without codes must not be replayed (old journals must not make
     // the restore emit a bogus zero-key reset)...
     confirmed.keys.clear();
-    let bare = AstralShortcutSessionBackup { affected_entries: vec![confirmed], ..partial_journal.clone() };
+    let bare = AstralShortcutSessionBackup {
+        affected_entries: vec![confirmed],
+        ..partial_journal.clone()
+    };
     let partial = rearm_snippet(&bare);
-    assert!(!partial.contains("'Overview'"),
-        "an entry without recorded codes must not be replayed:\n{partial}");
+    assert!(
+        !partial.contains("'Overview'"),
+        "an entry without recorded codes must not be replayed:\n{partial}"
+    );
 
     // ...and a journal with no codes at all produces no replay script.
     let nothing = AstralShortcutSessionBackup {
@@ -263,19 +306,26 @@ fn the_rearm_step_hands_the_recorded_codes_back() {
         displaced_actions: Vec::new(),
         ..partial_journal
     };
-    assert!(rearm_snippet(&nothing).is_empty(),
-        "a journal with no recorded codes must produce no replay script");
+    assert!(
+        rearm_snippet(&nothing).is_empty(),
+        "a journal with no recorded codes must produce no replay script"
+    );
 }
 
 /// The restore path must call the replay (a config rewrite alone is not enough).
 #[test]
 fn restore_replays_the_live_keys() {
-    let source = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/src/infrastructure/kwin_shortcuts.rs"),
-    )
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/infrastructure/kwin_shortcuts.rs"
+    ))
     .expect("kwin_shortcuts.rs must be readable");
-    assert!(source.contains("rearm_snippet"),
-        "restore_relevant_shortcuts must replay the recorded live keys");
-    assert!(source.contains("shortcutKeys"),
-        "the snapshot must capture the live keys before the session claims them");
+    assert!(
+        source.contains("rearm_snippet"),
+        "restore_relevant_shortcuts must replay the recorded live keys"
+    );
+    assert!(
+        source.contains("shortcutKeys"),
+        "the snapshot must capture the live keys before the session claims them"
+    );
 }

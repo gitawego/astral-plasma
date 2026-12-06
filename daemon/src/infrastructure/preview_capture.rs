@@ -206,11 +206,8 @@ pub fn process_bgra_to_png(
     }
 
     let mut png_bytes = Vec::new();
-    let encoder = PngEncoder::new_with_quality(
-        &mut png_bytes,
-        CompressionType::Fast,
-        FilterType::NoFilter,
-    );
+    let encoder =
+        PngEncoder::new_with_quality(&mut png_bytes, CompressionType::Fast, FilterType::NoFilter);
     rgba_img.write_with_encoder(encoder)?;
     Ok(png_bytes)
 }
@@ -219,7 +216,10 @@ async fn do_capture(
     proxy: &zbus::Proxy<'_>,
     clean_uuid: &str,
     options: &HashMap<String, Value<'_>>,
-) -> Result<(HashMap<String, zbus::zvariant::OwnedValue>, Vec<u8>), Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<
+    (HashMap<String, zbus::zvariant::OwnedValue>, Vec<u8>),
+    Box<dyn std::error::Error + Send + Sync>,
+> {
     let mut fds = [0i32; 2];
     unsafe {
         if libc::pipe(fds.as_mut_ptr()) != 0 {
@@ -230,10 +230,9 @@ async fn do_capture(
     let write_owned = unsafe { std::os::fd::OwnedFd::from_raw_fd(fds[1]) };
     let zbus_fd = OwnedFd::from(write_owned);
 
-    let reply: HashMap<String, zbus::zvariant::OwnedValue> = proxy.call(
-        "CaptureWindow",
-        &(clean_uuid, options, zbus_fd),
-    ).await?;
+    let reply: HashMap<String, zbus::zvariant::OwnedValue> = proxy
+        .call("CaptureWindow", &(clean_uuid, options, zbus_fd))
+        .await?;
 
     let mut raw_data = Vec::new();
     read_file.read_to_end(&mut raw_data)?;

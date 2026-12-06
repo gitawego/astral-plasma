@@ -92,7 +92,9 @@ tree. The kernel boundary is the prerequisite.
    just hosted.
 3. **No silent capability.** Every side effect is a declared permission, shown
    at install, enforced at runtime.
-4. **Stable surface.** Apps import `Astral.AppKit` only. `Astral.Kernel` is
+4. **Stable surface.** Community apps import `Astral.AppKit` only. Official
+   embedded apps may import the kernel's design module, `Astral.Kernel 1.0`, and
+   read theme tokens through the injected `ThemePort`; kernel internals stay
    private. `kernelApi` has a level, a floor, and a deprecation window (§8.5).
 5. **Local-first.** Any app installs from a file, offline. Catalogs are indexes,
    not a requirement.
@@ -100,8 +102,11 @@ tree. The kernel boundary is the prerequisite.
    wiki.
 7. **Removal is safe.** Removing or breaking an app never breaks the shell; a
    crashed hosted app is just a closed window.
-8. **No native code in community packages.** No `.so`, no qmldir `plugin`
-   entries. The verifier rejects them.
+8. **No native code in QML packages.** A QML/JS app may not ship `.so` files or
+   qmldir `plugin` entries. A package that declares `runtime: native` is a
+   separate, explicitly sandboxed case: its executable and libraries are
+   allowed, but it never loads into the shell and gets no home or network by
+   default.
 9. **Versions are owned, not decorative.** Every app owns its version,
    preinstalled ones included, and must satisfy the compatibility window of the
    shell that loads it (§8.5).
@@ -116,6 +121,8 @@ Additions to `CONTEXT.md`:
 - **Official app** — built and signed by the Astral project; may run embedded.
 - **Hosted app** — an app that runs in its own sandboxed process with
   `Astral.AppKit` and a broker connection.
+- **Native app** — a hosted app whose `runtime` is `native`; its `entry.root` is
+  an executable run under the same `bwrap` sandbox instead of `quickshell`.
 - **Embedded app** — an official app loaded into the shell's QML tree.
 - **AppKit** — the public, stable QML module for app authors.
 - **Broker** — the daemon endpoint that mediates permissions for hosted apps.
@@ -145,18 +152,18 @@ app owns ordinary compositor windows.
 | :--- | :--- | :--- |
 | A1 | Unit of modularity | Apps with a manifest; kernel + official apps + community apps share one contract. |
 | A2 | Shell composition | Kernel `AppHost` loads **embedded** apps from the registry; hosted apps are launched as their own process. |
-| A3 | QML boundary | `Astral.Kernel` (private) and `Astral.AppKit` (public); apps never import kernel internals. |
+| A3 | QML boundary | `Astral.Kernel` (official embedded apps) and `Astral.AppKit` (public SDK); community apps never see kernel internals. |
 | A4 | DDD per app | `domain/` (pure), `application/` (use cases), `infrastructure/` (adapters), `presentation/` (views), `interfaces/` (entry points). |
 | A5 | Trust model | Official = signed and may run embedded; verified/community = hosted and sandboxed. |
 | A6 | Community entry points | Standalone `surface` (toplevel / layer-shell) and `service` only. No tabs, settings pages, or shell IPC. |
 | A7 | Sandbox | `bubblewrap` + `xdg-dbus-proxy`, no `$HOME`, no network by default, broker-only capability access. |
-| A8 | Package format | `.astralapp` = tar.zst + `manifest.json` + detached minisign signature; no native plugins. |
+| A8 | Package format | `.astralapp` = tar.zst + `manifest.json` + detached minisign signature. QML/JS packages carry no native plugins; `runtime: native` packages are binary-safe and carry their executable/libraries. |
 | A9 | Install sources | Catalog id, local file, HTTPS URL, or `--git` dev link. |
 | A10 | Distribution | Preinstalled official apps (baseline in the core package, updated from the catalog) + store official apps + community catalog. |
 | A11 | App settings | App-owned namespace/file (`apps.<id>` for embedded, app config dir for hosted), schema in the manifest. |
 | A12 | Compatibility | `kernelApi` level with an `APP_API_FLOOR`; install refuses anything outside the window with a typed reason and offers a platform update when the app is newer; a platform move is reconciled per A29, never crashed on. |
 | A13 | Rust split | One crate now; context-first modules; optional crate split later. |
-| A14 | Third-party apps | **Supported.** QML/JS only, sandboxed, permissioned, signed by the author and optionally reviewed by a catalog. |
+| A14 | Third-party apps | **Supported.** QML/JS, or an explicitly declared `runtime: native` executable. Both are sandboxed, permissioned, signed by the author and optionally reviewed by a catalog; native never loads into the shell. |
 | A15 | Catalog policy | Official catalog compiled in; community catalog is a signed index URL the user can add. |
 | A16 | SDK | `astral app new/dev/test/lint/pack/install` + docs + example app; no repo checkout required. |
 | A17 | CLI alias | Install `astral` as an alias of `astral-plasma` for the developer-facing commands. |
@@ -380,8 +387,14 @@ The invariants:
 ### 7.4 Threat model — what this does and does not stop
 
 **Stops**: reading the user's home, other apps' data, secrets; network access
-without consent; talking to arbitrary session-bus services; loading native
-plugins; replacing kernel files; surviving uninstall.
+without consent; talking to arbitrary session-bus services; loading QML plugins
+or native libraries into the shell; replacing kernel files; surviving uninstall.
+A `runtime: native` executable runs as its own bwrap process, not in the shell.
+Installing or enabling one writes `$XDG_DATA_HOME/applications/astral-<id>.desktop`
+whose `Exec` is `<daemon> app launch <id>`; disabling or removing it deletes that
+entry. The launcher and dock therefore find native apps through the same desktop
+entry path as every other application, while launch still goes through the
+sandboxed app-launch path.
 
 **Does not stop**: a malicious app drawing a deceptive window (it is its own
 window), CPU/GPU exhaustion (resource limits are a later hardening step), or
@@ -389,6 +402,26 @@ abuse of a permission the user granted (the broker can rate-limit and audit,
 but a granted capability is usable).
 
 This is stated in the install UI so consent is honest.
+
+**Executed boundary test**: `daemon/tests/test_sandbox_boundary.rs` runs the
+launcher's real `bwrap` plan with a Python probe and asserts that `/etc/passwd`,
+a host marker file, the host home and keyring, the models socket/token, and a
+host TCP listener are all unreachable. It also asserts that
+`/sdk/Astral/AppKit` and the broker socket *are* present while
+`/sdk/Astral/Kernel` is not, even when the manifest declares `network`,
+`files.read`/`files.write`, and `secrets` asks. `domain::broker` has no
+`models.*`, `files.*`, or `secrets.*` method, so those requests are
+`unsupported` rather than forwarded.
+
+**Hosted install/launch probe**: a community fixture (`io.github.astral.sandboxprobe`)
+was packed, installed with `astral app install`, and launched through
+`astral app launch` into the real per-launch broker. Its QML called
+`Qt.createQmlObject("import Astral.Kernel …")`; the runtime refused with
+`module "Astral.Kernel" is not installed`, and broker calls to `models.tts`,
+`files.read`, and `secrets.read` returned `unsupported`. The broker audit
+recorded all three refusals, and the live window showed
+`Kernel import: BLOCKED`, `models.tts: unsupported`, `files.read: unsupported`,
+and `secrets.read: unsupported`.
 
 ### 7.5 Broker protocol
 
@@ -458,13 +491,17 @@ io.github.alice.clock-0.1.0.astralapp   (tar.zst)
 └── manifest.json.minisig                (detached, signs manifest + payload digest)
 ```
 
-A hosted payload root must contain `shell.qml`, because the launcher starts it
-with `quickshell -p <payload>`. Embedded official apps have no `shell.qml`; their
-`entry.surface` is a component the host instantiates.
+A QML hosted payload root must contain `shell.qml`, because the launcher starts it
+with `quickshell -p <payload>`. A `runtime: native` payload root is the
+executable named by `entry.root`; it is launched directly inside the same
+sandbox. Embedded official apps have no `shell.qml`; their `entry.surface` is a
+component the host instantiates.
 
 Rules: HTTPS only for remote installs; size cap; SHA-256 verified before
 extract; signature verified before activation; reject absolute paths, `..`,
-symlinks escaping the payload, native plugins, and oversized payloads.
+symlinks escaping the payload, and oversized payloads. QML/JS packages reject
+native libraries; `runtime: native` packages allow them and install the entry
+executable with mode `0755`.
 
 ### 8.3 Settings and lifecycle
 
@@ -947,11 +984,18 @@ Commands:
 
 ```bash
 make test                      # rust + kernel/contract QML + every app suite + boundary
-make test-app APP=media        # one app
-make test-apps                 # all official app suites
-make app-run APP=media         # embedded minimal host
-make platform-e2e              # fixture app through the full lifecycle
+make test-app APP=media        # one app's manifest-declared QML suites
+make test-apps                 # every app in modules/Astral/Apps/index.json
+make app-run APP=media         # embedded minimal host window
+make platform-e2e              # hello fixture: pack → install → list → launch plan → remove
 ```
+
+`test-app` reads the app's `testSuites`, resolves them from the app's `tests/`
+or the repository `tests/`, and runs them offscreen through
+`tests/run_qml_tests.sh`. `app-run` generates a temporary `AppHost` shell, mounts
+the app in a real `FloatingWindow`, and leaves it open. `platform-e2e` uses a
+throwaway `XDG_DATA_HOME` and a dummy Wayland socket so it can prove the install
+and sandbox-plan lifecycle without touching the live desktop.
 
 Every phase also needs AGENTS §7 proof: screenshots of affected surfaces with
 real content, plus a full-shell capture after install/remove.
@@ -986,9 +1030,9 @@ baseline recorded.
 ### P1 — Kernel extraction, no behavior change (L) — **landed**
 
 - Move `theme/`, `components/`, kernel `config/`, kernel `services/` under
-  `modules/Astral/Kernel/`; rewrite every path reference; **`qmldir` deferred to
-  P2** (see the finding below). Done: 217 files rewritten, 474 path references,
-  0 behaviour change.
+  `modules/Astral/Kernel/`; rewrite every path reference; the `qmldir` was
+  deferred to P2 (see the finding below) and **landed on 2026-11-29**. Done: 217
+  files rewritten, 474 path references, 0 behaviour change.
 - **Mechanism proven before the move** (scratch module, 80 kernel files, 74
   relative imports collapsed into one `import Astral.Kernel 1.0`, `qmldir`
   generated): `Theme`/`Colors` singletons and `CornerFillet` resolve through the
@@ -1007,6 +1051,51 @@ baseline recorded.
   (semantics preserved); the module URI lands in P2 where the shell
   (`quickshell`, which has the plugin built in) owns `QML_IMPORT_PATH`, and the
   kernel's Quickshell-dependent singletons can be split behind ports first.
+
+**Module update (2026-11-29)**: `modules/Astral/Kernel/qmldir` now exists
+(generated by `scripts/gen_qmldir.py --check`) and exports the design components
+and motion primitives under `Astral.Kernel`. Kernel singletons (Theme, Colors,
+Config, services, Host) are deliberately excluded: a qmldir eagerly compiles its
+singleton entries, and the offscreen runner has no Quickshell plugin, so
+including them fails every suite that loads an app. Theme tokens cross the
+boundary through the injected `ThemePort` (`theme` + `colors`); the Overview,
+Dashboard (via `appHost.design`), Downloads (app + settings panel), Media,
+Performance, Workspaces, the Assistant (window, drawer and components through
+`AssistantContext`), the Launcher, Ai and Skills read only the port. Every bundled
+app now uses `ThemePort` and imports primitives from `Astral.Kernel 1.0`. The
+module registers pure-Qt `tokens/Theme` and `tokens/Colors` shims backed by
+`KernelTokens`, which the shell fills from the live singletons; that removes the
+"module-loaded primitive resolves Theme as an uninstantiated type" failure without
+pulling the Quickshell-dependent real singletons into the module. A second port,
+`KernelSettings`, mirrors the settings values Theme, Colors, ThemeRegistry and the
+kernel components need, so the design layer no longer imports `Kernel/config` or
+its Quickshell persistence. `Config` is now pure Qt: the shell-side
+`ConfigPersistence` adapter owns the two settings files, the daemon write,
+env-derived startup visibility, icon lookup, systemd/desktop probes and avatar
+import/forget, and fills `Config` through delegating functions. The first service
+port is landed too: `WeatherPort` (pure Qt) is filled by the shell from
+`WeatherService` and injected through `AppHost`; the dashboard reads it instead of
+importing the service. `WindowPort` does the same for window/taskbar/tray data and
+actions: the shell fills it from `WindowService`, and the dock, frame, context
+menus, popouts, preview surfaces and the performance app read it. `MediaPort` is
+now a singleton too, filled from `MprisMedia` and `AudioVisualizer`; apps receive it
+by injection and the cover/oscilloscope components read it instead of importing
+`MprisMedia`. `MetricsPort` is a singleton too, filled from `SystemService` with the
+full telemetry model and sampling lifecycle; the performance tab reads it and the
+dock popout gets its uptime from it. `DownloadPort` is the transfer singleton:
+filled from `DownloadService`, it backs the downloads app/window, the settings
+pages and the shell's progress summary, and relays finish/fail signals for the
+notification flash. `AiPort` is the quota/account singleton: filled from
+`AiTokenService`, it backs the AI tab, the dock pill/popout, the launcher and the
+settings page. `AssistantPort` exposes the assistant chat/session/voice/harness
+model and dispatches its operations to the live `AssistantService`; the copilot
+window, drawer, components and the AI/Voice settings pages read it. `AudioPort`
+carries output volume/mute and the visualiser's ground-truth spectrum; the volume
+surfaces, media tab and all six visualiser components read it. The remaining
+kernel services (network/clock and the tray/desktop facades) still need the same
+treatment. The
+module is verified live under `quickshell`; the suites pin the qmldir and the
+port contract structurally.
 
 **P1 result**: `make test` green — 153 QML suites, 988 Rust tests. Live proof on
 the running session: zero load errors, dock + dashboard (7 tabs, weather,
@@ -1089,26 +1178,23 @@ the root keeps `ShellState`/`SessionPort`/`IntentBus` and the host.
 | windows | `WindowService.windows` | `session.windows` (injected port) |
 | thumbnails | `WindowService.overviewThumbnails` | `session.overviewThumbnails` |
 | activate / close / launch | `WindowService.*` | `session.*` |
-| close, launcher, exit | `Config.*` | `intents.request(...)` |
+| close, launcher, exit | `Config.*` | `surfaces.request(...)` (broker) → `IntentBus` |
 
-Verified live: the surface opens on `overview toggle`, and with a window in the
-port it renders a card (`Probe Window` in the grid). Its grid is empty on this dev
-box because the shell's own `WindowService` is empty without a claimed session —
-the same data the pre-migration surface read, so no behaviour is lost. Four suites
-that pinned the old hops were moved to the new ones rather than re-pinned to a path.
+Verified live: with five real windows open the surface renders five cards with
+their live thumbnails (Lutris, OpenCode, NetEase Cloud Music, Steam, Dolphin) and
+`5 Active`; with none it shows the empty invitation. The grid is fed by the port,
+so an empty grid means the session has no windows, not that the app cannot see
+them. The earlier probe-window check only proved the binding; this pass proved the
+data. Four suites that pinned the old hops were moved to the new ones rather than
+re-pinned to a path, and the wiring suite now fails if the app reads
+`WindowService` directly again.
 
-Still open in P2 — with the remaining blocker named precisely:
-
-- **The port layer, before any migration.** Two attempts to move the overview
-  through the host proved that *every* kernel singleton is per-instance for a
-  Loader-loaded component: `Config` first (C.9), then `WindowService` — the
-  migrated surface opened with an empty preview grid because its `WindowService`
-  had no windows (C.10). So an embedded app cannot read window state through an
-  import either; it needs a **session port** (windows, thumbnails, activation)
-  injected the way `ShellState` is. That is P4 work, not wiring.
-- `SurfaceBroker` for cross-app intents, and then `overview` and the rest.
-- The `Astral.Kernel 1.0` module URI (needs the Quickshell-dependent singletons
-  split behind ports first — Appendix C.6).
+P2 is closed for the surfaces it named: `SessionPort`, `MediaPort`,
+`WorkspacesPort`, `SurfaceBroker`, and `IntentBus` are landed; the Overview is an
+`org.astralplasma.overview` app loaded and mounted through `AppHost`, and its
+close/navigation actions travel through the broker. The remaining modularization
+item is the `Astral.Kernel 1.0` module URI, which needs the Quickshell-dependent
+singletons split behind ports first (Appendix C.6).
 
 Original scope:
 
@@ -1259,7 +1345,7 @@ the daemon must not own), and re-migrating `overview`.
 installed locally; the downloads install→use→disable→remove cycle is proven
 live; existing downloads tests moved and green.
 
-### P4 — Migrate official apps (L, per app) — **landed for 8 of 11** (settings editor, dock and overview stay shell surfaces: C.23, A31)
+### P4 — Migrate official apps (L, per app) — **landed — 10 bundled apps** (settings editor and dock stay shell surfaces: C.23, A31)
 
 1. `media`, `performance`, `workspaces`;
 2. `dashboard` (tabs from registry);
@@ -1272,7 +1358,7 @@ Definition of done per app: manifest with its own `version`, `kernelApi`, and
 install/enable/disable/remove; live proof; no edit to `shell.qml`.
 
 **Gate**: `shell.qml` names no feature; old directories deleted; every app has a
-suite and a version; `astral app list` shows eleven independently versioned
+suite and a version; `astral app list` shows ten independently versioned
 preinstalled apps.
 
 ### P5 — Packages, catalogs, install UX (M) — **landed** (C.28, C.30)
@@ -1313,7 +1399,8 @@ package is refused with the sandbox reason.
 **Gate**: community fixture app cannot read `$HOME`, open the network without
 `network`, import `Astral.Kernel`, reach host files from native code (C.27), or call an
 undeclared method; granting a permission makes exactly that operation work; a DBus name
-nobody consented to is refused by the proxy (C.26); crash leaves the shell running.
+nobody consented to is refused by the proxy (C.26); a native fixture runs under bwrap and
+cannot read `$HOME` or open the network without consent; crash leaves the shell running.
 
 ### P7 — Platform hardening (M) — **landed**
 
@@ -1347,7 +1434,7 @@ the platform glossary in `CONTEXT.md`, and [`ARCHITECTURE.md`](ARCHITECTURE.md).
 | :--- | :--- |
 | Kernel extraction breaks 152 suites (source-path XHR reads) | Dedicated codemod commit; linter fails on stale paths; screenshot diff gate. |
 | `Config` coupling is deeper than expected | Appendix A triage; no new app keys in `Config`; app namespaces from P2. |
-| Community QML is malware | Sandbox + permissions + no native plugins + consent; threat model stated honestly. |
+| Community app is malware | Sandbox + permissions + consent; QML cannot load native plugins, and a native executable runs only in its own bwrap process. |
 | Sandbox breaks legitimate apps | Tiered permissions, diagnostics, `app dev` uses the same sandbox; allowlisted mounts documented. |
 | Cross-process embedding expectations | Entry-point matrix (§8.4) is explicit; tabs/pages are official-only. |
 | App update silently gains power | Permission-diff consent; publisher key change requires re-consent. |
@@ -1603,10 +1690,15 @@ It did not work, and the failure is the useful part:
 | `IPC overview toggle` → `was false` / `now true` | the shell's handler and `Config` work |
 | The app's own per-tick log stayed `Config.overviewVisible=false` | **the app has a different `Config` singleton instance** |
 
-A component loaded through a `Loader` gets its own singleton instance for a
-directory import, so a migrated surface silently reads stale settings. Nothing
-about that is fixable with a relative path: it needs the shell to *pass* state
-(IntentBus) and the app to read settings through a port.
+**Correction (2026-11-29).** The "different `Config` instance" diagnosis was
+wrong. Re-probed with the Overview actually loaded through `AppHost` (a declared
+`Component`): the surface logged both `Config.themePreset` and the injected
+`shellState.themePreset`; IPC `theme setPreset nord` moved **both** logs from
+`catppuccin` to `nord`. The import and the shell share one engine and one
+singleton. The stale `false` in this attempt was a timing/context artefact, not
+duplication. State still travels through `ShellState`/`IntentBus` because that is
+the app contract (and the boundary linter can enforce it), not because an import
+would be a different object.
 
 Reverted: `shell.qml`, the surface, and the three suites it touched are back to
 their committed state; `modules/Astral/Apps/` and the index generator were
@@ -1625,22 +1717,25 @@ injected state.
 | :--- | :--- |
 | `AppHost.activate(...)` → `app loaded`, zero load errors | the module, registry, manifest and injection all work |
 | `overview tick: state=true visible=false` → after `overview toggle` the surface opens | the injected state is the live instance (the C.9 bug is gone) |
-| The surface renders with an **empty preview grid** ("No windows") | its `WindowService` — imported from `Kernel/services` — is a different instance with no windows |
+| The surface renders with an **empty preview grid** ("No windows") | at the time, `WindowService.windows` itself was empty; a re-probe (below) shows the imported singleton is the shell's instance, so this was not evidence of duplication |
 
-That is the same defect one layer down: **every kernel singleton is per-instance
-for a Loader-loaded component**, so a session port has to be injected too, exactly
-like `ShellState`. A window list is not a setting; it is a data model with signals,
-so the port is a real object (`windows`, `refreshThumbnails()`, `activate(id)`), not
-a value.
+**Correction (2026-11-29).** "Every kernel singleton is per-instance" is false.
+A probe on the migrated surface logged `WindowService.windows.length` next to
+`session.windows.length` while windows opened and closed: both read `5`, then `6`.
+The same probe moved `Config.themePreset` in both the import and the injected
+state. The port is still the right boundary — a surface should not import the
+kernel's services, and a port makes standalone tests possible — but it is a
+contract decision, not a fix for a duplicate singleton.
 
 Reverted again: the surface is back under `shell/`, driven by `Config` and the
 shell's own `WindowService`. Kept: the intent bus, the read model, injection,
 `eager`, the module `qmldir`, the `QML_IMPORT_PATH` plumbing in `run.sh`, and the
 boundary linter wired into `make test`.
 
-Conclusion: the app platform's remaining blocker is the **port layer** (§6.3, §9.5),
-not the host. Migrating an embedded app means first exposing what it reads — windows
-today, media and downloads next — as injected ports.
+Conclusion: the host worked; the blocker was the **port layer** (§6.3, §9.5). That
+layer is now landed — `SessionPort`, `MediaPort`, and `WorkspacesPort` — and the
+Overview reads windows, thumbnails, and activation through it. Migrating any further
+embedded app means exposing what it reads as a port, not importing a singleton.
 
 ### C.11 Overview migration (third attempt, successful)
 
@@ -1651,7 +1746,7 @@ today, media and downloads next — as injected ports.
 | Injected windows reach the UI | **Pass** — a probe window renders as a card in the grid |
 | `shell.qml` names no feature | **Pass** — asserted by `test_apps_bundled::shell_qml_names_no_feature` |
 | The app imports no kernel singleton | **Pass** — `check_app_boundaries.py`: 0 `Config.`/`WindowService.` uses |
-| Window grid is populated on a dev box | **No** — the shell's own `WindowService.windows` is empty without a claimed session; identical data before and after the migration |
+| Window grid is populated live | **Pass** — a claimed session rendered 5 real windows (Lutris, OpenCode, NetEase Cloud Music, Steam, Dolphin) with live thumbnails; the grid reads `SessionPort.windows`, so a session without windows stays legitimately empty |
 
 Two things this migration cost, both now encoded:
 

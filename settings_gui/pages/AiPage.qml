@@ -6,6 +6,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../controls"
 import QtQuick
 import QtQuick.Layouts
+import Astral.Kernel.Host 1.0
 
 /**
  * Page root is a plain Item, not the ColumnLayout.
@@ -27,10 +28,7 @@ ColumnLayout {
     property string testDockPillMode: "dynamic"
     property real testWarningThreshold: 80
     property real testCriticalThreshold: 95
-    property int testPollInterval: 5
-    property bool testGeminiMonthlyEnabled: true
-    property real testGeminiMonthlyRemainingPercent: 85
-    property int testGeminiMonthlyResetDay: 1
+    property int testPollInterval: 15
     property var testProviders: null
     property bool testIsAuthenticating: false
     property string testAuthenticatingEmail: ""
@@ -47,11 +45,11 @@ ColumnLayout {
     property int testUpdatePackagesRequests: 0
     property int testRefreshCatalogsRequests: 0
     property int testCopyCommandRequests: 0
-    readonly property string harnessVersion: testMode ? testHarnessVersion : ((typeof AssistantService !== "undefined" && AssistantService) ? AssistantService.harnessVersion : "")
-    readonly property bool harnessInstalled: testMode ? testHarnessInstalled : ((typeof AssistantService !== "undefined" && AssistantService) ? AssistantService.harnessInstalled : false)
-    readonly property string harnessUpdateState: testMode ? testHarnessUpdateState : ((typeof AssistantService !== "undefined" && AssistantService) ? AssistantService.harnessUpdateState : "idle")
-    readonly property string harnessUpdateMessage: testMode ? testHarnessUpdateMessage : ((typeof AssistantService !== "undefined" && AssistantService) ? AssistantService.harnessUpdateMessage : "")
-    readonly property string harnessUpdateDetail: testMode ? testHarnessUpdateDetail : ((typeof AssistantService !== "undefined" && AssistantService) ? AssistantService.harnessUpdateDetail : "")
+    readonly property string harnessVersion: testMode ? testHarnessVersion : ((typeof AssistantPort !== "undefined" && AssistantPort) ? AssistantPort.harnessVersion : "")
+    readonly property bool harnessInstalled: testMode ? testHarnessInstalled : ((typeof AssistantPort !== "undefined" && AssistantPort) ? AssistantPort.harnessInstalled : false)
+    readonly property string harnessUpdateState: testMode ? testHarnessUpdateState : ((typeof AssistantPort !== "undefined" && AssistantPort) ? AssistantPort.harnessUpdateState : "idle")
+    readonly property string harnessUpdateMessage: testMode ? testHarnessUpdateMessage : ((typeof AssistantPort !== "undefined" && AssistantPort) ? AssistantPort.harnessUpdateMessage : "")
+    readonly property string harnessUpdateDetail: testMode ? testHarnessUpdateDetail : ((typeof AssistantPort !== "undefined" && AssistantPort) ? AssistantPort.harnessUpdateDetail : "")
     readonly property bool harnessUpdating: root.harnessUpdateState === "running"
     readonly property string harnessStatusText: root.harnessInstalled ? (root.harnessVersion !== "" ? ("pi " + root.harnessVersion + " installed") : "pi installed") : "pi is not installed"
     readonly property string harnessInstallCommand: "npm install -g @earendil-works/pi-coding-agent"
@@ -69,9 +67,9 @@ ColumnLayout {
     property var testSkillLocations: []
     property int testInstallSkillRequests: 0
     property int testUninstallSkillRequests: 0
-    readonly property bool skillInstalled: testMode ? testSkillInstalled : ((typeof AiTokenService !== "undefined" && AiTokenService) ? AiTokenService.skillInstalled : false)
-    readonly property var skillLocations: testMode ? testSkillLocations : ((typeof AiTokenService !== "undefined" && AiTokenService) ? AiTokenService.skillLocations : [])
-    readonly property bool skillOperating: testMode ? false : ((typeof AiTokenService !== "undefined" && AiTokenService) ? AiTokenService.skillOperating : false)
+    readonly property bool skillInstalled: testMode ? testSkillInstalled : ((typeof AiPort !== "undefined" && AiTokenService) ? AiPort.skillInstalled : false)
+    readonly property var skillLocations: testMode ? testSkillLocations : ((typeof AiPort !== "undefined" && AiTokenService) ? AiPort.skillLocations : [])
+    readonly property bool skillOperating: testMode ? false : ((typeof AiPort !== "undefined" && AiTokenService) ? AiPort.skillOperating : false)
     readonly property string skillStatusText: root.skillInstalled ? "astral-desktop-tools installed" : "astral-desktop-tools is not installed"
     property alias skillsSetupGroupItem: skillsSetupGroup
     property alias skillStatusItem: skillStatus
@@ -79,8 +77,8 @@ ColumnLayout {
     property alias installSkillButtonItem: installSkillButton
     property alias reinstallSkillButtonItem: reinstallSkillButton
     property alias uninstallSkillButtonItem: uninstallSkillButton
-    readonly property bool isAuthenticating: testMode ? testIsAuthenticating : ((typeof AiTokenService !== "undefined") ? AiTokenService.isAuthenticating : false)
-    readonly property string authenticatingEmail: testMode ? testAuthenticatingEmail : ((typeof AiTokenService !== "undefined") ? AiTokenService.authenticatingEmail : "")
+    readonly property bool isAuthenticating: testMode ? testIsAuthenticating : ((typeof AiPort !== "undefined") ? AiPort.isAuthenticating : false)
+    readonly property string authenticatingEmail: testMode ? testAuthenticatingEmail : ((typeof AiPort !== "undefined") ? AiPort.authenticatingEmail : "")
     property var testAccountSwitchRequests: []
     property var testAccountAddRequests: []
     property var testAccountRemoveRequests: []
@@ -91,7 +89,7 @@ ColumnLayout {
         "id": "gemini",
         "name": "Google Gemini (Antigravity)",
         "authType": "oauth",
-        "hint": "Sign in with Google OAuth in your browser, or add a Gemini API key."
+        "hint": "Sign in through the official Antigravity CLI, or add a Gemini API key/token."
     }, {
         "id": "opencode-go",
         "name": "OpenCode Go",
@@ -139,16 +137,13 @@ ColumnLayout {
     readonly property string dockPillMode: testMode ? testDockPillMode : ((typeof Config !== "undefined") ? Config.aiDockPillMode : "dynamic")
     readonly property real warningThreshold: testMode ? testWarningThreshold : ((typeof Config !== "undefined") ? Config.aiWarningThreshold : 80)
     readonly property real criticalThreshold: testMode ? testCriticalThreshold : ((typeof Config !== "undefined") ? Config.aiCriticalThreshold : 95)
-    readonly property int pollInterval: testMode ? testPollInterval : ((typeof Config !== "undefined") ? Config.aiPollIntervalMinutes : 5)
-    readonly property bool geminiMonthlyEnabled: testMode ? testGeminiMonthlyEnabled : ((typeof Config !== "undefined" && Config.aiGeminiMonthlyEnabled !== undefined) ? Config.aiGeminiMonthlyEnabled : true)
-    readonly property real geminiMonthlyRemainingPercent: testMode ? testGeminiMonthlyRemainingPercent : ((typeof Config !== "undefined" && Config.aiGeminiMonthlyRemainingPercent !== undefined) ? Config.aiGeminiMonthlyRemainingPercent : 85)
-    readonly property int geminiMonthlyResetDay: testMode ? testGeminiMonthlyResetDay : ((typeof Config !== "undefined" && Config.aiGeminiMonthlyResetDay !== undefined) ? Config.aiGeminiMonthlyResetDay : 1)
+    readonly property int pollInterval: testMode ? testPollInterval : ((typeof Config !== "undefined") ? Config.aiPollIntervalMinutes : 15)
     readonly property var providersList: {
         if (testMode && testProviders !== null)
             return testProviders;
 
-        if (typeof AiTokenService !== "undefined" && AiTokenService.providers)
-            return AiTokenService.providers;
+        if (typeof AiPort !== "undefined" && AiPort.providers)
+            return AiPort.providers;
 
         return [];
     }
@@ -162,7 +157,7 @@ ColumnLayout {
     /// available, else the configured default. Never "undefined" - a status line
     /// that prints a JavaScript artefact is a bug.
     readonly property string activeModelName: {
-        const fromService = (typeof AssistantService !== "undefined" && AssistantService && AssistantService.selectedModelId) ? String(AssistantService.selectedModelId) : "";
+        const fromService = (typeof AssistantPort !== "undefined" && AssistantPort && AssistantPort.selectedModelId) ? String(AssistantPort.selectedModelId) : "";
         if (fromService !== "")
             return fromService;
 
@@ -277,8 +272,8 @@ ColumnLayout {
             testUpdatePiRequests += 1;
             return ;
         }
-        if (typeof AssistantService !== "undefined" && AssistantService)
-            AssistantService.updatePi();
+        if (typeof AssistantPort !== "undefined" && AssistantPort)
+            AssistantPort.updatePi();
 
     }
 
@@ -287,8 +282,8 @@ ColumnLayout {
             testUpdatePackagesRequests += 1;
             return ;
         }
-        if (typeof AssistantService !== "undefined" && AssistantService)
-            AssistantService.updatePiPackages();
+        if (typeof AssistantPort !== "undefined" && AssistantPort)
+            AssistantPort.updatePiPackages();
 
     }
 
@@ -297,8 +292,8 @@ ColumnLayout {
             testRefreshCatalogsRequests += 1;
             return ;
         }
-        if (typeof AssistantService !== "undefined" && AssistantService)
-            AssistantService.refreshPiModelCatalogs();
+        if (typeof AssistantPort !== "undefined" && AssistantPort)
+            AssistantPort.refreshPiModelCatalogs();
 
     }
 
@@ -307,8 +302,8 @@ ColumnLayout {
             testCopyCommandRequests += 1;
             return ;
         }
-        if (typeof AssistantService !== "undefined" && AssistantService)
-            AssistantService.copyToClipboard(root.harnessInstallCommand);
+        if (typeof AssistantPort !== "undefined" && AssistantPort)
+            AssistantPort.copyToClipboard(root.harnessInstallCommand);
 
     }
 
@@ -317,8 +312,8 @@ ColumnLayout {
             testInstallSkillRequests += 1;
             return ;
         }
-        if (typeof AiTokenService !== "undefined" && AiTokenService)
-            AiTokenService.installSkill("astral-desktop-tools");
+        if (typeof AiPort !== "undefined" && AiTokenService)
+            AiPort.installSkill("astral-desktop-tools");
 
     }
 
@@ -327,8 +322,8 @@ ColumnLayout {
             testUninstallSkillRequests += 1;
             return ;
         }
-        if (typeof AiTokenService !== "undefined" && AiTokenService)
-            AiTokenService.uninstallSkill("astral-desktop-tools");
+        if (typeof AiPort !== "undefined" && AiTokenService)
+            AiPort.uninstallSkill("astral-desktop-tools");
 
     }
 
@@ -342,8 +337,8 @@ ColumnLayout {
             root.testAuthenticatingEmail = cleanHint;
             return ;
         }
-        if (!root.isAuthenticating && typeof AiTokenService !== "undefined")
-            AiTokenService.loginGemini(cleanHint);
+        if (!root.isAuthenticating && typeof AiPort !== "undefined")
+            AiPort.loginGemini(cleanHint);
 
     }
 
@@ -360,8 +355,8 @@ ColumnLayout {
             root.testAccountSwitchRequests = next;
             return ;
         }
-        if (!root.isAuthenticating && typeof AiTokenService !== "undefined")
-            AiTokenService.switchAccount(providerId, targetIdOrEmail);
+        if (!root.isAuthenticating && typeof AiPort !== "undefined")
+            AiPort.switchAccount(providerId, targetIdOrEmail);
 
     }
 
@@ -381,8 +376,8 @@ ColumnLayout {
             root.testAccountAddRequests = next;
             return ;
         }
-        if (typeof AiTokenService !== "undefined")
-            AiTokenService.addAccount(providerId, cleanCred, cleanLabel);
+        if (typeof AiPort !== "undefined")
+            AiPort.addAccount(providerId, cleanCred, cleanLabel);
 
     }
 
@@ -399,8 +394,8 @@ ColumnLayout {
             root.testAccountRemoveRequests = next;
             return ;
         }
-        if (!root.isAuthenticating && typeof AiTokenService !== "undefined")
-            AiTokenService.removeAccount(providerId, idOrEmail);
+        if (!root.isAuthenticating && typeof AiPort !== "undefined")
+            AiPort.removeAccount(providerId, idOrEmail);
 
     }
 
@@ -408,8 +403,8 @@ ColumnLayout {
         if (testMode) {
             testIsAuthenticating = false;
             testAuthenticatingEmail = "";
-        } else if (typeof AiTokenService !== "undefined") {
-            AiTokenService.cancelLogin();
+        } else if (typeof AiPort !== "undefined") {
+            AiPort.cancelLogin();
         }
     }
 
@@ -441,27 +436,6 @@ ColumnLayout {
             testPollInterval = mins;
         else if (typeof Config !== "undefined")
             Config.setAiPollInterval(mins);
-    }
-
-    function setGeminiMonthlyEnabled(v) {
-        if (testMode)
-            testGeminiMonthlyEnabled = v;
-        else if (typeof Config !== "undefined")
-            Config.setAiGeminiMonthlyEnabled(v);
-    }
-
-    function setGeminiMonthlyRemainingPercent(p) {
-        if (testMode)
-            testGeminiMonthlyRemainingPercent = p;
-        else if (typeof Config !== "undefined")
-            Config.setAiGeminiMonthlyRemainingPercent(p);
-    }
-
-    function setGeminiMonthlyResetDay(d) {
-        if (testMode)
-            testGeminiMonthlyResetDay = d;
-        else if (typeof Config !== "undefined")
-            Config.setAiGeminiMonthlyResetDay(d);
     }
 
     /// Map a legacy section name onto the Atlas tab that owns it.
@@ -553,7 +527,7 @@ ColumnLayout {
                     }
 
                     Text {
-                        text: root.aiEnabled ? "Auto-discovering OpenCode, Gemini, Mimo & MiniMax" : "AI quota monitoring is disabled"
+                        text: root.aiEnabled ? "Gemini via the official agy CLI; OpenCode, Mimo & MiniMax auto-discovered" : "AI quota monitoring is disabled"
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
                         color: Colors.m3onSurfaceVariant
@@ -645,8 +619,8 @@ ColumnLayout {
                     label: "Rescan All Models"
                     iconText: "refresh"
                     onClicked: {
-                        if (typeof AiTokenService !== "undefined")
-                            AiTokenService.refresh(true);
+                        if (typeof AiPort !== "undefined")
+                            AiPort.refresh(true);
 
                     }
                 }
@@ -759,14 +733,14 @@ ColumnLayout {
 
                     }
 
-                    // Google OAuth quick sign-in row when Gemini is selected
+                    // Official Antigravity CLI sign-in row when Gemini is selected
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         visible: root.selectedAddProviderId === "gemini"
 
                         PillButton {
-                            label: root.isAuthenticating ? "Signing in via Browser…" : "Sign in with Google (OAuth)"
+                            label: root.isAuthenticating ? "Waiting for Antigravity CLI…" : "Sign in via Antigravity CLI"
                             iconText: root.isAuthenticating ? "sync" : "login"
                             variant: "filled"
                             enabled: !root.isAuthenticating
@@ -785,7 +759,11 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            text: "Or enter an API key / token below:"
+                            text: root.isAuthenticating
+                                ? ((typeof AiPort !== "undefined" && AiPort.authStatusMessage)
+                                    ? AiPort.authStatusMessage
+                                    : "Complete sign-in in the Antigravity CLI window, then press Refresh.")
+                                : "The official Antigravity CLI handles sign-in. Complete it there; the shell never performs its own OAuth exchange."
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
                             color: Colors.m3onSurfaceVariant
@@ -793,10 +771,13 @@ ColumnLayout {
 
                     }
 
-                    // Credential & Label Input Row
+                    // Credential & Label Input Row. Gemini credentials belong to
+                    // the official CLI, so this manual path is only for API-key
+                    // providers.
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
+                        visible: root.selectedAddProviderId !== "gemini"
 
                         // Account Label Input
                         Rectangle {
@@ -823,7 +804,7 @@ ColumnLayout {
                                     anchors.fill: parent
                                     verticalAlignment: Text.AlignVCenter
                                     visible: !addLabelInput.text && !addLabelInput.activeFocus
-                                    text: root.selectedAddProviderId === "gemini" ? "Label / Email hint" : "Label (e.g. Work)"
+                                    text: "Label (e.g. Work)"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
                                     color: Colors.m3onSurfaceVariant
@@ -979,7 +960,7 @@ ColumnLayout {
                             state: modelData.is_available === false ? "attention" : "ok"
                             needsAttention: modelData.is_available === false
 
-                            // Configured Accounts Management (All Providers: Gemini OAuth + API Keys / Cookies)
+                            // Configured Accounts Management (Gemini CLI sign-in + API-key/cookie providers)
                             ColumnLayout {
                                 id: accountsContentCol
 
@@ -1010,7 +991,7 @@ ColumnLayout {
                                         Layout.fillWidth: true
                                     }
 
-                                    // Sign In with Google Button (Gemini OAuth)
+                                    // Official Antigravity CLI sign-in button
                                     Rectangle {
                                         visible: providerCardItem.isGeminiProvider
                                         height: 28
@@ -1042,7 +1023,7 @@ ColumnLayout {
                                             }
 
                                             Text {
-                                                text: root.isAuthenticating ? "Signing in..." : "Sign in with Google"
+                                                text: root.isAuthenticating ? "Waiting for CLI..." : "Sign in via Antigravity CLI"
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 12
                                                 font.weight: Font.DemiBold
@@ -1315,7 +1296,7 @@ ColumnLayout {
                                                 }
                                             }
 
-                                            // Column 2: Re-auth / Cancel Button (Gemini OAuth, Uniform 80px width)
+                                            // Column 2: Official-CLI sign-in / Cancel Button (Gemini, Uniform 80px width)
                                             ActionPill {
                                                 readonly property bool isThisAccountAuthenticating: root.isAuthenticating && (root.authenticatingEmail && (root.authenticatingEmail.toLowerCase() === (modelData.identity || "").toLowerCase() || root.authenticatingEmail === modelData.id))
 
@@ -1326,9 +1307,9 @@ ColumnLayout {
                                                 fixedWidth: 80
                                                 fixedHeight: 26
                                                 pill: true
-                                                icon: isThisAccountAuthenticating ? "close" : "vpn_key"
+                                                icon: isThisAccountAuthenticating ? "close" : "terminal"
                                                 iconSize: isThisAccountAuthenticating ? 13 : 12
-                                                text: isThisAccountAuthenticating ? "Cancel" : "Re-auth"
+                                                text: isThisAccountAuthenticating ? "Cancel" : "Sign in"
                                                 variant: isThisAccountAuthenticating ? "danger" : "info"
                                                 fontPixelSize: 11
                                                 fontWeight: Font.DemiBold
@@ -1374,7 +1355,7 @@ ColumnLayout {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: !modelData.accounts || modelData.accounts.length === 0
-                                    text: providerCardItem.isGeminiProvider ? "No accounts stored in Astral Keyring yet. Click 'Sign in with Google' or '+ Add Key' above." : "Using auto-discovered credential. Click '+ Add Key' above to save or switch accounts in Astral Keyring."
+                                    text: providerCardItem.isGeminiProvider ? "No accounts stored in Astral Keyring yet. Click 'Sign in via Antigravity CLI' above." : "Using auto-discovered credential. Click '+ Add Key' above to save or switch accounts in Astral Keyring."
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
                                     color: Colors.m3onSurfaceVariant
@@ -1490,7 +1471,7 @@ ColumnLayout {
                             }]
 
                             delegate: Rectangle {
-                                readonly property bool isSelected: (typeof AssistantService !== "undefined") ? (AssistantService.selectedHarness === modelData.id) : (modelData.id === "pi")
+                                readonly property bool isSelected: (typeof AssistantPort !== "undefined") ? (AssistantPort.selectedHarness === modelData.id) : (modelData.id === "pi")
 
                                 implicitHeight: 36
                                 implicitWidth: harnessTxt.implicitWidth + 24
@@ -1517,8 +1498,8 @@ ColumnLayout {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (typeof AssistantService !== "undefined")
-                                            AssistantService.selectedHarness = modelData.id;
+                                        if (typeof AssistantPort !== "undefined")
+                                            AssistantPort.selectedHarness = modelData.id;
 
                                     }
                                 }
@@ -1549,10 +1530,10 @@ ColumnLayout {
                         spacing: 6
 
                         Repeater {
-                            model: (typeof AssistantService !== "undefined" && AssistantService.availableProviders) ? AssistantService.availableProviders : []
+                            model: (typeof AssistantPort !== "undefined" && AssistantPort.availableProviders) ? AssistantPort.availableProviders : []
 
                             delegate: Rectangle {
-                                readonly property bool isSelected: (typeof AssistantService !== "undefined") ? (AssistantService.selectedProviderId === modelData.id) : (modelData.id === "opencode-go")
+                                readonly property bool isSelected: (typeof AssistantPort !== "undefined") ? (AssistantPort.selectedProviderId === modelData.id) : (modelData.id === "opencode-go")
 
                                 implicitHeight: 32
                                 implicitWidth: provTxt.implicitWidth + 20
@@ -1579,8 +1560,8 @@ ColumnLayout {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (typeof AssistantService !== "undefined")
-                                            AssistantService.selectProvider(modelData.id);
+                                        if (typeof AssistantPort !== "undefined")
+                                            AssistantPort.selectProvider(modelData.id);
 
                                     }
                                 }
@@ -1595,8 +1576,8 @@ ColumnLayout {
 
                 // Model Selection
                 ColumnLayout {
-                    readonly property string currentProv: (typeof AssistantService !== "undefined") ? AssistantService.selectedProviderId : "opencode-go"
-                    readonly property var modelsList: (typeof AssistantService !== "undefined" && typeof AssistantService.getModelsForProvider === "function") ? AssistantService.getModelsForProvider(currentProv) : []
+                    readonly property string currentProv: (typeof AssistantPort !== "undefined") ? AssistantPort.selectedProviderId : "opencode-go"
+                    readonly property var modelsList: (typeof AssistantPort !== "undefined" && typeof AssistantPort.getModelsForProvider === "function") ? AssistantPort.getModelsForProvider(currentProv) : []
 
                     Layout.fillWidth: true
                     spacing: 6
@@ -1617,7 +1598,7 @@ ColumnLayout {
                             model: parent.modelsList
 
                             delegate: Rectangle {
-                                readonly property bool isSelected: (typeof AssistantService !== "undefined") ? (AssistantService.selectedModelId === modelData) : false
+                                readonly property bool isSelected: (typeof AssistantPort !== "undefined") ? (AssistantPort.selectedModelId === modelData) : false
 
                                 implicitHeight: 28
                                 implicitWidth: modelTxt.implicitWidth + 16
@@ -1644,8 +1625,8 @@ ColumnLayout {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (typeof AssistantService !== "undefined")
-                                            AssistantService.selectModel(modelData);
+                                        if (typeof AssistantPort !== "undefined")
+                                            AssistantPort.selectModel(modelData);
 
                                     }
                                 }
@@ -1803,7 +1784,7 @@ ColumnLayout {
                         spacing: 8
 
                         Repeater {
-                            model: [1, 2, 5, 10, 15]
+                            model: [5, 10, 15, 30, 60]
 
                             delegate: Rectangle {
                                 required property int modelData

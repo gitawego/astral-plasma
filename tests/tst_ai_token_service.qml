@@ -34,7 +34,7 @@ Item {
         property string aiDockPillMode: "dynamic"
         property real aiWarningThreshold: 80
         property real aiCriticalThreshold: 95
-        property int aiPollIntervalMinutes: 5
+        property int aiPollIntervalMinutes: 15
 
         property var providers: []
         property real highestUsedPercent: 0.0
@@ -49,8 +49,8 @@ Item {
 
         function startLogin(emailHint) {
             isAuthenticating = true;
-            authenticatingEmail = emailHint || "";
-            authStatusMessage = "Waiting for browser sign-in...";
+            authenticatingEmail = "";
+            authStatusMessage = "Complete sign-in in the Antigravity CLI window, then press Refresh.";
         }
 
         function cancelLogin() {
@@ -228,14 +228,14 @@ Item {
         aiModel.aiDockPillMode = "always";
         assert(aiModel.shouldShowPill === true, "Pill must show when always");
 
-        // 8. Test OAuth authentication and cancelLogin flow
+        // 8. Test official-CLI sign-in state and cancelLogin flow
         assert(!aiModel.isAuthenticating, "Must not be authenticating initially");
         assert(aiModel.authenticatingEmail === "", "authenticatingEmail must be empty initially");
 
         aiModel.startLogin("gitawego@gmail.com");
         assert(aiModel.isAuthenticating === true, "isAuthenticating must be true after startLogin");
-        assert(aiModel.authenticatingEmail === "gitawego@gmail.com", "authenticatingEmail must match emailHint");
-        assert(aiModel.authStatusMessage.indexOf("Waiting") !== -1, "Status message should indicate waiting");
+        assert(aiModel.authenticatingEmail === "", "the CLI chooses the account; the email hint must not select a row");
+        assert(aiModel.authStatusMessage.indexOf("Antigravity CLI") !== -1, "Status message should name the official CLI");
 
         aiModel.cancelLogin();
         assert(aiModel.isAuthenticating === false, "isAuthenticating must be false after cancelLogin");

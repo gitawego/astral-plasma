@@ -227,6 +227,7 @@ astral-plasma/
 Always use `make` commands:
 ```bash
 make test         # MANDATORY: Runs both Rust unit tests and all QML test suites
+make verify       # Release gate: make test + every app manifest suite + platform E2E
 make build        # Compiles release Rust daemon (bin/astral-plasma)
 make test-rust    # Runs Rust unit tests
 make test-qml     # Runs QML offscreen test suites

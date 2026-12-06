@@ -188,13 +188,20 @@ impl Session {
     fn new(shortcuts: ClaimStamp, blur: ClaimStamp, panels: ClaimStamp) -> Self {
         let log = Arc::new(Recorder::default());
         let release = StaleClaimRelease::new(
-            Arc::new(MockPlasma { log: Arc::clone(&log), stamp: panels, restore_fails: false }),
+            Arc::new(MockPlasma {
+                log: Arc::clone(&log),
+                stamp: panels,
+                restore_fails: false,
+            }),
             Arc::new(MockShortcuts {
                 log: Arc::clone(&log),
                 stamp: shortcuts.clone(),
                 restore_fails: false,
             }),
-            Arc::new(MockBlur { log: Arc::clone(&log), stamp: blur }),
+            Arc::new(MockBlur {
+                log: Arc::clone(&log),
+                stamp: blur,
+            }),
         );
         Self { log, release }
     }
@@ -207,11 +214,18 @@ impl Session {
 #[test]
 fn a_claim_from_a_previous_boot_is_handed_back_in_hand_back_order() {
     let _ = running_boot();
-    let session = Session::new(boot(PREVIOUS_BOOT), boot(PREVIOUS_BOOT), boot(PREVIOUS_BOOT));
+    let session = Session::new(
+        boot(PREVIOUS_BOOT),
+        boot(PREVIOUS_BOOT),
+        boot(PREVIOUS_BOOT),
+    );
 
     let released = session.release.release_if_stale();
 
-    assert_eq!(released, vec![HandBack::Shortcuts, HandBack::Blur, HandBack::Panels]);
+    assert_eq!(
+        released,
+        vec![HandBack::Shortcuts, HandBack::Blur, HandBack::Panels]
+    );
     assert_eq!(
         session.log.calls(),
         vec!["shortcuts.restore", "blur.restore", "plasma.restore_config"],
@@ -225,7 +239,10 @@ fn a_claim_this_boot_owns_is_left_completely_alone() {
     let session = Session::new(boot(THIS_BOOT), boot(THIS_BOOT), boot(THIS_BOOT));
 
     assert!(session.release.release_if_stale().is_empty());
-    assert!(session.log.calls().is_empty(), "a live session must not be disturbed");
+    assert!(
+        session.log.calls().is_empty(),
+        "a live session must not be disturbed"
+    );
 }
 
 #[test]
@@ -233,10 +250,20 @@ fn an_emptied_claim_only_hands_back_what_is_actually_held() {
     let _ = running_boot();
     // The state a machine switched off mid-session leaves behind on older
     // builds: an empty panel marker and a journal with no boot stamp at all.
-    let session = Session::new(ClaimStamp::Unstamped, ClaimStamp::Unclaimed, ClaimStamp::Unstamped);
+    let session = Session::new(
+        ClaimStamp::Unstamped,
+        ClaimStamp::Unclaimed,
+        ClaimStamp::Unstamped,
+    );
 
-    assert_eq!(session.release.release_if_stale(), vec![HandBack::Shortcuts, HandBack::Panels]);
-    assert_eq!(session.log.calls(), vec!["shortcuts.restore", "plasma.restore_config"]);
+    assert_eq!(
+        session.release.release_if_stale(),
+        vec![HandBack::Shortcuts, HandBack::Panels]
+    );
+    assert_eq!(
+        session.log.calls(),
+        vec!["shortcuts.restore", "plasma.restore_config"]
+    );
 }
 
 #[test]
@@ -254,7 +281,10 @@ fn a_hand_back_that_fails_does_not_strand_the_other_resources() {
             stamp: boot(PREVIOUS_BOOT),
             restore_fails: true,
         }),
-        Arc::new(MockBlur { log: Arc::clone(&log), stamp: boot(PREVIOUS_BOOT) }),
+        Arc::new(MockBlur {
+            log: Arc::clone(&log),
+            stamp: boot(PREVIOUS_BOOT),
+        }),
     );
 
     // Both restores report failure; the panel hand-back still has to run, or one
@@ -387,7 +417,11 @@ fn a_session_start_repairs_what_a_reboot_left_claimed() {
     std::fs::write(plasma_backup.join("session_active"), "").unwrap();
 
     // ...and KWin's blur snapshot, taken when the shell tuned the compositor.
-    let blur_backup = tmp.path().join("data").join(branding::DATA_DIR).join("blur-backup");
+    let blur_backup = tmp
+        .path()
+        .join("data")
+        .join(branding::DATA_DIR)
+        .join("blur-backup");
     std::fs::create_dir_all(&blur_backup).unwrap();
     std::fs::write(
         blur_backup.join("blur_backup.json"),
@@ -397,7 +431,10 @@ fn a_session_start_repairs_what_a_reboot_left_claimed() {
 
     let released = StaleClaimRelease::for_desktop().release_if_stale();
 
-    assert_eq!(released, vec![HandBack::Shortcuts, HandBack::Blur, HandBack::Panels]);
+    assert_eq!(
+        released,
+        vec![HandBack::Shortcuts, HandBack::Blur, HandBack::Panels]
+    );
 
     // Bare Meta is back on the Plasma launcher: the symptom the user reported.
     let kglobal = std::fs::read_to_string(config.join("kglobalshortcutsrc")).unwrap();
@@ -477,7 +514,11 @@ fn the_blur_snapshot_records_the_boot_that_applied_it() {
     std::fs::write(tmp.path().join("kwinrc"), "[General]\nfoo=bar\n").unwrap();
 
     let adapter = KWinBlurAdapter::new();
-    assert_eq!(adapter.blur_claim(), ClaimStamp::Unclaimed, "nothing is claimed yet");
+    assert_eq!(
+        adapter.blur_claim(),
+        ClaimStamp::Unclaimed,
+        "nothing is claimed yet"
+    );
 
     adapter
         .apply(&astral_plasma::infrastructure::kwin_blur::BlurSettings {

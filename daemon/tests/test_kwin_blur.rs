@@ -60,7 +60,10 @@ fn normalized_preference_is_monotonic_and_bounded() {
             s,
             p
         );
-        assert!(s <= previous, "mapping must be monotonically non-increasing");
+        assert!(
+            s <= previous,
+            "mapping must be monotonically non-increasing"
+        );
         previous = s;
     }
 }
@@ -106,11 +109,20 @@ Rows=2
     let ini = KdeIniFile::parse(&rendered);
 
     assert_eq!(ini.get("Plugins", "blurEnabled"), Some("true".to_string()));
-    assert_eq!(ini.get("Plugins", "kwin4_effect_dimscreenEnabled"), Some("true".to_string()));
+    assert_eq!(
+        ini.get("Plugins", "kwin4_effect_dimscreenEnabled"),
+        Some("true".to_string())
+    );
     assert_eq!(ini.get("Desktops", "Number"), Some("4".to_string()));
     assert_eq!(ini.get("Desktops", "Rows"), Some("2".to_string()));
-    assert_eq!(ini.get("Effect-blur", "BlurStrength"), Some("2".to_string()));
-    assert_eq!(ini.get("Effect-blur", "NoiseStrength"), Some("1".to_string()));
+    assert_eq!(
+        ini.get("Effect-blur", "BlurStrength"),
+        Some("2".to_string())
+    );
+    assert_eq!(
+        ini.get("Effect-blur", "NoiseStrength"),
+        Some("1".to_string())
+    );
 }
 
 #[test]
@@ -129,8 +141,14 @@ fn render_is_idempotent() {
     let twice = KWinBlurAdapter::render_kwinrc(&once, &BlurSettings::default());
     let a = KdeIniFile::parse(&once);
     let b = KdeIniFile::parse(&twice);
-    assert_eq!(a.get("Effect-blur", "BlurStrength"), b.get("Effect-blur", "BlurStrength"));
-    assert_eq!(a.get("Effect-blur", "NoiseStrength"), b.get("Effect-blur", "NoiseStrength"));
+    assert_eq!(
+        a.get("Effect-blur", "BlurStrength"),
+        b.get("Effect-blur", "BlurStrength")
+    );
+    assert_eq!(
+        a.get("Effect-blur", "NoiseStrength"),
+        b.get("Effect-blur", "NoiseStrength")
+    );
 }
 
 // ============================================================================
@@ -171,17 +189,27 @@ fn the_shell_hands_kwins_blur_back() {
     // Phase 1 - the user had tuned blur before the shell touched it.
     std::fs::write(&kwinrc, "[Effect-blur]\nBlurStrength=9\nNoiseStrength=2\n").unwrap();
     adapter
-        .apply(&BlurSettings { strength: 3, noise_strength: 0 })
+        .apply(&BlurSettings {
+            strength: 3,
+            noise_strength: 0,
+        })
         .expect("apply");
     adapter
-        .apply(&BlurSettings { strength: 4, noise_strength: 0 })
+        .apply(&BlurSettings {
+            strength: 4,
+            noise_strength: 0,
+        })
         .expect("the second apply must not overwrite the first snapshot");
     assert!(adapter.restore().expect("restore"));
     let after = std::fs::read_to_string(&kwinrc).unwrap();
-    assert!(after.contains("BlurStrength=9"),
-        "the user's original strength must come back, got:\n{after}");
-    assert!(after.contains("NoiseStrength=2"),
-        "the user's original noise must come back, got:\n{after}");
+    assert!(
+        after.contains("BlurStrength=9"),
+        "the user's original strength must come back, got:\n{after}"
+    );
+    assert!(
+        after.contains("NoiseStrength=2"),
+        "the user's original noise must come back, got:\n{after}"
+    );
 
     // Phase 2 - the shell introduced the override on a clean config.
     let tmp2 = tempfile::tempdir().expect("tempdir");
@@ -190,12 +218,19 @@ fn the_shell_hands_kwins_blur_back() {
     let kwinrc2 = tmp2.path().join("kwinrc");
     std::fs::write(&kwinrc2, "[General]\nfoo=bar\n").unwrap();
     adapter
-        .apply(&BlurSettings { strength: 3, noise_strength: 0 })
+        .apply(&BlurSettings {
+            strength: 3,
+            noise_strength: 0,
+        })
         .expect("apply");
     adapter.restore().expect("restore");
     let after2 = std::fs::read_to_string(&kwinrc2).unwrap();
-    assert!(!after2.contains("BlurStrength"),
-        "a shell-introduced override must be removed, got:\n{after2}");
-    assert!(after2.contains("foo=bar"),
-        "unrelated config must survive, got:\n{after2}");
+    assert!(
+        !after2.contains("BlurStrength"),
+        "a shell-introduced override must be removed, got:\n{after2}"
+    );
+    assert!(
+        after2.contains("foo=bar"),
+        "unrelated config must survive, got:\n{after2}"
+    );
 }

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../Kernel/theme"
-import "../../Kernel/components"
+import Astral.Kernel 1.0
 import "../../../../menus"
 
 // Media app (`manifest.entry.dashboardTab` = "media").
@@ -15,6 +14,12 @@ Item {
     property var media: null
     property var shellState: null
     property var intents: null
+
+    /// Design tokens from the host's ThemePort; empty objects keep bindings
+    /// defined in the offscreen harness before injection.
+    property var design: null
+    readonly property var theme: design && design.theme ? design.theme : ({})
+    readonly property var colors: design && design.colors ? design.colors : ({})
 
     readonly property bool hasPlayer: media !== null && media.hasMedia
     /// Whether this surface is actually on screen. `dashboardVisible` records the *toggle*,
@@ -40,11 +45,11 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.padLarge
-            anchors.rightMargin: Theme.padLarge
-            anchors.topMargin: Theme.padSmall
-            anchors.bottomMargin: Theme.padSmall
-            spacing: Theme.spaceLarge
+            anchors.leftMargin: theme.padLarge
+            anchors.rightMargin: theme.padLarge
+            anchors.topMargin: theme.padSmall
+            anchors.bottomMargin: theme.padSmall
+            spacing: theme.spaceLarge
 
             // Left: Audio Spectrum Visualizer (User-selectable: Radial Halo vs Heatmap Speaker)
             Item {
@@ -55,7 +60,7 @@ Item {
 
                 readonly property string style: root.shellState ? root.shellState.mediaVisualizerStyle : "radial"
                 readonly property bool isSpeakerStyle: style === "speaker" || style === "heatmap"
-                readonly property bool isCyberpunk: (typeof Theme !== "undefined" && Theme.isCyberpunk)
+                readonly property bool isCyberpunk: (typeof Theme !== "undefined" && theme.isCyberpunk)
 
                 // Radial Visualizer (Spectrum halo around circular album art - Cyberpunk or Radial style)
                 RadialCoverVisualiser {
@@ -122,12 +127,12 @@ Item {
                 // Track Title
                 Text {
                     text: (root.media && root.media.title) || "No Media Playing"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontTitleLarge
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontTitleLarge
                     font.weight: Font.DemiBold
-                    color: Colors.m3onSurface
+                    color: colors.m3onSurface
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -137,11 +142,11 @@ Item {
                 Text {
                     text: (root.media && root.media.album) || ""
                     visible: text.length > 0
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodySmall
-                    color: Colors.primary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodySmall
+                    color: colors.primary
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -150,11 +155,11 @@ Item {
                 // Track Artist
                 Text {
                     text: (root.media && root.media.artist) || "Unknown Artist"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodyMedium
-                    color: Colors.m3onSurfaceVariant
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodyMedium
+                    color: colors.m3onSurfaceVariant
                     style: Text.Outline
-                    styleColor: Colors.glassTextHalo
+                    styleColor: colors.glassTextHalo
                     horizontalAlignment: Text.AlignHCenter
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -165,7 +170,7 @@ Item {
                 // Playback Controls Row (|<<  [ > ]  >>|)
                 Row {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: Theme.spaceMedium
+                    spacing: theme.spaceMedium
 
                     // Skip Previous
                     LiquidGlassButton {
@@ -190,7 +195,7 @@ Item {
                         isPrimary: true
                         iconText: (root.media !== null && (root.media && root.media.isPlaying)) ? "pause" : "play_arrow"
                         iconSize: 24
-                        accentColor: Colors.primary
+                        accentColor: colors.primary
                         elevation: 6
                         onClicked: root.media && root.media.toggle()
                     }
@@ -230,10 +235,10 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 6
                         radius: 3
-                        color: (typeof Colors !== "undefined" && Colors.isDarkMode)
+                        color: (typeof Colors !== "undefined" && colors.isDarkMode)
                             ? Qt.rgba(1.0, 1.0, 1.0, 0.10)
                             : Qt.rgba(0.0, 0.0, 0.0, 0.08)
-                        border.color: (typeof Colors !== "undefined" && Colors.isDarkMode)
+                        border.color: (typeof Colors !== "undefined" && colors.isDarkMode)
                             ? Qt.rgba(1.0, 1.0, 1.0, 0.12)
                             : Qt.rgba(0.0, 0.0, 0.0, 0.06)
                         border.width: 1
@@ -249,8 +254,8 @@ Item {
 
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: Qt.darker(Colors.primary, 1.1) }
-                                GradientStop { position: 1.0; color: Colors.primary }
+                                GradientStop { position: 0.0; color: Qt.darker(colors.primary, 1.1) }
+                                GradientStop { position: 1.0; color: colors.primary }
                             }
 
                             // Top subtle highlight inside progress
@@ -272,7 +277,7 @@ Item {
                             radius: 3
                             anchors.verticalCenter: parent.verticalCenter
                             x: Math.max(0, Math.min(parent.width - width, parent.width * sliderContainer.effectiveProgress - width / 2))
-                            color: Colors.primary
+                            color: colors.primary
                             visible: (root.media && root.media.length) > 0
                             opacity: (root.media && root.media.canSeek) ? 1.0 : 0.60
 
@@ -338,10 +343,10 @@ Item {
                             return m + ":" + (s < 10 ? "0" : "") + s;
                         }
                         style: Text.Outline
-                        styleColor: Colors.glassTextHalo
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontLabelSmall
-                        color: Colors.m3onSurfaceVariant
+                        styleColor: colors.glassTextHalo
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontLabelSmall
+                        color: colors.m3onSurfaceVariant
                     }
 
                     Item { Layout.fillWidth: true }
@@ -354,10 +359,10 @@ Item {
                             return m + ":" + (s < 10 ? "0" : "") + s;
                         }
                         style: Text.Outline
-                        styleColor: Colors.glassTextHalo
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontLabelSmall
-                        color: Colors.m3onSurfaceVariant
+                        styleColor: colors.glassTextHalo
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontLabelSmall
+                        color: colors.m3onSurfaceVariant
                     }
                 }
 
@@ -372,12 +377,12 @@ Item {
                     Rectangle {
                         width: 32
                         height: 32
-                        radius: (typeof Theme !== "undefined" && Theme.radiusGlassPill !== undefined) ? Math.min(Theme.radiusGlassPill, 16) : 16
+                        radius: (typeof Theme !== "undefined" && theme.radiusGlassPill !== undefined) ? Math.min(theme.radiusGlassPill, 16) : 16
                         color: (root.media !== null && (root.media && root.media.shuffle))
-                            ? Qt.alpha(Colors.primary, 0.22)
+                            ? Qt.alpha(colors.primary, 0.22)
                             : (shufHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent")
                         border.color: (root.media !== null && (root.media && root.media.shuffle))
-                            ? Qt.alpha(Colors.primary, 0.60)
+                            ? Qt.alpha(colors.primary, 0.60)
                             : (shufHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : "transparent")
                         border.width: 1
 
@@ -388,7 +393,7 @@ Item {
                             anchors.centerIn: parent
                             text: "shuffle"
                             size: 16
-                            color: (root.media !== null && (root.media && root.media.shuffle)) ? Colors.primary : Colors.m3onSurfaceVariant
+                            color: (root.media !== null && (root.media && root.media.shuffle)) ? colors.primary : colors.m3onSurfaceVariant
                         }
 
                         MouseArea {
@@ -407,13 +412,13 @@ Item {
                         implicitHeight: 28
                         Layout.preferredWidth: implicitWidth
                         Layout.preferredHeight: implicitHeight
-                        radius: (typeof Theme !== "undefined" && Theme.radiusGlassPill !== undefined) ? Math.min(Theme.radiusGlassPill, 14) : 14
+                        radius: (typeof Theme !== "undefined" && theme.radiusGlassPill !== undefined) ? Math.min(theme.radiusGlassPill, 14) : 14
                         color: (playerBadgeMouse.containsMouse || playerDropdownOverlay.visible)
-                            ? Qt.alpha(Colors.primary, 0.20)
-                            : ((typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(1.0, 1.0, 1.0, 0.06) : Qt.rgba(1.0, 1.0, 1.0, 0.45))
+                            ? Qt.alpha(colors.primary, 0.20)
+                            : ((typeof Colors !== "undefined" && colors.isDarkMode) ? Qt.rgba(1.0, 1.0, 1.0, 0.06) : Qt.rgba(1.0, 1.0, 1.0, 0.45))
                         border.color: (playerBadgeMouse.containsMouse || playerDropdownOverlay.visible)
-                            ? Qt.alpha(Colors.primary, 0.50)
-                            : ((typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(1.0, 1.0, 1.0, 0.12) : Qt.rgba(1.0, 1.0, 1.0, 0.35))
+                            ? Qt.alpha(colors.primary, 0.50)
+                            : ((typeof Colors !== "undefined" && colors.isDarkMode) ? Qt.rgba(1.0, 1.0, 1.0, 0.12) : Qt.rgba(1.0, 1.0, 1.0, 0.35))
                         border.width: 1
 
                         Behavior on color { ColorAnimation { duration: 150 } }
@@ -427,26 +432,26 @@ Item {
                             MaterialIcon {
                                 text: ((root.media && root.media.players) && (root.media && root.media.players).length > 1) ? "graphic_eq" : "music_note"
                                 size: 14
-                                color: Colors.primary
+                                color: colors.primary
                                 Layout.alignment: Qt.AlignVCenter
                             }
 
                             Text {
                                 text: (root.media && root.media.playerName) || "Media Player"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontLabelSmall
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontLabelSmall
                                 font.weight: Font.Medium
-                                color: (playerBadgeMouse.containsMouse || playerDropdownOverlay.visible) ? Colors.onPrimaryContainer : Colors.m3onSurface
+                                color: (playerBadgeMouse.containsMouse || playerDropdownOverlay.visible) ? colors.onPrimaryContainer : colors.m3onSurface
                                 Layout.alignment: Qt.AlignVCenter
                                 style: Text.Outline
-                                styleColor: Colors.glassTextHalo
+                                styleColor: colors.glassTextHalo
                             }
 
                             MaterialIcon {
                                 visible: (root.media && root.media.players) && (root.media && root.media.players).length > 1
                                 text: "expand_more"
                                 size: 14
-                                color: Colors.onSurfaceVariant
+                                color: colors.onSurfaceVariant
                                 Layout.alignment: Qt.AlignVCenter
                                 rotation: playerDropdownOverlay.visible ? 180 : 0
                                 Behavior on rotation { NumberAnimation { duration: 150 } }
@@ -476,12 +481,12 @@ Item {
                     Rectangle {
                         width: 32
                         height: 32
-                        radius: (typeof Theme !== "undefined" && Theme.radiusGlassPill !== undefined) ? Math.min(Theme.radiusGlassPill, 16) : 16
+                        radius: (typeof Theme !== "undefined" && theme.radiusGlassPill !== undefined) ? Math.min(theme.radiusGlassPill, 16) : 16
                         color: (root.media !== null && (root.media && root.media.loopState) !== 0)
-                            ? Qt.alpha(Colors.primary, 0.22)
+                            ? Qt.alpha(colors.primary, 0.22)
                             : (loopHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent")
                         border.color: (root.media !== null && (root.media && root.media.loopState) !== 0)
-                            ? Qt.alpha(Colors.primary, 0.60)
+                            ? Qt.alpha(colors.primary, 0.60)
                             : (loopHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : "transparent")
                         border.width: 1
 
@@ -492,7 +497,7 @@ Item {
                             anchors.centerIn: parent
                             text: (root.media !== null && (root.media && root.media.loopState) === 1) ? "repeat_one" : "repeat"
                             size: 16
-                            color: (root.media !== null && (root.media && root.media.loopState) !== 0) ? Colors.primary : Colors.m3onSurfaceVariant
+                            color: (root.media !== null && (root.media && root.media.loopState) !== 0) ? colors.primary : colors.m3onSurfaceVariant
                         }
 
                         MouseArea {

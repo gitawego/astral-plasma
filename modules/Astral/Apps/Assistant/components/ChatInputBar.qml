@@ -1,11 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import "../../../Kernel/theme"
-import "../../../Kernel/components"
+import Astral.Kernel 1.0
+import ".."
+import Astral.Kernel.Host 1.0
 
 Rectangle {
     id: root
+
+    // Design tokens from the assistant context (the window fills it from ThemePort).
+    readonly property var theme: (typeof AssistantContext !== "undefined" && AssistantContext.theme)
+        ? AssistantContext.theme : ({})
+    readonly property var colors: (typeof AssistantContext !== "undefined" && AssistantContext.colors)
+        ? AssistantContext.colors : ({})
 
     property var stagedFiles: []
     property alias stagedImages: root.stagedFiles
@@ -65,12 +72,12 @@ Rectangle {
     // elides when the budget is tight; the meter and timer keep their size,
     // because those carry the live state.
     /**
-     * The voice backend. Defaults to the AssistantService singleton, but is
+     * The voice backend. Defaults to the AssistantPort singleton, but is
      * injectable so the component's own gating logic is testable headlessly --
      * `services/` has no qmldir, so the singleton is only resolvable as a
      * registered type inside the running shell, not in an offscreen test.
      */
-    property var voice: (typeof AssistantService !== "undefined") ? AssistantService : null
+    property var voice: (AssistantContext.assistant != null) ? AssistantPort : null
 
     readonly property bool voiceEnabled: voice !== null ? !!voice.voiceEnabled : false
     readonly property bool voiceRecording: voice !== null ? !!voice.isVoiceRecording : false
@@ -119,9 +126,11 @@ Rectangle {
             + root.voiceStripHeight
     )
     radius: 12
-    color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.65) : Qt.rgba(0.94, 0.95, 0.98, 0.70)
+    color: (colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.65) : Qt.rgba(0.94, 0.95, 0.98, 0.70)
     border.width: 1
-    border.color: inputField.activeFocus ? Colors.primary : Colors.glassBorderSpecular
+    border.color: inputField.activeFocus
+        ? (colors.primary !== undefined ? colors.primary : "#9bcbfb")
+        : (colors.glassBorderSpecular !== undefined ? colors.glassBorderSpecular : "#40ffffff")
 
     signal submitMessage(string text, var images)
     signal requestOpenImagePicker()
@@ -130,7 +139,7 @@ Rectangle {
         inputField.forceActiveFocus();
     }
 
-    readonly property bool isStreaming: (typeof AssistantService !== "undefined") ? AssistantContext.assistant.isStreaming : false
+    readonly property bool isStreaming: (AssistantContext.assistant != null) ? AssistantContext.assistant.isStreaming : false
     readonly property bool showSkillPopup: inputField.text.startsWith("/") && !inputField.text.includes(" ")
 
     // Native System File Explorer (Non-Modal to avoid layer-shell input freezes)
@@ -201,9 +210,9 @@ Rectangle {
                             width: isImg ? 48 : Math.min(180, Math.max(80, fileLabelRow.implicitWidth + 28))
                             height: 44
                             radius: 8
-                            color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : Colors.glassCard
+                            color: (colors.isDarkMode) ? Qt.rgba(0.12, 0.14, 0.20, 0.85) : colors.glassCard
                             border.width: 1
-                            border.color: Colors.glassBorderSpecular
+                            border.color: colors.glassBorderSpecular
                             clip: true
 
                             // Image thumbnail preview
@@ -229,25 +238,25 @@ Rectangle {
                                     implicitWidth: 26
                                     implicitHeight: 20
                                     radius: 4
-                                    color: Qt.alpha(Colors.primary, 0.20)
+                                    color: Qt.alpha(colors.primary, 0.20)
                                     border.width: 1
-                                    border.color: Qt.alpha(Colors.primary, 0.40)
+                                    border.color: Qt.alpha(colors.primary, 0.40)
 
                                     Text {
                                         anchors.centerIn: parent
                                         text: root.getFileExtension(modelData)
-                                        font.family: Theme.fontMonospace
+                                        font.family: theme.fontMonospace
                                         font.pixelSize: 9
                                         font.weight: Font.Bold
-                                        color: Colors.primary
+                                        color: colors.primary
                                     }
                                 }
 
                                 Text {
                                     text: root.getFileName(modelData)
-                                    font.family: Theme.fontFamily
+                                    font.family: theme.fontFamily
                                     font.pixelSize: 11
-                                    color: Colors.m3onSurface
+                                    color: colors.m3onSurface
                                     elide: Text.ElideMiddle
                                     Layout.fillWidth: true
                                 }
@@ -330,9 +339,9 @@ Rectangle {
                 y: 0
                 Behavior on y {
                     NumberAnimation {
-                        duration: Theme.animExpressiveFastSpatial
+                        duration: theme.animExpressiveFastSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                        easing.bezierCurve: theme.curveExpressiveFastSpatial
                     }
                 }
             }
@@ -354,15 +363,15 @@ Rectangle {
                 radius: 8
                 scale: attachMouse.pressed ? 0.94 : (attachMouse.containsMouse ? 1.05 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                color: attachMouse.containsMouse ? Colors.glassCardHover : "transparent"
+                color: attachMouse.containsMouse ? colors.glassCardHover : "transparent"
                 border.width: 1
-                border.color: Colors.glassBorderSpecular
+                border.color: colors.glassBorderSpecular
 
                 MaterialIcon {
                     anchors.centerIn: parent
                     iconName: "attach_file"
                     size: 16
-                    color: attachMouse.containsMouse ? Colors.primary : Colors.m3onSurfaceVariant
+                    color: attachMouse.containsMouse ? colors.primary : colors.m3onSurfaceVariant
                 }
 
                 MouseArea {
@@ -386,11 +395,11 @@ Rectangle {
                 TextEdit {
                     id: inputField
                     anchors.fill: parent
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodySmall
-                    color: Colors.m3onSurface
-                    selectionColor: Colors.primary
-                    selectedTextColor: Colors.m3onPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontBodySmall
+                    color: colors.m3onSurface
+                    selectionColor: colors.primary
+                    selectedTextColor: colors.m3onPrimary
                     wrapMode: TextEdit.Wrap
                     verticalAlignment: TextEdit.AlignVCenter
 
@@ -400,9 +409,9 @@ Rectangle {
                         visible: !inputField.text && root.stagedImages.length === 0
                         opacity: inputField.activeFocus ? 0.6 : 0.9
                         text: "Ask Copilot, paste image, or type '/' for skills..."
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBodySmall
-                        color: Colors.m3onSurfaceVariant
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontBodySmall
+                        color: colors.m3onSurfaceVariant
                     }
 
                     function doSubmit(event) {
@@ -430,7 +439,7 @@ Rectangle {
                     // Clipboard Paste (Ctrl+V) Image Ingestion
                     Keys.onPressed: function(event) {
                         if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) {
-                            if (typeof AssistantService !== "undefined" && typeof AssistantContext.assistant.pasteClipboardImage === "function") {
+                            if (AssistantContext.assistant != null && typeof AssistantContext.assistant.pasteClipboardImage === "function") {
                                 AssistantContext.assistant.pasteClipboardImage(function(path) {
                                     if (path && path.length > 0) {
                                         root.stageImage(path);
@@ -486,23 +495,23 @@ Rectangle {
                 scale: micMouse.pressed ? 0.94 : (micMouse.containsMouse && usable ? 1.05 : 1.0)
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Theme.animExpressiveFastSpatial
+                        duration: theme.animExpressiveFastSpatial
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveExpressiveFastSpatial
+                        easing.bezierCurve: theme.curveExpressiveFastSpatial
                     }
                 }
 
                 color: recording
-                    ? (micMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.35) : Qt.alpha(Colors.m3error, 0.20))
-                    : (usable && micMouse.containsMouse ? Qt.alpha(Colors.primary, 0.18) : "transparent")
+                    ? (micMouse.containsMouse ? Qt.alpha(colors.m3error, 0.35) : Qt.alpha(colors.m3error, 0.20))
+                    : (usable && micMouse.containsMouse ? Qt.alpha(colors.primary, 0.18) : "transparent")
 
                 border.width: 1
                 border.color: recording
-                    ? Colors.m3error
-                    : (setupGap ? Qt.alpha(Colors.m3error, 0.45) : Colors.glassBorderSpecular)
+                    ? colors.m3error
+                    : (setupGap ? Qt.alpha(colors.m3error, 0.45) : colors.glassBorderSpecular)
 
-                Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
-                Behavior on border.color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+                Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
+                Behavior on border.color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
 
                 // Vector-drawn Lucide `mic-vocal`. The icon font has no
                 // microphone glyph, and the Material Design Icons range resolved
@@ -512,10 +521,10 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: !micButton.recording
                     size: 16
-                    color: micButton.usable ? Colors.primary : Colors.m3onSurfaceVariant
+                    color: micButton.usable ? colors.primary : colors.m3onSurfaceVariant
                     opacity: micButton.usable ? 1.0 : 0.5
 
-                    Behavior on color { ColorAnimation { duration: Theme.animExpressiveFastEffects } }
+                    Behavior on color { ColorAnimation { duration: theme.animExpressiveFastEffects } }
                 }
 
                 MaterialIcon {
@@ -523,7 +532,7 @@ Rectangle {
                     visible: micButton.recording
                     iconName: "stop"
                     size: 16
-                    color: Colors.m3error
+                    color: colors.m3error
                 }
 
                 // Explains the state on hover. A dimmed icon with no explanation
@@ -536,12 +545,12 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(260, tipLabel.implicitWidth + 18)
                     height: tipLabel.implicitHeight + 10
-                    radius: Theme.radiusExtraSmall
-                    color: (typeof Colors !== "undefined" && Colors.isDarkMode)
+                    radius: theme.radiusExtraSmall
+                    color: (colors.isDarkMode)
                         ? Qt.rgba(0.10, 0.12, 0.17, 0.95)
                         : Qt.rgba(0.96, 0.97, 1.0, 0.95)
                     border.width: 1
-                    border.color: Colors.glassBorderSpecular
+                    border.color: colors.glassBorderSpecular
                     z: 400
 
                     Text {
@@ -549,9 +558,9 @@ Rectangle {
                         anchors.centerIn: parent
                         width: Math.min(240, implicitWidth)
                         text: micButton.tooltipText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontLabelSmall
-                        color: Colors.m3onSurface
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontLabelSmall
+                        color: colors.m3onSurface
                         wrapMode: Text.WordWrap
                         horizontalAlignment: Text.AlignHCenter
                     }
@@ -593,9 +602,9 @@ Rectangle {
                 implicitHeight: 24
                 implicitWidth: chipRow.implicitWidth + 12
                 radius: 6
-                color: Colors.glassCardHover
+                color: colors.glassCardHover
                 border.width: 1
-                border.color: Colors.glassBorderSpecular
+                border.color: colors.glassBorderSpecular
                 Layout.alignment: Qt.AlignVCenter
 
                 RowLayout {
@@ -606,15 +615,15 @@ Rectangle {
                     MaterialIcon {
                         iconName: "memory"
                         size: 12
-                        color: Colors.secondary
+                        color: colors.secondary
                     }
 
                     Text {
-                        text: ((typeof AssistantService !== "undefined") ? AssistantContext.assistant.selectedModelId : "") || "auto"
-                        font.family: Theme.fontMonospace
+                        text: ((AssistantContext.assistant != null) ? AssistantContext.assistant.selectedModelId : "") || "auto"
+                        font.family: theme.fontMonospace
                         font.pixelSize: 10
                         font.weight: Font.Medium
-                        color: Colors.m3onSurfaceVariant
+                        color: colors.m3onSurfaceVariant
                         elide: Text.ElideRight
                         Layout.maximumWidth: 110
                     }
@@ -628,9 +637,9 @@ Rectangle {
                 implicitHeight: 24
                 implicitWidth: undoRow.implicitWidth + 12
                 radius: 6
-                color: Qt.alpha(Colors.primary, 0.15)
+                color: Qt.alpha(colors.primary, 0.15)
                 border.width: 1
-                border.color: Qt.alpha(Colors.primary, 0.40)
+                border.color: Qt.alpha(colors.primary, 0.40)
                 Layout.alignment: Qt.AlignVCenter
 
                 RowLayout {
@@ -641,15 +650,15 @@ Rectangle {
                     MaterialIcon {
                         iconName: "auto_fix_high"
                         size: 12
-                        color: Colors.primary
+                        color: colors.primary
                     }
 
                     Text {
                         text: "Corrected · Undo"
-                        font.family: Theme.fontFamily
+                        font.family: theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.Medium
-                        color: Colors.primary
+                        color: colors.primary
                     }
                 }
 
@@ -677,15 +686,15 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
                 color: isStreaming 
-                    ? (sendMouse.containsMouse ? Qt.alpha(Colors.m3error, 0.35) : Qt.alpha(Colors.m3error, 0.20))
+                    ? (sendMouse.containsMouse ? Qt.alpha(colors.m3error, 0.35) : Qt.alpha(colors.m3error, 0.20))
                     : (hasContent 
-                        ? (sendMouse.containsMouse ? Qt.alpha(Colors.primary, 0.32) : Qt.alpha(Colors.primary, 0.18))
-                        : (sendMouse.containsMouse ? Colors.glassCardHover : "transparent"))
+                        ? (sendMouse.containsMouse ? Qt.alpha(colors.primary, 0.32) : Qt.alpha(colors.primary, 0.18))
+                        : (sendMouse.containsMouse ? colors.glassCardHover : "transparent"))
 
                 border.width: 1
                 border.color: isStreaming 
-                    ? Colors.m3error 
-                    : (hasContent ? Colors.primary : Colors.glassBorderSpecular)
+                    ? colors.m3error 
+                    : (hasContent ? colors.primary : colors.glassBorderSpecular)
 
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -695,10 +704,10 @@ Rectangle {
                     iconName: sendButton.isStreaming ? "stop" : "send"
                     size: 16
                     color: sendButton.isStreaming 
-                        ? Colors.m3error 
+                        ? colors.m3error 
                         : (sendButton.hasContent 
-                            ? Colors.primary 
-                            : Colors.m3onSurfaceVariant)
+                            ? colors.primary 
+                            : colors.m3onSurfaceVariant)
                 }
 
                 MouseArea {
@@ -708,7 +717,7 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         if (sendButton.isStreaming) {
-                            if (typeof AssistantService !== "undefined") AssistantContext.assistant.stopStreaming();
+                            if (AssistantContext.assistant != null) AssistantContext.assistant.stopStreaming();
                         } else if (sendButton.hasContent) {
                             if (root.voice) {
                                 root.voice.cancelVoiceInput();
@@ -808,14 +817,14 @@ Rectangle {
         anchors.right: parent.right
         implicitHeight: Math.min(220, skillCol.implicitHeight + 16)
         radius: 10
-        color: (typeof Colors !== "undefined" && Colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.85) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
+        color: (colors.isDarkMode) ? Qt.rgba(0.10, 0.11, 0.16, 0.85) : Qt.rgba(0.96, 0.97, 1.0, 0.90)
         border.width: 1
-        border.color: Colors.glassBorderSpecular
+        border.color: colors.glassBorderSpecular
         clip: true
 
         readonly property string query: inputField.text.substring(1).toLowerCase()
         readonly property var allSkills: {
-            const src = (typeof AssistantService !== "undefined") ? AssistantContext.assistant.discoveredSkills : [];
+            const src = (AssistantContext.assistant != null) ? AssistantContext.assistant.discoveredSkills : [];
             // Guarded: the list is empty until the async skills scan lands, and a
             // null intermediate would throw on every keystroke of a "/".
             return Array.isArray(src) ? src : [];
@@ -843,9 +852,9 @@ Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 36
                         radius: 6
-                        color: skillMouse.containsMouse ? Qt.alpha(Colors.primary, 0.16) : "transparent"
+                        color: skillMouse.containsMouse ? Qt.alpha(colors.primary, 0.16) : "transparent"
                         border.width: skillMouse.containsMouse ? 1 : 0
-                        border.color: skillMouse.containsMouse ? Qt.alpha(Colors.primary, 0.35) : "transparent"
+                        border.color: skillMouse.containsMouse ? Qt.alpha(colors.primary, 0.35) : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
@@ -856,22 +865,22 @@ Rectangle {
                             MaterialIcon {
                                 iconName: "bolt"
                                 size: 14
-                                color: Colors.primary
+                                color: colors.primary
                             }
 
                             Text {
                                 text: "/" + modelData.name
-                                font.family: Theme.fontMonospace
+                                font.family: theme.fontMonospace
                                 font.pixelSize: 11
                                 font.weight: Font.Bold
-                                color: Colors.m3onSurface
+                                color: colors.m3onSurface
                             }
 
                             Text {
                                 text: modelData.description
-                                font.family: Theme.fontFamily
+                                font.family: theme.fontFamily
                                 font.pixelSize: 10
-                                color: Colors.m3onSurfaceVariant
+                                color: colors.m3onSurfaceVariant
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }

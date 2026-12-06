@@ -14,6 +14,10 @@ Usage:
 `--check` exits 1 when the file on disk is stale, so CI fails instead of a
 runtime "Type ... is not a type" at boot.
 
+A `qmldir.exclude` file next to the target (one relative directory per line, `#`
+comments ignored) keeps kernel internals out of an app-facing module: exposing a
+singleton that imports Quickshell would make the qmldir fail to load in `qml6`.
+
 Two failure modes it refuses instead of writing something that half-works:
 
 * two files that flatten to the same type name (`a/Panel.qml` and
@@ -42,8 +46,20 @@ def scan(module_dir: pathlib.Path) -> tuple[list[str], list[str]]:
     lines: list[str] = []
     problems: list[str] = []
 
+    excluded = []
+    exclude_file = module_dir / "qmldir.exclude"
+    if exclude_file.is_file():
+        excluded = [
+            line.strip()
+            for line in exclude_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+
     for path in sorted(module_dir.rglob("*.qml")):
         rel = path.relative_to(module_dir)
+        rel_text = rel.as_posix()
+        if any(rel_text == prefix or rel_text.startswith(prefix.rstrip("/") + "/") for prefix in excluded):
+            continue
         name = path.stem
         if not IDENT_RE.match(name):
             problems.append(f"{rel}: '{name}' is not a valid QML type name")

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import "../theme"
+import "../tokens"
 
 /**
  * Lucide `astroid`, drawn as vector paths.

@@ -1,7 +1,9 @@
-use std::sync::Arc;
-use crate::domain::media::{MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta};
+use crate::domain::media::{
+    MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta,
+};
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
 use crate::infrastructure::x11_input::{send_media_key, MediaKey};
+use std::sync::Arc;
 
 pub struct SpotifyWineAdapter {
     cover_resolver: Arc<UniversalCoverResolver>,
@@ -93,7 +95,9 @@ impl WinePlayerPort for SpotifyWineAdapter {
 
     fn send_action(&self, action: MediaAction) -> Result<(), String> {
         let key = match action {
-            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => MediaKey::PlayPause,
+            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => {
+                MediaKey::PlayPause
+            }
             MediaAction::Next => MediaKey::Next,
             MediaAction::Previous => MediaKey::Previous,
         };
@@ -114,13 +118,17 @@ mod tests {
         assert!(!idle.is_playing);
 
         // Standard artist - title format
-        let playing = adapter.parse_caption("The Marías - Nobody New").expect("parsed");
+        let playing = adapter
+            .parse_caption("The Marías - Nobody New")
+            .expect("parsed");
         assert!(playing.is_playing);
         assert_eq!(playing.artist, "The Marías");
         assert_eq!(playing.title, "Nobody New");
 
         // With Spotify prefix
-        let playing2 = adapter.parse_caption("Spotify - The Weeknd - Blinding Lights").expect("parsed");
+        let playing2 = adapter
+            .parse_caption("Spotify - The Weeknd - Blinding Lights")
+            .expect("parsed");
         assert!(playing2.is_playing);
         assert_eq!(playing2.artist, "The Weeknd");
         assert_eq!(playing2.title, "Blinding Lights");

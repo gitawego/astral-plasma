@@ -29,8 +29,8 @@ fn manifests() -> Vec<(PathBuf, Manifest)> {
             continue;
         }
         let bytes = std::fs::read(&path).unwrap();
-        let manifest = Manifest::parse(&bytes)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let manifest =
+            Manifest::parse(&bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         found.push((dir, manifest));
     }
     found.sort_by(|a, b| a.1.id.cmp(&b.1.id));
@@ -64,7 +64,10 @@ fn every_app_declares_the_suites_that_cover_it() {
 
 #[test]
 fn every_declared_suite_exists() {
-    let repo_tests = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("tests");
+    let repo_tests = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("tests");
     for (dir, manifest) in manifests() {
         for suite in &manifest.test_suites {
             let candidates = [dir.join(suite), repo_tests.join(suite)];
@@ -82,7 +85,10 @@ fn no_suite_is_claimed_by_two_apps() {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (_, manifest) in manifests() {
         for suite in &manifest.test_suites {
-            owners.entry(suite.clone()).or_default().push(manifest.id.clone());
+            owners
+                .entry(suite.clone())
+                .or_default()
+                .push(manifest.id.clone());
         }
     }
     let shared: Vec<String> = owners
@@ -101,8 +107,16 @@ fn no_suite_is_claimed_by_two_apps() {
 fn a_declared_suite_must_be_a_qml_file_inside_the_repo() {
     for (_, manifest) in manifests() {
         for suite in &manifest.test_suites {
-            assert!(suite.ends_with(".qml"), "{}: '{suite}' is not QML", manifest.id);
-            assert!(!suite.starts_with('/'), "{}: '{suite}' is absolute", manifest.id);
+            assert!(
+                suite.ends_with(".qml"),
+                "{}: '{suite}' is not QML",
+                manifest.id
+            );
+            assert!(
+                !suite.starts_with('/'),
+                "{}: '{suite}' is absolute",
+                manifest.id
+            );
             assert!(
                 !suite.split('/').any(|segment| segment == ".."),
                 "{}: '{suite}' escapes the app",

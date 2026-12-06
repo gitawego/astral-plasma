@@ -126,7 +126,6 @@ impl CrashIncident {
     }
 }
 
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HarnessInfo {
     pub id: String,
@@ -142,9 +141,16 @@ pub struct HarnessInfo {
 pub enum AssistantEvent {
     TextChunk(String),
     ToolProposal(ToolCallProposal),
-    ToolExecuted { id: String, stdout: String, stderr: String, exit_code: i32 },
+    ToolExecuted {
+        id: String,
+        stdout: String,
+        stderr: String,
+        exit_code: i32,
+    },
     CrashDetected(CrashIncident),
-    TurnCompleted { total_tokens: Option<u64> },
+    TurnCompleted {
+        total_tokens: Option<u64>,
+    },
     Error(String),
 }
 
@@ -192,7 +198,8 @@ mod tests {
 
     #[test]
     fn test_assess_safety_dangerous_and_sudo() {
-        let (dangerous, sudo) = ToolCallProposal::assess_safety("sudo systemctl restart NetworkManager");
+        let (dangerous, sudo) =
+            ToolCallProposal::assess_safety("sudo systemctl restart NetworkManager");
         assert!(dangerous);
         assert!(sudo);
 

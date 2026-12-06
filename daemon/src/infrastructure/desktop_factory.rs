@@ -18,7 +18,9 @@ pub enum EnvironmentProfile {
 
 fn get_configured_session() -> (Option<String>, Option<String>) {
     let candidate_paths = [
-        crate::domain::branding::config_home().join("astral-plasma").join("settings.json"),
+        crate::domain::branding::config_home()
+            .join("astral-plasma")
+            .join("settings.json"),
         std::path::PathBuf::from("config/settings.json"),
     ];
 
@@ -125,4 +127,3 @@ pub fn create_plasma_control_port() -> Arc<dyn crate::domain::ports::PlasmaContr
 pub fn create_shortcut_control_port() -> Arc<dyn crate::domain::ports::ShortcutControlPort> {
     Arc::new(crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new())
 }
-

@@ -208,9 +208,10 @@ Item {
 
         // 12. Bundled asset resolution contract in Config.qml
         const cfgSrc = readLocalFile("../modules/Astral/Kernel/config/Config.qml");
+        const adapterSrc = readLocalFile("../modules/Astral/Kernel/config/ConfigPersistence.qml");
         assert(cfgSrc.indexOf("function iconUrl(") !== -1, "Config.qml must define iconUrl()");
-        assert(cfgSrc.indexOf('"antigravity"') !== -1, "Config.qml must include antigravity in bundled icons");
-        assert(cfgSrc.indexOf("bundledIcons") !== -1, "Config.qml must check bundled icons list");
+        assert(adapterSrc.indexOf('"antigravity"') !== -1, "ConfigPersistence must include antigravity in bundled icons");
+        assert(adapterSrc.indexOf("bundledIcons") !== -1, "ConfigPersistence must check the bundled icons list");
         if (typeof Config !== "undefined" && typeof Config.iconUrl === "function") {
             assert(iconAntigravity.hasIcon === true, "antigravity must have hasIcon === true when Config is present");
             assert(iconAntigravity.resolvedIconUrl.indexOf("antigravity.svg") !== -1,

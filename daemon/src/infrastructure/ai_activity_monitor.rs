@@ -106,7 +106,8 @@ impl AiActivityMonitor {
         tokens: Option<u64>,
         is_completed: bool,
     ) {
-        self.record_activity_full_with_session("", raw_model, tool_source, tokens, is_completed).await;
+        self.record_activity_full_with_session("", raw_model, tool_source, tokens, is_completed)
+            .await;
     }
 
     /// Records an event with an explicit session scope to track concurrent parallel agents independently.
@@ -142,7 +143,10 @@ impl AiActivityMonitor {
         let key = if session_key.is_empty() {
             format!("{}:{}", identity.tool_source, identity.model_id)
         } else {
-            format!("{}:{}:{}", identity.tool_source, identity.model_id, session_key)
+            format!(
+                "{}:{}:{}",
+                identity.tool_source, identity.model_id, session_key
+            )
         };
         let mut tracks = self.agent_tracks.write().await;
         let track = tracks.entry(key).or_insert_with(|| AgentTrack {
@@ -154,9 +158,13 @@ impl AiActivityMonitor {
         });
         track.identity = identity.clone();
         track.is_turn_completed = is_completed;
-        track.recent_events_window.retain(|&t| now_ms.saturating_sub(t) < 60_000);
+        track
+            .recent_events_window
+            .retain(|&t| now_ms.saturating_sub(t) < 60_000);
         track.recent_events_window.push(now_ms);
-        track.recent_tokens_window.retain(|&(t, _)| now_ms.saturating_sub(t) < 60_000);
+        track
+            .recent_tokens_window
+            .retain(|&(t, _)| now_ms.saturating_sub(t) < 60_000);
         if let Some(tok) = tokens {
             if tok > 0 {
                 track.recent_tokens_window.push((now_ms, tok));
@@ -167,8 +175,10 @@ impl AiActivityMonitor {
         // Build active_agents list based on in-flight or completed window
         let mut active_slots = Vec::new();
         for (_, t) in tracks.iter_mut() {
-            t.recent_events_window.retain(|&ev| now_ms.saturating_sub(ev) < 60_000);
-            t.recent_tokens_window.retain(|&(ev, _)| now_ms.saturating_sub(ev) < 60_000);
+            t.recent_events_window
+                .retain(|&ev| now_ms.saturating_sub(ev) < 60_000);
+            t.recent_tokens_window
+                .retain(|&(ev, _)| now_ms.saturating_sub(ev) < 60_000);
             let agent_tokens: u64 = t.recent_tokens_window.iter().map(|&(_, c)| c).sum();
             let window = if t.is_turn_completed {
                 COMPLETED_WINDOW_MS
@@ -218,8 +228,10 @@ impl AiActivityMonitor {
         // Update active_agents list
         let mut active_slots = Vec::new();
         for (_, t) in tracks.iter_mut() {
-            t.recent_events_window.retain(|&ev| now_ms.saturating_sub(ev) < 60_000);
-            t.recent_tokens_window.retain(|&(ev, _)| now_ms.saturating_sub(ev) < 60_000);
+            t.recent_events_window
+                .retain(|&ev| now_ms.saturating_sub(ev) < 60_000);
+            t.recent_tokens_window
+                .retain(|&(ev, _)| now_ms.saturating_sub(ev) < 60_000);
             let agent_tokens: u64 = t.recent_tokens_window.iter().map(|&(_, c)| c).sum();
             let window = if t.is_turn_completed {
                 COMPLETED_WINDOW_MS
@@ -244,16 +256,18 @@ impl AiActivityMonitor {
         st.active_agents = active_slots;
 
         // Update global active state and primary identity from newest active agent
-        let top_agent_info = st.active_agents.first().map(|t| (
-            crate::domain::ai_activity::AiAgentIdentity {
-                tool_source: t.tool_source.clone(),
-                model_id: t.model_id.clone(),
-                display_name: t.display_name.clone(),
-                brand_color: t.brand_color.clone(),
-                brand_icon: t.brand_icon.clone(),
-            },
-            t.last_event_epoch_ms,
-        ));
+        let top_agent_info = st.active_agents.first().map(|t| {
+            (
+                crate::domain::ai_activity::AiAgentIdentity {
+                    tool_source: t.tool_source.clone(),
+                    model_id: t.model_id.clone(),
+                    display_name: t.display_name.clone(),
+                    brand_color: t.brand_color.clone(),
+                    brand_icon: t.brand_icon.clone(),
+                },
+                t.last_event_epoch_ms,
+            )
+        });
 
         if let Some((top_id, top_epoch)) = top_agent_info {
             st.identity = top_id;
@@ -270,7 +284,9 @@ impl AiActivityMonitor {
         }
 
         let new_intensity = (st.intensity * 20.0).round();
-        prev_active != st.is_active || prev_active_count != st.active_agents.len() || (st.is_active && prev_intensity != new_intensity)
+        prev_active != st.is_active
+            || prev_active_count != st.active_agents.len()
+            || (st.is_active && prev_intensity != new_intensity)
     }
 
     /// Queries the full ground-truth state across all adapters and active session files.
@@ -282,9 +298,13 @@ impl AiActivityMonitor {
         let now_ms = current_epoch_ms();
 
         // 1. Scan active session files across all adapters
-        let active_files = self.registry.scan_all_active_files(&home, ACTIVE_AGENT_WINDOW_MS);
+        let active_files = self
+            .registry
+            .scan_all_active_files(&home, ACTIVE_AGENT_WINDOW_MS);
         for f in active_files {
-            if let Some((m, t, tok, is_completed)) = self.registry.parse_model_tokens_and_status(&f.path) {
+            if let Some((m, t, tok, is_completed)) =
+                self.registry.parse_model_tokens_and_status(&f.path)
+            {
                 if !is_completed || now_ms.saturating_sub(f.mtime) < COMPLETED_WINDOW_MS {
                     self.record_activity_full(&m, &t, tok, is_completed).await;
                 }
@@ -395,27 +415,34 @@ impl AiActivityMonitor {
         let now_ms = current_epoch_ms();
         let scan_registry = Arc::clone(&self.registry);
         let scan_home = home.clone();
-        let (initial_active_files, initial_store_results) = tokio::task::spawn_blocking(move || {
-            let files = scan_registry
-                .scan_all_active_files(&scan_home, ACTIVE_AGENT_WINDOW_MS)
-                .into_iter()
-                .map(|info| {
-                    let parsed = scan_registry.parse_model_tokens_and_status(&info.path);
-                    (info, parsed)
-                })
-                .collect::<Vec<_>>();
-            let stores = scan_registry.query_all_external_stores(&scan_home);
-            (files, stores)
-        })
-        .await
-        .unwrap_or_default();
+        let (initial_active_files, initial_store_results) =
+            tokio::task::spawn_blocking(move || {
+                let files = scan_registry
+                    .scan_all_active_files(&scan_home, ACTIVE_AGENT_WINDOW_MS)
+                    .into_iter()
+                    .map(|info| {
+                        let parsed = scan_registry.parse_model_tokens_and_status(&info.path);
+                        (info, parsed)
+                    })
+                    .collect::<Vec<_>>();
+                let stores = scan_registry.query_all_external_stores(&scan_home);
+                (files, stores)
+            })
+            .await
+            .unwrap_or_default();
         for (file_info, parsed) in initial_active_files {
             seen_sessions.insert(file_info.path.clone(), (file_info.mtime, file_info.size));
             if let Some((model, tool, tokens, is_completed)) = parsed {
                 if !is_completed || now_ms.saturating_sub(file_info.mtime) < COMPLETED_WINDOW_MS {
                     let session_key = extract_session_key(&file_info.path);
-                    self.record_activity_full_with_session(&session_key, &model, &tool, tokens, is_completed)
-                        .await;
+                    self.record_activity_full_with_session(
+                        &session_key,
+                        &model,
+                        &tool,
+                        tokens,
+                        is_completed,
+                    )
+                    .await;
                 }
             }
         }
@@ -474,7 +501,14 @@ impl AiActivityMonitor {
         }
         emit_activity_payload(&self.get_state().await);
 
-        let async_fd = match tokio::io::unix::AsyncFd::new(inotify_fd) {
+        // The fd is created and closed in this function, so it is uniquely owned;
+        // `register` is the non-deprecated constructor (I/O safety contract).
+        let async_fd = match unsafe {
+            tokio::io::unix::AsyncFd::register_with_interest(
+                inotify_fd,
+                tokio::io::Interest::READABLE,
+            )
+        } {
             Ok(fd) => fd,
             Err(_) => {
                 unsafe { libc::close(inotify_fd) };
@@ -765,16 +799,19 @@ impl AiActivityPort for AiActivityMonitor {
     ) {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             tokio::task::block_in_place(|| {
-                handle.block_on(self.record_activity_full(raw_model, tool_source, tokens, is_completed))
+                handle.block_on(self.record_activity_full(
+                    raw_model,
+                    tool_source,
+                    tokens,
+                    is_completed,
+                ))
             });
         }
     }
 
     fn tick_decay_sync(&self) -> bool {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            tokio::task::block_in_place(|| {
-                handle.block_on(self.tick_decay())
-            })
+            tokio::task::block_in_place(|| handle.block_on(self.tick_decay()))
         } else {
             false
         }
@@ -782,9 +819,7 @@ impl AiActivityPort for AiActivityMonitor {
 
     fn query_active_state_sync(&self) -> AiActivityState {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            tokio::task::block_in_place(|| {
-                handle.block_on(self.query_active_state())
-            })
+            tokio::task::block_in_place(|| handle.block_on(self.query_active_state()))
         } else {
             self.get_state_sync()
         }
@@ -801,14 +836,20 @@ impl AiActivityPort for AiActivityMonitor {
 
 impl AiActivityMonitor {
     pub fn parse_model_from_file(path: &Path) -> Option<(String, String)> {
-        AdapterRegistry::new().parse_file(path).map(|r| (r.model_id, r.tool_source))
+        AdapterRegistry::new()
+            .parse_file(path)
+            .map(|r| (r.model_id, r.tool_source))
     }
 
     pub fn parse_model_and_tokens_from_file(path: &Path) -> Option<(String, String, Option<u64>)> {
-        AdapterRegistry::new().parse_file(path).map(|r| (r.model_id, r.tool_source, r.tokens))
+        AdapterRegistry::new()
+            .parse_file(path)
+            .map(|r| (r.model_id, r.tool_source, r.tokens))
     }
 
-    pub fn parse_model_tokens_and_status_from_file(path: &Path) -> Option<(String, String, Option<u64>, bool)> {
+    pub fn parse_model_tokens_and_status_from_file(
+        path: &Path,
+    ) -> Option<(String, String, Option<u64>, bool)> {
         AdapterRegistry::new().parse_model_tokens_and_status(path)
     }
 
@@ -825,11 +866,24 @@ impl AiActivityMonitor {
     }
 
     pub fn query_opencode_latest_session(home: &Path) -> Option<(String, u64, u64)> {
-        OpenCodeAdapter::new().query_external_store(home).map(|r| (r.model_id, r.tokens.unwrap_or(0), r.timestamp_ms.unwrap_or(0)))
+        OpenCodeAdapter::new().query_external_store(home).map(|r| {
+            (
+                r.model_id,
+                r.tokens.unwrap_or(0),
+                r.timestamp_ms.unwrap_or(0),
+            )
+        })
     }
 
     pub fn query_zcode_latest_session(home: &Path) -> Option<(String, u64, u64, bool)> {
-        ZCodeAdapter::new().query_external_store(home).map(|r| (r.model_id, r.tokens.unwrap_or(0), r.timestamp_ms.unwrap_or(0), r.is_turn_completed))
+        ZCodeAdapter::new().query_external_store(home).map(|r| {
+            (
+                r.model_id,
+                r.tokens.unwrap_or(0),
+                r.timestamp_ms.unwrap_or(0),
+                r.is_turn_completed,
+            )
+        })
     }
 
     pub fn check_turn_completed_from_tail(tail: &str, path_hint: &str) -> bool {
@@ -910,7 +964,11 @@ pub fn resolve_session_path(path: &Path) -> PathBuf {
     if s.contains("antigravity") && !s.ends_with("transcript.jsonl") {
         let mut curr = path;
         while let Some(parent) = curr.parent() {
-            if curr.file_name().map(|f| f == ".system_generated").unwrap_or(false) {
+            if curr
+                .file_name()
+                .map(|f| f == ".system_generated")
+                .unwrap_or(false)
+            {
                 let candidate = curr.join("logs/transcript.jsonl");
                 if candidate.exists() {
                     return candidate;

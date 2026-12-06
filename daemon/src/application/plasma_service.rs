@@ -156,14 +156,20 @@ pub fn spawn_reaped(command: &mut Command) -> std::io::Result<()> {
 }
 
 pub fn spawn_watchdog(target_pid: u32) {
-    if target_pid == 0 || (!branding::test_mode() && unsafe { libc::kill(target_pid as i32, 0) != 0 }) {
-        eprintln!("[astral-plasma] spawn_watchdog: target PID {} is not running, skipping watchdog.", target_pid);
+    if target_pid == 0
+        || (!branding::test_mode() && unsafe { libc::kill(target_pid as i32, 0) != 0 })
+    {
+        eprintln!(
+            "[astral-plasma] spawn_watchdog: target PID {} is not running, skipping watchdog.",
+            target_pid
+        );
         return;
     }
 
     // Never signal an outgoing watchdog that is mid-hand-back: the restore has
     // to finish before this session takes over, or the two claims interleave.
-    let backup_dir = crate::infrastructure::plasma_adapter::PlasmaAdapter::new().resolve_backup_dir();
+    let backup_dir =
+        crate::infrastructure::plasma_adapter::PlasmaAdapter::new().resolve_backup_dir();
     wait_for_restore_to_finish(&backup_dir, RESTORE_HANDOVER_TIMEOUT);
 
     let pid_file = watchdog_pid_file();
@@ -229,7 +235,8 @@ pub fn spawn_watchdog(target_pid: u32) {
 
 pub async fn run_watchdog_loop(target_pid: u32) -> DynResult<()> {
     let plasma_port = Arc::new(crate::infrastructure::plasma_adapter::PlasmaAdapter::new());
-    let shortcut_port = Arc::new(crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new());
+    let shortcut_port =
+        Arc::new(crate::infrastructure::kwin_shortcuts::KWinShortcutsAdapter::new());
     run_watchdog_loop_with_ports(target_pid, plasma_port, shortcut_port).await
 }
 

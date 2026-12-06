@@ -103,7 +103,10 @@ fn the_launcher_shortcut_has_exactly_one_owner() {
 fn desktop_entries_launch_through_the_config_symlink() {
     // The entries are copied into ~/.local/share/applications, so their Exec must
     // not depend on the checkout's location.
-    for entry in ["shortcuts/astral-launcher.desktop", "shortcuts/astral-wallpaper.desktop"] {
+    for entry in [
+        "shortcuts/astral-launcher.desktop",
+        "shortcuts/astral-wallpaper.desktop",
+    ] {
         let source = read(entry);
         assert!(
             source.contains("$HOME/.config/quickshell/scripts/"),
@@ -312,7 +315,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             collect(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs" || ext == "sh") {
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext == "rs" || ext == "sh")
+        {
             out.push(path);
         }
     }
@@ -325,9 +331,10 @@ fn restore_script_never_reenables_the_astral_kwin_plugin() {
     // registering Astral shortcuts (bare Meta included) with the theme not
     // running - which is how a session loses Alt+Tab without the theme. The
     // fallback restore must always leave the plugin off.
-    let script = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/restore_shortcuts.sh"),
-    )
+    let script = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../scripts/restore_shortcuts.sh"
+    ))
     .expect("scripts/restore_shortcuts.sh must be readable");
     assert!(
         !script.contains("plugin_val = \"true\""),

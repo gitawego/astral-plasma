@@ -23,7 +23,7 @@ use crate::domain::update::is_version;
 pub const MANIFEST_SCHEMA: u32 = 1;
 
 pub const TRUST_LEVELS: [&str; 4] = ["official", "verified", "community", "local-dev"];
-pub const RUNTIMES: [&str; 2] = ["embedded", "hosted"];
+pub const RUNTIMES: [&str; 3] = ["embedded", "hosted", "native"];
 
 /// A well-known DBus name: dotted, at least two segments, no wildcards.
 ///
@@ -214,33 +214,86 @@ pub struct Manifest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ManifestError {
-    Schema { found: u32 },
-    InvalidId { id: String, reason: &'static str },
+    Schema {
+        found: u32,
+    },
+    InvalidId {
+        id: String,
+        reason: &'static str,
+    },
     EmptyName,
-    InvalidVersion { version: String },
-    InvalidKernelApi { level: u32 },
-    InvalidMinQuickshell { version: String },
-    InvalidDataSchema { value: u32 },
-    UnknownTrust { trust: String },
-    UnknownRuntime { runtime: String },
+    InvalidVersion {
+        version: String,
+    },
+    InvalidKernelApi {
+        level: u32,
+    },
+    InvalidMinQuickshell {
+        version: String,
+    },
+    InvalidDataSchema {
+        value: u32,
+    },
+    UnknownTrust {
+        trust: String,
+    },
+    UnknownRuntime {
+        runtime: String,
+    },
     /// Trust decides integration: only official apps may run embedded.
-    TrustCannotEmbed { trust: String, runtime: String },
+    TrustCannotEmbed {
+        trust: String,
+        runtime: String,
+    },
     EmptyRoot,
-    UnknownSurfaceKind { kind: String },
-    InvalidDbusName { name: String },
-    InvalidTestSuite { suite: String },
-    InvalidIntegration { kind: String, id: String },
-    DuplicateIntegration { key: String },
-    SurfaceWithoutGeometry { root: String },
-    AbsoluteRoot { root: String },
-    EscapingRoot { root: String },
-    RootNotQml { root: String },
+    UnknownSurfaceKind {
+        kind: String,
+    },
+    InvalidDbusName {
+        name: String,
+    },
+    InvalidTestSuite {
+        suite: String,
+    },
+    InvalidIntegration {
+        kind: String,
+        id: String,
+    },
+    DuplicateIntegration {
+        key: String,
+    },
+    SurfaceWithoutGeometry {
+        root: String,
+    },
+    AbsoluteRoot {
+        root: String,
+    },
+    EscapingRoot {
+        root: String,
+    },
+    RootNotQml {
+        root: String,
+    },
+    NativeRootIsQml {
+        root: String,
+    },
+    NativeSurfaceUnsupported {
+        root: String,
+    },
     /// A hosted app is started with `quickshell -p <payload>`, which needs
     /// `shell.qml` at the payload root.
-    HostedRootNotShell { root: String },
-    UnknownPermission { permission: String },
-    PublisherKeyNotMinisign { key: String },
-    UnknownDistribution { distribution: String },
+    HostedRootNotShell {
+        root: String,
+    },
+    UnknownPermission {
+        permission: String,
+    },
+    PublisherKeyNotMinisign {
+        key: String,
+    },
+    UnknownDistribution {
+        distribution: String,
+    },
 }
 
 impl fmt::Display for ManifestError {
@@ -313,6 +366,14 @@ impl fmt::Display for ManifestError {
                 write!(f, "entry.root '{root}' must not escape the payload")
             }
             Self::RootNotQml { root } => write!(f, "entry.root '{root}' must be a .qml file"),
+            Self::NativeRootIsQml { root } => write!(
+                f,
+                "a native app's entry.root '{root}' must be an executable, not a .qml file"
+            ),
+            Self::NativeSurfaceUnsupported { root } => write!(
+                f,
+                "a native app cannot declare a QML surface or shell integration for '{root}'"
+            ),
             Self::HostedRootNotShell { root } => write!(
                 f,
                 "a hosted app's entry.root must be shell.qml (found '{root}')"
@@ -346,7 +407,9 @@ pub fn is_app_id(id: &str) -> bool {
     segments.iter().all(|segment| {
         !segment.is_empty()
             && segment.len() <= 63
-            && segment.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            && segment
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
             && !segment.starts_with('-')
             && !segment.ends_with('-')
     })
@@ -471,7 +534,22 @@ impl Manifest {
                 root: root.to_string(),
             });
         }
-        if !root.ends_with(".qml") {
+        if self.runtime == "native" {
+            if root.ends_with(".qml") {
+                return Err(ManifestError::NativeRootIsQml {
+                    root: root.to_string(),
+                });
+            }
+            if self.entry.surface.is_some()
+                || self.entry.dashboard_tab.is_some()
+                || self.entry.settings_page.is_some()
+                || !self.integrations.is_empty()
+            {
+                return Err(ManifestError::NativeSurfaceUnsupported {
+                    root: root.to_string(),
+                });
+            }
+        } else if !root.ends_with(".qml") {
             return Err(ManifestError::RootNotQml {
                 root: root.to_string(),
             });
@@ -501,7 +579,9 @@ impl Manifest {
         }
         for suite in &self.test_suites {
             if !suite.ends_with(".qml") || suite.split('/').any(|segment| segment == "..") {
-                return Err(ManifestError::InvalidTestSuite { suite: suite.clone() });
+                return Err(ManifestError::InvalidTestSuite {
+                    suite: suite.clone(),
+                });
             }
         }
         for name in &self.requires.dbus_names {
@@ -550,7 +630,9 @@ impl Manifest {
 /// This is what stops a forced compatibility update from becoming a permission
 /// escalation channel (spec A30).
 pub fn permissions_within(granted: &BTreeSet<String>, requested: &BTreeSet<String>) -> bool {
-    requested.iter().all(|permission| granted.contains(permission))
+    requested
+        .iter()
+        .all(|permission| granted.contains(permission))
 }
 
 #[cfg(test)]
@@ -596,6 +678,36 @@ mod tests {
     #[test]
     fn a_valid_manifest_validates() {
         fixture().validate().unwrap();
+    }
+
+    #[test]
+    fn a_native_app_declares_an_executable_root() {
+        let mut manifest = fixture();
+        manifest.runtime = "native".to_string();
+        manifest.entry.root = "bin/clock".to_string();
+        manifest.entry.surface = None;
+        manifest.validate().unwrap();
+    }
+
+    #[test]
+    fn a_native_app_cannot_point_at_qml_or_a_shell_surface() {
+        let mut qml = fixture();
+        qml.runtime = "native".to_string();
+        qml.entry.surface = None;
+        assert_eq!(
+            qml.validate().unwrap_err(),
+            ManifestError::NativeRootIsQml {
+                root: "shell.qml".to_string()
+            }
+        );
+
+        let mut surface = fixture();
+        surface.runtime = "native".to_string();
+        surface.entry.root = "bin/clock".to_string();
+        assert!(matches!(
+            surface.validate().unwrap_err(),
+            ManifestError::NativeSurfaceUnsupported { .. }
+        ));
     }
 
     #[test]
@@ -750,9 +862,18 @@ mod tests {
         // to its owning app instead of hardcoding surface ids (spec C.35).
         let mut manifest = fixture();
         manifest.integrations = vec![
-            Integration { kind: "dashboardTab".into(), id: "media".into() },
-            Integration { kind: "dockItem".into(), id: "ai".into() },
-            Integration { kind: "drawer".into(), id: "ai".into() },
+            Integration {
+                kind: "dashboardTab".into(),
+                id: "media".into(),
+            },
+            Integration {
+                kind: "dockItem".into(),
+                id: "ai".into(),
+            },
+            Integration {
+                kind: "drawer".into(),
+                id: "ai".into(),
+            },
         ];
         manifest.validate().expect("declared locations are valid");
         assert_eq!(manifest.integrations[1].key(), "dockItem:ai");
@@ -761,18 +882,30 @@ mod tests {
     #[test]
     fn an_unknown_integration_kind_is_refused() {
         let mut manifest = fixture();
-        manifest.integrations = vec![Integration { kind: "trayIcon".into(), id: "x".into() }];
+        manifest.integrations = vec![Integration {
+            kind: "trayIcon".into(),
+            id: "x".into(),
+        }];
         let error = manifest.validate().unwrap_err().to_string();
         assert!(error.contains("trayIcon"), "got: {error}");
-        assert!(error.contains("dashboardTab"), "the error lists the vocabulary");
+        assert!(
+            error.contains("dashboardTab"),
+            "the error lists the vocabulary"
+        );
     }
 
     #[test]
     fn the_same_location_cannot_be_declared_twice() {
         let mut manifest = fixture();
         manifest.integrations = vec![
-            Integration { kind: "dashboardTab".into(), id: "media".into() },
-            Integration { kind: "dashboardTab".into(), id: "media".into() },
+            Integration {
+                kind: "dashboardTab".into(),
+                id: "media".into(),
+            },
+            Integration {
+                kind: "dashboardTab".into(),
+                id: "media".into(),
+            },
         ];
         let error = manifest.validate().unwrap_err().to_string();
         assert!(error.contains("declared twice"), "got: {error}");
@@ -782,11 +915,11 @@ mod tests {
     fn an_empty_or_odd_integration_key_is_refused() {
         for id in ["", "  ", "media tab", "media/tab"] {
             let mut manifest = fixture();
-            manifest.integrations = vec![Integration { kind: "dashboardTab".into(), id: id.into() }];
-            assert!(
-                manifest.validate().is_err(),
-                "id {id:?} must be refused"
-            );
+            manifest.integrations = vec![Integration {
+                kind: "dashboardTab".into(),
+                id: id.into(),
+            }];
+            assert!(manifest.validate().is_err(), "id {id:?} must be refused");
         }
     }
 

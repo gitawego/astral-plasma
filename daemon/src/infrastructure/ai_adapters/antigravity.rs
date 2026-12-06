@@ -66,7 +66,12 @@ impl AgentSessionAdapter for AntigravityAdapter {
                 || s.contains(".system_generated/messages"))
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, _head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        _head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let tail_str = tail?;
         let mut resolved_model = None;
 
@@ -87,9 +92,23 @@ impl AgentSessionAdapter for AntigravityAdapter {
             for line in tail_str.lines().rev() {
                 if let Some(pos) = line.find("Model Selection` from None to ") {
                     let rem = &line[pos + 30..];
-                    let candidate = rem.split(['`', '\n', '\r']).next().unwrap_or("Gemini Flash 3.8").trim();
-                    let clean = candidate.trim_end_matches('.').split('(').next().unwrap_or(candidate).trim();
-                    if !clean.is_empty() && clean.len() < 30 && !clean.contains('\\') && !clean.contains('{') && !clean.contains("let ") {
+                    let candidate = rem
+                        .split(['`', '\n', '\r'])
+                        .next()
+                        .unwrap_or("Gemini Flash 3.8")
+                        .trim();
+                    let clean = candidate
+                        .trim_end_matches('.')
+                        .split('(')
+                        .next()
+                        .unwrap_or(candidate)
+                        .trim();
+                    if !clean.is_empty()
+                        && clean.len() < 30
+                        && !clean.contains('\\')
+                        && !clean.contains('{')
+                        && !clean.contains("let ")
+                    {
                         let final_name = if clean == "Gemini Flash" {
                             "Gemini Flash 3.8".to_string()
                         } else if clean == "Gemini Pro" {
@@ -106,7 +125,8 @@ impl AgentSessionAdapter for AntigravityAdapter {
 
         // 3. Fallback to state pbtxt or default
         if resolved_model.is_none() {
-            resolved_model = read_antigravity_state_model().or_else(|| Some("Gemini Flash 3.8".to_string()));
+            resolved_model =
+                read_antigravity_state_model().or_else(|| Some("Gemini Flash 3.8".to_string()));
         }
 
         let model = resolved_model?;
@@ -122,7 +142,12 @@ impl AgentSessionAdapter for AntigravityAdapter {
         })
     }
 
-    fn scan_active_files(&self, home: &Path, max_age_ms: u64, sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        home: &Path,
+        max_age_ms: u64,
+        sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         let now = current_epoch_ms();
         let brain = home.join(".gemini/antigravity/brain");
         if let Ok(dirs) = std::fs::read_dir(&brain) {
@@ -139,7 +164,10 @@ impl AgentSessionAdapter for AntigravityAdapter {
 
                     if let Ok(meta) = log_p.metadata() {
                         if let Ok(mtime) = meta.modified() {
-                            let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                            let epoch = mtime
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as u64;
                             latest_mtime = epoch;
                             latest_size = meta.len();
                         }
@@ -147,7 +175,9 @@ impl AgentSessionAdapter for AntigravityAdapter {
 
                     // Check if tasks in .system_generated/tasks were modified more recently
                     // (only for conversations active within a recent window to avoid stat-ing thousands of historical task logs)
-                    if latest_mtime > 0 && now.saturating_sub(latest_mtime) < max_age_ms.saturating_mul(15) {
+                    if latest_mtime > 0
+                        && now.saturating_sub(latest_mtime) < max_age_ms.saturating_mul(15)
+                    {
                         let tasks_dir = p.join(".system_generated/tasks");
                         if let Ok(entries) = std::fs::read_dir(&tasks_dir) {
                             for entry in entries.flatten() {
@@ -155,7 +185,11 @@ impl AgentSessionAdapter for AntigravityAdapter {
                                 if ep.extension().map(|e| e == "log").unwrap_or(false) {
                                     if let Ok(meta) = ep.metadata() {
                                         if let Ok(mtime) = meta.modified() {
-                                            let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                                            let epoch = mtime
+                                                .duration_since(std::time::UNIX_EPOCH)
+                                                .unwrap_or_default()
+                                                .as_millis()
+                                                as u64;
                                             if epoch > latest_mtime {
                                                 latest_mtime = epoch;
                                             }
@@ -194,15 +228,19 @@ impl AgentSessionAdapter for AntigravityAdapter {
     }
 
     fn read_default_settings(&self, _home: &Path) -> Option<(String, String)> {
-        let model = read_antigravity_state_model().unwrap_or_else(|| "Gemini Flash 3.8".to_string());
+        let model =
+            read_antigravity_state_model().unwrap_or_else(|| "Gemini Flash 3.8".to_string());
         Some((model, "gemini".to_string()))
     }
 
     fn check_turn_completed(&self, tail: &str, path: &Path) -> bool {
-        let mut completed_tasks: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut completed_tasks: std::collections::HashSet<String> =
+            std::collections::HashSet::new();
         let mut pending_tasks: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut completed_subagents: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut pending_subagents: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut completed_subagents: std::collections::HashSet<String> =
+            std::collections::HashSet::new();
+        let mut pending_subagents: std::collections::HashSet<String> =
+            std::collections::HashSet::new();
 
         // 1. Scan the tail forward to identify launched background tasks and subagents vs completions
         for line in tail.lines() {
@@ -233,14 +271,21 @@ impl AgentSessionAdapter for AntigravityAdapter {
                 // Subagent completion messages (e.g. sender=<uuid>)
                 if let Some(sender_pos) = content.find("sender=") {
                     let rem = &content[sender_pos + 7..];
-                    let sender_id = rem.split_whitespace().next().unwrap_or("").trim_matches('"');
+                    let sender_id = rem
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .trim_matches('"');
                     if !sender_id.contains("/task-") && !sender_id.is_empty() {
                         completed_subagents.insert(sender_id.to_string());
                     }
                 }
 
                 // Background task launched
-                if status == "RUNNING" || status == "IN_PROGRESS" || content.contains("Tool is running as a background task with task id: ") {
+                if status == "RUNNING"
+                    || status == "IN_PROGRESS"
+                    || content.contains("Tool is running as a background task with task id: ")
+                {
                     if let Some(pos) = content.find("task id: ") {
                         let rem = &content[pos + 9..];
                         let task_id = rem.lines().next().unwrap_or("").trim();
@@ -256,9 +301,13 @@ impl AgentSessionAdapter for AntigravityAdapter {
                         for tc in tool_calls {
                             if tc.get("name").and_then(|n| n.as_str()) == Some("invoke_subagent") {
                                 if let Some(args) = tc.get("args") {
-                                    if let Some(subs) = args.get("Subagents").and_then(|s| s.as_array()) {
+                                    if let Some(subs) =
+                                        args.get("Subagents").and_then(|s| s.as_array())
+                                    {
                                         for sub in subs {
-                                            if let Some(role) = sub.get("Role").and_then(|r| r.as_str()) {
+                                            if let Some(role) =
+                                                sub.get("Role").and_then(|r| r.as_str())
+                                            {
                                                 pending_subagents.insert(role.to_string());
                                             }
                                         }
@@ -294,7 +343,11 @@ impl AgentSessionAdapter for AntigravityAdapter {
                         if p.extension().map(|e| e == "log").unwrap_or(false) {
                             if let Ok(meta) = p.metadata() {
                                 if let Ok(mtime) = meta.modified() {
-                                    let epoch = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                                    let epoch = mtime
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .unwrap_or_default()
+                                        .as_millis()
+                                        as u64;
                                     // If a task log was written to in the last 20 seconds, a background task is actively running!
                                     if now.saturating_sub(epoch) < 20_000 {
                                         return false;
@@ -324,12 +377,19 @@ impl AgentSessionAdapter for AntigravityAdapter {
                 }
 
                 // If user just input, or a tool produced output (GENERIC / TOOL_RESULT), or system notification arrived, turn is in-flight
-                if typ == "USER_INPUT" || typ == "GENERIC" || typ == "TOOL_RESULT" || typ == "SYSTEM_MESSAGE" || src == "TOOL_CALL" || src == "SYSTEM" {
+                if typ == "USER_INPUT"
+                    || typ == "GENERIC"
+                    || typ == "TOOL_RESULT"
+                    || typ == "SYSTEM_MESSAGE"
+                    || src == "TOOL_CALL"
+                    || src == "SYSTEM"
+                {
                     return false;
                 }
 
                 if typ == "PLANNER_RESPONSE" {
-                    let has_tools = v.get("tool_calls")
+                    let has_tools = v
+                        .get("tool_calls")
                         .and_then(|tc| tc.as_array())
                         .map(|a| !a.is_empty())
                         .unwrap_or(false);
@@ -348,7 +408,11 @@ impl AgentSessionAdapter for AntigravityAdapter {
 pub fn find_conversation_dir(path: &Path) -> Option<PathBuf> {
     let mut curr = path;
     while let Some(parent) = curr.parent() {
-        if curr.file_name().map(|f| f == ".system_generated").unwrap_or(false) {
+        if curr
+            .file_name()
+            .map(|f| f == ".system_generated")
+            .unwrap_or(false)
+        {
             return parent.to_path_buf().into();
         }
         curr = parent;

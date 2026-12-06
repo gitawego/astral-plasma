@@ -1,5 +1,5 @@
-use astral_plasma::domain::branding;
 use astral_plasma::application::plasma_service::PlasmaControlUseCase;
+use astral_plasma::domain::branding;
 use astral_plasma::domain::plasma::is_panel_target_match;
 use astral_plasma::domain::ports::PlasmaControlPort;
 use astral_plasma::infrastructure::plasma_adapter::PlasmaAdapter;
@@ -35,7 +35,9 @@ fn test_plasma_backup_and_restore_rust() {
     let orig_shell = "[PlasmaViews][Panel 42]\nthickness=40\n";
     fs::write(&shellrc, orig_shell).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::PLASMA_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::PLASMA_BACKUP_SUBDIR);
 
     std::env::set_var("XDG_CONFIG_HOME", &mock_config);
     std::env::set_var("XDG_DATA_HOME", &mock_data);
@@ -64,12 +66,20 @@ fn test_plasma_backup_and_restore_rust() {
     // 4. Overwrite active config to test idempotence
     fs::write(&appletsrc, "[Modified]").unwrap();
     let _ = use_case.backup_and_disable("all", None).unwrap();
-    assert_eq!(fs::read_to_string(&backed_applet).unwrap(), orig_applet, "Pristine backup must not be overwritten");
+    assert_eq!(
+        fs::read_to_string(&backed_applet).unwrap(),
+        orig_applet,
+        "Pristine backup must not be overwritten"
+    );
 
     // 5. Restore
     let restored = use_case.restore().unwrap();
     assert!(restored);
-    assert_eq!(fs::read_to_string(&appletsrc).unwrap(), orig_applet, "Original config restored");
+    assert_eq!(
+        fs::read_to_string(&appletsrc).unwrap(),
+        orig_applet,
+        "Original config restored"
+    );
 
     let st3 = use_case.get_status().unwrap();
     assert!(!st3.session_active);
@@ -96,7 +106,11 @@ fn test_plasma_status_struct_serialization() {
 
     let status = PlasmaStatus {
         panels: panels.clone(),
-        backup_dir: format!("/home/user/.local/share/{}/{}", branding::DATA_DIR, branding::PLASMA_BACKUP_SUBDIR),
+        backup_dir: format!(
+            "/home/user/.local/share/{}/{}",
+            branding::DATA_DIR,
+            branding::PLASMA_BACKUP_SUBDIR
+        ),
         session_active: true,
         watchdog_pid: Some(12345),
     };
@@ -108,7 +122,8 @@ fn test_plasma_status_struct_serialization() {
     assert!(json_str.contains(r#""session_active":true"#));
     assert!(json_str.contains(r#""watchdog_pid":12345"#));
 
-    let deserialized: PlasmaStatus = serde_json::from_str(&json_str).expect("Failed to deserialize PlasmaStatus");
+    let deserialized: PlasmaStatus =
+        serde_json::from_str(&json_str).expect("Failed to deserialize PlasmaStatus");
     assert_eq!(deserialized.panels.len(), 2);
     assert_eq!(deserialized.panels[0].id, 98);
     assert_eq!(deserialized.panels[1].location, "bottom");
@@ -125,7 +140,9 @@ fn test_plasma_layout_fallback_and_stop_watchdog() {
     fs::create_dir_all(&mock_config).unwrap();
     fs::create_dir_all(&mock_data).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::PLASMA_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::PLASMA_BACKUP_SUBDIR);
     fs::create_dir_all(&backup_dir).unwrap();
 
     // Create a mock layout.js in backup
@@ -146,7 +163,10 @@ fn test_plasma_layout_fallback_and_stop_watchdog() {
     // Test restore restores layout and clears session
     let restored = adapter.restore_config().unwrap();
     assert!(restored);
-    assert!(!backup_dir.join("session_active").exists(), "session_active flag must be cleared upon restore");
+    assert!(
+        !backup_dir.join("session_active").exists(),
+        "session_active flag must be cleared upon restore"
+    );
 }
 
 #[tokio::test]
@@ -173,7 +193,9 @@ async fn test_watchdog_loop_on_target_exit() {
     fs::create_dir_all(&mock_config).unwrap();
     fs::create_dir_all(&mock_data).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::PLASMA_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::PLASMA_BACKUP_SUBDIR);
     fs::create_dir_all(&backup_dir).unwrap();
     fs::write(backup_dir.join("layout.js"), "// test layout").unwrap();
     fs::write(backup_dir.join("session_active"), "").unwrap();
@@ -191,9 +213,11 @@ async fn test_watchdog_loop_on_target_exit() {
     // Run watchdog loop with exited target process
     let res = astral_plasma::application::plasma_service::run_watchdog_loop(child_pid).await;
     assert!(res.is_ok());
-    assert!(!backup_dir.join("session_active").exists(), "Watchdog must restore and clear session_active flag");
+    assert!(
+        !backup_dir.join("session_active").exists(),
+        "Watchdog must restore and clear session_active flag"
+    );
 }
-
 
 #[test]
 fn test_plasma_restore_layout_replay_policy() {
@@ -202,12 +226,18 @@ fn test_plasma_restore_layout_replay_policy() {
     // A perfect file restore can still leave plasmashell with no panels: it
     // restarts from its in-memory layout. Whenever the backup carries a dumped
     // layout and the running shell shows nothing, the layout must be replayed.
-    assert!(should_replay_layout(0, true),
-        "0 panels + layout backup must replay the dumped layout");
-    assert!(!should_replay_layout(0, false),
-        "0 panels without a layout backup: nothing to replay");
-    assert!(!should_replay_layout(2, true),
-        "panels present: replaying would duplicate them");
+    assert!(
+        should_replay_layout(0, true),
+        "0 panels + layout backup must replay the dumped layout"
+    );
+    assert!(
+        !should_replay_layout(0, false),
+        "0 panels without a layout backup: nothing to replay"
+    );
+    assert!(
+        !should_replay_layout(2, true),
+        "panels present: replaying would duplicate them"
+    );
     assert!(!should_replay_layout(1, false));
 }
 
@@ -217,14 +247,19 @@ fn test_plasmashell_stop_never_uses_kquitapp() {
     // (`Application plasmashell could not be found using service
     // org.kde.plasmashell and path /MainApplication`), so a restore that relies
     // on it silently leaves plasmashell running with its stale in-memory layout.
-    let source = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/src/infrastructure/plasma_adapter.rs"),
-    )
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/infrastructure/plasma_adapter.rs"
+    ))
     .expect("plasma_adapter.rs must be readable");
-    assert!(!source.contains("Command::new(\"kquitapp"),
-        "plasma_adapter must not invoke kquitapp6 (broken for plasmashell on Plasma 6)");
-    assert!(source.contains("systemctl"),
-        "plasma_adapter must stop/start plasmashell through its systemd user unit");
+    assert!(
+        !source.contains("Command::new(\"kquitapp"),
+        "plasma_adapter must not invoke kquitapp6 (broken for plasmashell on Plasma 6)"
+    );
+    assert!(
+        source.contains("systemctl"),
+        "plasma_adapter must stop/start plasmashell through its systemd user unit"
+    );
 }
 
 #[test]
@@ -233,13 +268,13 @@ fn test_disable_panels_never_destructively_removes_containments() {
     // configurations at runtime, causing loss of pinned taskbar apps, custom
     // widgets, and corrupted empty configs upon crash. Panels must be hidden
     // via service lifecycle (stop_plasmashell) or non-destructive hiding.
-    let source = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/src/infrastructure/plasma_adapter.rs"),
-    )
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/infrastructure/plasma_adapter.rs"
+    ))
     .expect("plasma_adapter.rs must be readable");
     assert!(
         !source.contains(".remove()"),
         "plasma_adapter must never invoke destructive .remove() on user containments"
     );
 }
-

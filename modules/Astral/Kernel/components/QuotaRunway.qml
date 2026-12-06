@@ -1,5 +1,5 @@
 import QtQuick
-import "../theme"
+import "../tokens"
 import "StateColor.js" as StateColor
 import "QuotaMath.js" as QuotaMath
 

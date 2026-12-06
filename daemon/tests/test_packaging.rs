@@ -45,7 +45,10 @@ fn the_package_installs_the_binary_pacman_owns() {
 #[test]
 fn the_package_documents_who_updates_it() {
     let readme = read("packaging/aur/README.md");
-    assert!(readme.contains("pacman -Qo"), "ownership is detected, not assumed");
+    assert!(
+        readme.contains("pacman -Qo"),
+        "ownership is detected, not assumed"
+    );
     assert!(
         readme.contains("must not self-update"),
         "the reason the updates page refuses is documentation, not folklore"
@@ -57,7 +60,10 @@ fn updates_are_documented_where_the_apps_platform_expects_them() {
     // docs/APPS-PLATFORM-SPEC.md links docs/UPDATES.md as the install/update
     // ownership contract; the phases it names must stay described.
     let spec = read("docs/APPS-PLATFORM-SPEC.md");
-    assert!(spec.contains("UPDATES.md"), "the apps platform links the update contract");
+    assert!(
+        spec.contains("UPDATES.md"),
+        "the apps platform links the update contract"
+    );
     let updates = read("docs/UPDATES.md");
     for phase in ["P2", "P3", "P4", "P5", "P6"] {
         assert!(

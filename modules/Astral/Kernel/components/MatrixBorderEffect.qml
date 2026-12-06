@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import "motion"
 import Qt5Compat.GraphicalEffects
-import "../theme"
-import "../config"
+import "../tokens"
+import "../Host"
 
 Item {
     id: root

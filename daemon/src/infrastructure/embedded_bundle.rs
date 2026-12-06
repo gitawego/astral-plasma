@@ -1,8 +1,8 @@
 use crate::domain::branding;
+use crate::domain::ports::DynResult;
 use include_dir::{include_dir, Dir};
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::domain::ports::DynResult;
 
 pub static SHELL_QML: &str = include_str!("../../../shell.qml");
 /// The kernel, AppKit and the bundled apps: one tree, because they are one module

@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+use crate::application::app_catalog_service::CatalogSource;
 use crate::application::app_sdk::lint_dir;
 use crate::domain::app_bundle::sha256_hex;
-use crate::application::app_catalog_service::CatalogSource;
 use crate::domain::app_catalog::{Catalog, CatalogEntry};
 use crate::domain::app_manifest::Manifest;
 use crate::domain::ports::DynResult;
@@ -153,7 +153,10 @@ fn merge(path: &Path, entry: CatalogEntry) -> DynResult<(Catalog, bool)> {
         }
     };
 
-    let existing = catalog.apps.iter().position(|candidate| candidate.id == entry.id);
+    let existing = catalog
+        .apps
+        .iter()
+        .position(|candidate| candidate.id == entry.id);
     match existing {
         Some(index) => {
             catalog.apps[index] = entry;
@@ -213,21 +216,34 @@ mod tests {
         let second = publish(&app, Some(&artifact), Some(&catalog), None).unwrap();
         assert!(second.replaced, "the same id is replaced, not duplicated");
 
-        let written = crate::application::app_catalog_service::load(&CatalogSource::File(
-            catalog.clone(),
-        ))
-        .unwrap();
+        let written =
+            crate::application::app_catalog_service::load(&CatalogSource::File(catalog.clone()))
+                .unwrap();
         assert_eq!(written.apps.len(), 2, "one entry per app");
-        assert!(written.apps.iter().any(|entry| entry.id == "io.github.alice.clock"));
-        assert!(written.apps.iter().any(|entry| entry.id == "io.github.alice.timer"));
+        assert!(written
+            .apps
+            .iter()
+            .any(|entry| entry.id == "io.github.alice.clock"));
+        assert!(written
+            .apps
+            .iter()
+            .any(|entry| entry.id == "io.github.alice.timer"));
     }
 
     #[test]
     fn a_url_base_makes_the_artifact_absolute() {
         let (_workspace, app, artifact) = packed("io.github.alice.clock");
-        let published = publish(&app, Some(&artifact), None, Some("https://example.org/apps/"))
-            .unwrap();
-        assert!(published.entry.artifact.starts_with("https://example.org/apps/"));
+        let published = publish(
+            &app,
+            Some(&artifact),
+            None,
+            Some("https://example.org/apps/"),
+        )
+        .unwrap();
+        assert!(published
+            .entry
+            .artifact
+            .starts_with("https://example.org/apps/"));
         assert!(published.entry.artifact.ends_with(".astralapp"));
     }
 
@@ -236,7 +252,10 @@ mod tests {
         let (_workspace, app, artifact) = packed("io.github.alice.clock");
         std::fs::write(app.join("bad.qml"), "import Astral.Kernel 1.0\nItem { }\n").unwrap();
         let error = publish(&app, Some(&artifact), None, None).unwrap_err();
-        assert!(error.to_string().contains("would fail to install"), "got: {error}");
+        assert!(
+            error.to_string().contains("would fail to install"),
+            "got: {error}"
+        );
     }
 
     #[test]
@@ -245,6 +264,9 @@ mod tests {
         let app = workspace.path().join("src");
         create_app("io.github.alice.clock", Template::Surface, &app).unwrap();
         let error = publish(&app, None, None, None).unwrap_err();
-        assert!(error.to_string().contains("astral app pack"), "got: {error}");
+        assert!(
+            error.to_string().contains("astral app pack"),
+            "got: {error}"
+        );
     }
 }

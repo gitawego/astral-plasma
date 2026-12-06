@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import "../theme"
+import "../tokens"
 
 Item {
     id: root

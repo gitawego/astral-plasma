@@ -6,6 +6,7 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/services/ClockZones.js" as ClockZones
+import Astral.Kernel.Host 1.0
 
 // World Clock: the cities shown under the local time in the clock popout.
 //
@@ -35,11 +36,11 @@ SettingsPage {
     readonly property bool hasTimeService: typeof ClockZoneService !== "undefined" && ClockZoneService !== null
 
     /// The OS time zone, read from /etc/localtime — the one the clocks follow.
-    property string systemZone: hasTimeService ? ClockZoneService.systemZone : ""
+    property string systemZone: hasTimeService ? ClockPort.systemZone : ""
     /// The live rows: every configured city with its wall clock as of now.
-    property var rows: hasTimeService ? ClockZoneService.rows : []
+    property var rows: hasTimeService ? ClockPort.rows : []
     /// Every zone the OS ships.
-    property var availableZones: hasTimeService ? ClockZoneService.allZones : []
+    property var availableZones: hasTimeService ? ClockPort.allZones : []
     /// The configured cities, in order.
     property var clockZones: (typeof Config !== "undefined" && Config && Config.clockTimeZones)
         ? Config.clockTimeZones : []
@@ -47,8 +48,8 @@ SettingsPage {
     readonly property int clockZoneCount: ClockZones.normalize(root.clockZones).length
     readonly property int clockZoneMax: ClockZones.MAX_ZONES
     readonly property bool clockCanAdd: ClockZones.canAdd(root.clockZones)
-    readonly property string localTime: hasTimeService ? ClockZoneService.localTime : ""
-    readonly property string localAbbr: hasTimeService ? ClockZoneService.referenceAbbr : ""
+    readonly property string localTime: hasTimeService ? ClockPort.localTime : ""
+    readonly property string localAbbr: hasTimeService ? ClockPort.referenceAbbr : ""
 
     // The search covers the WHOLE catalog, not just what is missing: a city you
     // already have must still be findable (it is shown as added), otherwise
@@ -58,13 +59,13 @@ SettingsPage {
     readonly property var clockMatches: matchZones(root.availableZones, clockSearch.text)
 
     function matchZones(list, query) {
-        if (root.hasTimeService) return ClockZoneService.matches(list, query);
+        if (root.hasTimeService) return ClockPort.matches(list, query);
         return ClockZones.filterZones(list, query);
     }
 
     /// "Country · description" where the database has one, else the region.
     function zoneSubtitle(zone) {
-        if (root.hasTimeService) return ClockZoneService.subtitle(zone);
+        if (root.hasTimeService) return ClockPort.subtitle(zone);
         return ClockZones.regionFromZoneId(zone);
     }
 
@@ -72,13 +73,13 @@ SettingsPage {
         if (!root.hasTimeService) return;
         // Re-read both: the zone database can be updated, and the system zone can
         // be changed in the system settings while the shell keeps running.
-        ClockZoneService.ensureZonesLoaded();
-        ClockZoneService.refreshSystemZone();
-        ClockZoneService.pageOpen = true;
+        ClockPort.ensureZonesLoaded();
+        ClockPort.refreshSystemZone();
+        ClockPort.pageOpen = true;
     }
 
     Component.onDestruction: {
-        if (root.hasTimeService) ClockZoneService.pageOpen = false;
+        if (root.hasTimeService) ClockPort.pageOpen = false;
     }
 
     // =========================================================================
@@ -244,7 +245,7 @@ SettingsPage {
     /** Hand the system time zone to the system's own settings dialog. */
     function openSystemTimeSettings() {
         if (!root.hasTimeService) return;
-        ClockZoneService.openSystemTimeSettings();
+        ClockPort.openSystemTimeSettings();
     }
 
     // =========================================================================

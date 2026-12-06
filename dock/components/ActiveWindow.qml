@@ -3,12 +3,13 @@ import "../../modules/Astral/Kernel/theme"
 import "../../modules/Astral/Kernel/components"
 import "../../modules/Astral/Kernel/services"
 import "../../modules/Astral/Kernel/config"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
 
-    readonly property string displayTitle: WindowService.title
-    readonly property bool hasWindow: WindowService.activeWindow !== null
+    readonly property string displayTitle: WindowPort.title
+    readonly property bool hasWindow: WindowPort.activeWindow !== null
 
     implicitWidth: 44
     implicitHeight: Math.min(220, Math.max(60, titleText.implicitWidth + 36))
@@ -25,8 +26,8 @@ Item {
 
             MaterialIcon {
                 anchors.centerIn: parent
-                iconName: WindowService.activeIconName
-                text: WindowService.materialIcon || "desktop_windows"
+                iconName: WindowPort.activeIconName
+                text: WindowPort.materialIcon || "desktop_windows"
                 size: 18
                 color: Colors.primary
             }

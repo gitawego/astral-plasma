@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "id": "org.astralplasma.overview",
+  "name": "Overview",
+  "version": "0.1.0",
+  "kernelApi": 1,
+  "dataSchema": 1,
+  "trust": "official",
+  "runtime": "embedded",
+  "publisher": {
+    "name": "Astral Plasma",
+    "key": "minisign:RWSplaceholderReleaseKey"
+  },
+  "entry": {
+    "root": "OverviewApp.qml"
+  },
+  "requires": {
+    "capabilities": [],
+    "qtModules": [],
+    "apps": []
+  },
+  "permissions": [
+    "session.read",
+    "session.control",
+    "windows.read",
+    "windows.control"
+  ],
+  "distribution": "preinstalled",
+  "testSuites": [
+    "tst_active_apps_overview_wiring.qml",
+    "tst_active_apps_overview_search.qml",
+    "tst_overview_apphost.qml"
+  ]
+}

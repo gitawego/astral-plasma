@@ -240,7 +240,11 @@ pub fn parse_task(v: &serde_json::Value) -> Option<DownloadTask> {
     let download_speed = v.get("downloadSpeed").map(num_from_value).unwrap_or(0);
     let split = v
         .get("split")
-        .and_then(|s| s.as_str().map(str::to_string).or_else(|| s.as_u64().map(|n| n.to_string())))
+        .and_then(|s| {
+            s.as_str()
+                .map(str::to_string)
+                .or_else(|| s.as_u64().map(|n| n.to_string()))
+        })
         .and_then(|s| s.trim().parse::<u32>().ok())
         .filter(|n| *n > 0);
     let dir = v
@@ -257,7 +261,11 @@ pub fn parse_task(v: &serde_json::Value) -> Option<DownloadTask> {
     // Name: first file path wins, else first URI, else the gid.
     let mut name = String::new();
     if let Some(files) = v.get("files").and_then(|f| f.as_array()) {
-        if let Some(path) = files.first().and_then(|f| f.get("path")).and_then(|p| p.as_str()) {
+        if let Some(path) = files
+            .first()
+            .and_then(|f| f.get("path"))
+            .and_then(|p| p.as_str())
+        {
             if !path.is_empty() {
                 name = derive_filename(path);
             }
@@ -321,7 +329,10 @@ impl NewDownloadOptions {
         if let Some(s) = self.split {
             let s = clamp_split(s as i64).to_string();
             m.insert("split".into(), serde_json::Value::String(s.clone()));
-            m.insert("max-connection-per-server".into(), serde_json::Value::String(s));
+            m.insert(
+                "max-connection-per-server".into(),
+                serde_json::Value::String(s),
+            );
         }
         if let Some(c) = self.max_connection_per_server {
             m.insert(
@@ -351,7 +362,11 @@ pub struct DownloadHistory {
 impl DownloadHistory {
     /// Inserts or updates a task. Dismissed items are ignored unless explicitly un-dismissed.
     pub fn add_or_update(&mut self, task: DownloadTask) {
-        if self.dismissed.iter().any(|d| d == &task.gid || (!task.name.is_empty() && d == &task.name)) {
+        if self
+            .dismissed
+            .iter()
+            .any(|d| d == &task.gid || (!task.name.is_empty() && d == &task.name))
+        {
             return;
         }
         if let Some(existing) = self.items.iter_mut().find(|t| {
@@ -373,7 +388,11 @@ impl DownloadHistory {
 
     /// Dismisses a task by gid or name, removing it from active history and preventing re-import.
     pub fn dismiss(&mut self, gid_or_name: &str) {
-        if let Some(pos) = self.items.iter().position(|t| t.gid == gid_or_name || t.name == gid_or_name) {
+        if let Some(pos) = self
+            .items
+            .iter()
+            .position(|t| t.gid == gid_or_name || t.name == gid_or_name)
+        {
             let item = self.items.remove(pos);
             if !self.dismissed.contains(&item.gid) {
                 self.dismissed.push(item.gid);
@@ -399,7 +418,6 @@ impl DownloadHistory {
         self.items.clear();
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // Engine settings
@@ -454,12 +472,16 @@ impl EngineSettings {
 
     /// The limit as aria2 spells it: `<n>K` (or nothing at all when unlimited).
     fn limit_arg(&self) -> Option<String> {
-        (self.speed_limit_kbps > 0).then(|| format!("--max-overall-download-limit={}K", self.speed_limit_kbps))
+        (self.speed_limit_kbps > 0)
+            .then(|| format!("--max-overall-download-limit={}K", self.speed_limit_kbps))
     }
 
     /// argv fragments for a freshly spawned engine.
     pub fn spawn_args(&self) -> Vec<String> {
-        let mut args = vec![format!("--max-concurrent-downloads={}", self.max_concurrent_downloads)];
+        let mut args = vec![format!(
+            "--max-concurrent-downloads={}",
+            self.max_concurrent_downloads
+        )];
         if let Some(limit) = self.limit_arg() {
             args.push(limit);
         }
@@ -482,13 +504,11 @@ impl EngineSettings {
         );
         m.insert(
             "max-overall-download-limit".into(),
-            serde_json::Value::String(
-                if self.speed_limit_kbps > 0 {
-                    format!("{}K", self.speed_limit_kbps)
-                } else {
-                    "0".to_string()
-                },
-            ),
+            serde_json::Value::String(if self.speed_limit_kbps > 0 {
+                format!("{}K", self.speed_limit_kbps)
+            } else {
+                "0".to_string()
+            }),
         );
         if !self.dir.is_empty() {
             m.insert("dir".into(), serde_json::Value::String(self.dir.clone()));
@@ -579,7 +599,9 @@ pub fn install_outcome(exit_code: i32) -> InstallOutcome {
 /// privilege helper (`pkexec`), which is what shows the native password dialog.
 /// `None` for a distribution we cannot name a package for, so the caller points
 /// at the upstream build instead of inventing a command.
-pub fn aria2_install_argv(package_manager: crate::domain::voice::PackageManager) -> Option<Vec<String>> {
+pub fn aria2_install_argv(
+    package_manager: crate::domain::voice::PackageManager,
+) -> Option<Vec<String>> {
     use crate::domain::voice::PackageManager;
     let argv: Vec<&str> = match package_manager {
         PackageManager::Pacman => vec!["pacman", "-S", "--noconfirm", "aria2"],
@@ -593,7 +615,9 @@ pub fn aria2_install_argv(package_manager: crate::domain::voice::PackageManager)
 }
 
 /// The same install step, as the one-liner the user is shown.
-pub fn aria2_install_command(package_manager: crate::domain::voice::PackageManager) -> Option<&'static str> {
+pub fn aria2_install_command(
+    package_manager: crate::domain::voice::PackageManager,
+) -> Option<&'static str> {
     use crate::domain::voice::PackageManager;
     match package_manager {
         PackageManager::Pacman => Some("sudo pacman -S aria2"),

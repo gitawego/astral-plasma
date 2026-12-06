@@ -8,12 +8,12 @@
 //! See `docs/VOICE-INPUT-SPEC.md` for the decision record.
 
 use crate::domain::ports::{DynError, DynResult, SpeechToTextPort};
-use crate::infrastructure::whisper_stt_adapter::{models_dir, CancelHandle};
 use crate::domain::voice::{
     model_descriptors, setup_gap_for, staged_download_paths, EngineProbe, LanguageOption,
     ModelDescriptor, SetupGap, Transcript, VoiceEvent, VoiceSessionConfig, VoiceSettings,
     VoiceState, VoiceStatus, MODEL_CATALOG,
 };
+use crate::infrastructure::whisper_stt_adapter::{models_dir, CancelHandle};
 use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -79,9 +79,15 @@ impl VoiceService {
     /// Resolves an engine id to its adapter (pure dispatch, unit-tested).
     pub fn adapter_for_engine(engine_id: &str) -> Arc<dyn SpeechToTextPort> {
         match engine_id.trim() {
-            "soniox" => Arc::new(crate::infrastructure::soniox_stt_adapter::SonioxSttAdapter::new()),
-            "deepgram" => Arc::new(crate::infrastructure::deepgram_stt_adapter::DeepgramAdapter::new()),
-            "sherpa-onnx" => Arc::new(crate::infrastructure::sherpa_stt_adapter::SherpaOnnxAdapter::new()),
+            "soniox" => {
+                Arc::new(crate::infrastructure::soniox_stt_adapter::SonioxSttAdapter::new())
+            }
+            "deepgram" => {
+                Arc::new(crate::infrastructure::deepgram_stt_adapter::DeepgramAdapter::new())
+            }
+            "sherpa-onnx" => {
+                Arc::new(crate::infrastructure::sherpa_stt_adapter::SherpaOnnxAdapter::new())
+            }
             _ => Arc::new(crate::infrastructure::whisper_stt_adapter::WhisperCppAdapter::new()),
         }
     }
@@ -103,8 +109,13 @@ impl VoiceService {
 
     /// The engine and model catalogs the settings UI renders.
     pub fn catalogs(&self) -> (Vec<ModelDescriptor>, Vec<LanguageOption>) {
-        if self.settings.engine.trim() == crate::infrastructure::sherpa_stt_adapter::SHERPA_ENGINE_ID {
-            (crate::domain::voice::sherpa_model_descriptors(), crate::domain::voice::sherpa_language_options())
+        if self.settings.engine.trim()
+            == crate::infrastructure::sherpa_stt_adapter::SHERPA_ENGINE_ID
+        {
+            (
+                crate::domain::voice::sherpa_model_descriptors(),
+                crate::domain::voice::sherpa_language_options(),
+            )
         } else {
             (model_descriptors(), LanguageOption::all())
         }
@@ -141,10 +152,16 @@ impl VoiceService {
     }
 
     pub fn status(&self) -> VoiceStatus {
-        let probe = self.engine.probe().unwrap_or_else(|_| EngineProbe::missing(&self.settings.engine));
-        let is_deepgram = self.settings.engine.trim() == crate::infrastructure::deepgram_stt_adapter::DEEPGRAM_ENGINE_ID;
-        let is_soniox = self.settings.engine.trim() == crate::infrastructure::soniox_stt_adapter::SONIOX_ENGINE_ID;
-        let is_sherpa = self.settings.engine.trim() == crate::infrastructure::sherpa_stt_adapter::SHERPA_ENGINE_ID;
+        let probe = self
+            .engine
+            .probe()
+            .unwrap_or_else(|_| EngineProbe::missing(&self.settings.engine));
+        let is_deepgram = self.settings.engine.trim()
+            == crate::infrastructure::deepgram_stt_adapter::DEEPGRAM_ENGINE_ID;
+        let is_soniox = self.settings.engine.trim()
+            == crate::infrastructure::soniox_stt_adapter::SONIOX_ENGINE_ID;
+        let is_sherpa = self.settings.engine.trim()
+            == crate::infrastructure::sherpa_stt_adapter::SHERPA_ENGINE_ID;
 
         // Cloud engines have no binary: availability is key presence.
         let engine_available = if is_deepgram {
@@ -158,9 +175,11 @@ impl VoiceService {
         let model_present = if is_deepgram || is_soniox {
             true
         } else if is_sherpa {
-            crate::infrastructure::sherpa_stt_adapter::resolve_sherpa_model(&self.settings.model).is_some()
+            crate::infrastructure::sherpa_stt_adapter::resolve_sherpa_model(&self.settings.model)
+                .is_some()
         } else {
-            crate::infrastructure::whisper_stt_adapter::resolve_model_file(&self.settings.model).is_some()
+            crate::infrastructure::whisper_stt_adapter::resolve_model_file(&self.settings.model)
+                .is_some()
         };
 
         let model_path = if is_sherpa {
@@ -206,7 +225,11 @@ impl VoiceService {
             language: self.settings.language.clone(),
             setup_complete: gap == SetupGap::Ready,
             gap,
-            engine_install_command: if engine_available { None } else { self.engine_install_command() },
+            engine_install_command: if engine_available {
+                None
+            } else {
+                self.engine_install_command()
+            },
             gpu_acceleration_available: gpu_available,
             gpu_install_command: gpu_cmd,
             models_available,
@@ -221,7 +244,11 @@ impl VoiceService {
     /// reports success, so an interrupted download can never be mistaken for a
     /// usable model. `curl` is used rather than a new HTTP dependency, matching
     /// how `ai_quota_adapter` already reaches the network.
-    pub fn install_model<F: FnMut(f32)>(&self, model_id: &str, mut progress: F) -> DynResult<PathBuf> {
+    pub fn install_model<F: FnMut(f32)>(
+        &self,
+        model_id: &str,
+        mut progress: F,
+    ) -> DynResult<PathBuf> {
         if !crate::domain::voice::is_known_model(model_id) {
             return Err(format!("Unknown speech model '{model_id}'.").into());
         }
@@ -236,7 +263,13 @@ impl VoiceService {
             .map_err(|e| -> DynError { format!("Cannot create {}: {e}", dir.display()).into() })?;
 
         let (part_path, final_path) = staged_download_paths(&dir, entry.id);
-        Self::download_asset(&entry.display_name, &entry.url(), entry.size_bytes, &part_path, &mut progress)?;
+        Self::download_asset(
+            &entry.display_name,
+            &entry.url(),
+            entry.size_bytes,
+            &part_path,
+            &mut progress,
+        )?;
         std::fs::rename(&part_path, &final_path).map_err(|e| -> DynError {
             format!("Downloaded the model but could not install it: {e}").into()
         })?;
@@ -246,7 +279,10 @@ impl VoiceService {
     }
 
     /// Downloads SenseVoice-Small ONNX weights and tokens for sherpa-onnx.
-    pub fn install_sherpa_sensevoice_model<F: FnMut(f32)>(&self, mut progress: F) -> DynResult<PathBuf> {
+    pub fn install_sherpa_sensevoice_model<F: FnMut(f32)>(
+        &self,
+        mut progress: F,
+    ) -> DynResult<PathBuf> {
         let dir = models_dir().join(crate::domain::voice::SENSEVOICE_SMALL_ID);
         std::fs::create_dir_all(&dir)
             .map_err(|e| -> DynError { format!("Cannot create {}: {e}", dir.display()).into() })?;
@@ -274,9 +310,8 @@ impl VoiceService {
             &tokens_part,
             &mut |p| progress(0.98 + p * 0.02),
         )?;
-        std::fs::rename(&tokens_part, &tokens_final).map_err(|e| -> DynError {
-            format!("Cannot install SenseVoice tokens: {e}").into()
-        })?;
+        std::fs::rename(&tokens_part, &tokens_final)
+            .map_err(|e| -> DynError { format!("Cannot install SenseVoice tokens: {e}").into() })?;
 
         progress(1.0);
         Ok(dir)
@@ -287,7 +322,7 @@ impl VoiceService {
     /// model is never fatal: sessions fall back to energy endpointing, so this
     /// is an accuracy upgrade, not a readiness gate.
     pub fn install_vad_model<F: FnMut(f32)>(&self, mut progress: F) -> DynResult<PathBuf> {
-        use crate::domain::voice::{VAD_MODEL_SIZE_BYTES, VAD_MODEL_URL, vad_model_file_name};
+        use crate::domain::voice::{vad_model_file_name, VAD_MODEL_SIZE_BYTES, VAD_MODEL_URL};
         let dir = models_dir();
         std::fs::create_dir_all(&dir)
             .map_err(|e| -> DynError { format!("Cannot create {}: {e}", dir.display()).into() })?;
@@ -344,7 +379,9 @@ impl VoiceService {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| -> DynError { format!("Cannot start the download (is curl installed?): {e}").into() })?;
+            .map_err(|e| -> DynError {
+                format!("Cannot start the download (is curl installed?): {e}").into()
+            })?;
 
         let total = size_bytes as f64;
         if let Some(out) = child.stdout.take() {
@@ -354,7 +391,11 @@ impl VoiceService {
                 if let Some(fraction) = parse_curl_percent(&text) {
                     progress(fraction);
                 } else if let Some(done) = parse_curl_progress(&text) {
-                    progress(if total > 0.0 { ((done as f64 / total) as f32).clamp(0.0, 1.0) } else { 0.0 });
+                    progress(if total > 0.0 {
+                        ((done as f64 / total) as f32).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    });
                 }
             }
         }
@@ -482,7 +523,9 @@ impl VoiceService {
         // Wait for an explicit `start` so simply launching the process does not
         // open the microphone.
         let started = loop {
-            let Some(line) = lines.next() else { return Ok(()) };
+            let Some(line) = lines.next() else {
+                return Ok(());
+            };
             let line = match line {
                 Ok(l) => l,
                 Err(_) => return Ok(()),
@@ -527,9 +570,11 @@ impl VoiceService {
         if let Some(tag) = language_override {
             cfg = cfg.with_language_override(tag);
         }
-        let result = self.engine.run_session_cancellable(&cfg, &handle, &mut |event| {
-            let _ = emit(&mut out, &event);
-        });
+        let result = self
+            .engine
+            .run_session_cancellable(&cfg, &handle, &mut |event| {
+                let _ = emit(&mut out, &event);
+            });
 
         // The reader may still be blocked on stdin; it only observes flags, so
         // detaching is safe and avoids waiting on a pipe nobody will close.
@@ -760,7 +805,9 @@ mod tests {
     fn run_session_forwards_every_engine_event() {
         let svc = service(FakeEngine::new());
         let mut seen: Vec<VoiceEvent> = Vec::new();
-        let t = svc.run_session(|e| seen.push(e)).expect("session must succeed");
+        let t = svc
+            .run_session(|e| seen.push(e))
+            .expect("session must succeed");
 
         assert_eq!(t.text, "hello from the fake");
         assert_eq!(seen.len(), 4);
@@ -789,10 +836,8 @@ mod tests {
         let svc = service(FakeEngine::new());
         let input = std::io::Cursor::new(Vec::new());
         let mut out: Vec<u8> = Vec::new();
-        svc.run_control_loop(input, &mut out, |w, e| {
-            write_event(w, e).map(|_| ())
-        })
-        .unwrap();
+        svc.run_control_loop(input, &mut out, |w, e| write_event(w, e).map(|_| ()))
+            .unwrap();
         assert!(out.is_empty(), "no events without a start command");
     }
 
@@ -830,7 +875,10 @@ mod tests {
             .unwrap();
         let text = String::from_utf8(out).unwrap();
         assert!(text.contains("idle"), "cancel must return to idle: {text}");
-        assert!(!text.contains("Recording"), "cancel must not record: {text}");
+        assert!(
+            !text.contains("Recording"),
+            "cancel must not record: {text}"
+        );
     }
 
     #[test]
@@ -858,7 +906,10 @@ mod tests {
         svc.run_control_loop(input, &mut out, |w, e| write_event(w, e).map(|_| ()))
             .unwrap();
         let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("Final"), "a completed session must still transcribe: {text}");
+        assert!(
+            text.contains("Final"),
+            "a completed session must still transcribe: {text}"
+        );
     }
 
     #[test]
@@ -870,8 +921,10 @@ mod tests {
             .unwrap();
         let text = String::from_utf8(out).unwrap();
         // The transcript is empty, so nothing is inserted into the composer.
-        assert!(!text.contains("hello from the fake"),
-            "a cancelled utterance must not be transcribed: {text}");
+        assert!(
+            !text.contains("hello from the fake"),
+            "a cancelled utterance must not be transcribed: {text}"
+        );
     }
 
     #[test]
@@ -883,8 +936,10 @@ mod tests {
         svc.run_control_loop(input, &mut out, |w, e| write_event(w, e).map(|_| ()))
             .unwrap();
         let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("hello from the fake"),
-            "stop must keep the audio and transcribe it: {text}");
+        assert!(
+            text.contains("hello from the fake"),
+            "stop must keep the audio and transcribe it: {text}"
+        );
     }
 
     #[test]
@@ -973,16 +1028,27 @@ mod tests {
         assert!(!s.model.is_empty());
 
         // Explicit fallback tests for parse_settings
-        assert_eq!(parse_settings("").model, crate::domain::voice::DEFAULT_MODEL_ID);
-        assert_eq!(parse_settings("{}").model, crate::domain::voice::DEFAULT_MODEL_ID);
-        assert_eq!(parse_settings("not-valid-json").model, crate::domain::voice::DEFAULT_MODEL_ID);
+        assert_eq!(
+            parse_settings("").model,
+            crate::domain::voice::DEFAULT_MODEL_ID
+        );
+        assert_eq!(
+            parse_settings("{}").model,
+            crate::domain::voice::DEFAULT_MODEL_ID
+        );
+        assert_eq!(
+            parse_settings("not-valid-json").model,
+            crate::domain::voice::DEFAULT_MODEL_ID
+        );
     }
 
     #[test]
     fn catalogs_expose_models_and_languages() {
         let svc = service(FakeEngine::new());
         let (models, langs) = svc.catalogs();
-        assert!(models.iter().any(|m| m.id == crate::domain::voice::DEFAULT_MODEL_ID));
+        assert!(models
+            .iter()
+            .any(|m| m.id == crate::domain::voice::DEFAULT_MODEL_ID));
         assert!(langs.iter().any(|l| l.code == "zh"));
         assert!(langs.iter().any(|l| l.code == "en"));
     }
@@ -998,7 +1064,11 @@ mod tests {
         // Unknown ids and blanks fall back to local whisper (SPEC §11).
         for id in ["whisper-cpp", "", "klingon-stt", " whisper-cpp "] {
             let engine = VoiceService::adapter_for_engine(id);
-            assert_eq!(engine.probe().unwrap().engine_id, "whisper-cpp", "engine {id:?}");
+            assert_eq!(
+                engine.probe().unwrap().engine_id,
+                "whisper-cpp",
+                "engine {id:?}"
+            );
         }
     }
 }

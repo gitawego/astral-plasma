@@ -29,7 +29,9 @@ impl PiScanner {
         if let Some(ref d) = self.base_dir {
             return Some(d.clone());
         }
-        std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".pi/agent"))
+        std::env::var("HOME")
+            .ok()
+            .map(|h| PathBuf::from(h).join(".pi/agent"))
     }
 }
 

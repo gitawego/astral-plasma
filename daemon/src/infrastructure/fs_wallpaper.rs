@@ -174,10 +174,12 @@ impl FsWallpaperAdapter {
     }
 
     pub fn with_state_path(state_path: PathBuf) -> Self {
-        let home_dir = state_path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("/tmp"));
+        let home_dir = state_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
         Self::with_paths(home_dir, state_path)
     }
-
 
     pub fn with_paths(home_dir: PathBuf, state_path: PathBuf) -> Self {
         let thumbnail_cache_dir = home_dir
@@ -255,11 +257,16 @@ impl FsWallpaperAdapter {
         // Fast ffmpeg single-frame extraction (at 1s mark)
         let status = Command::new("ffmpeg")
             .args([
-                "-ss", "00:00:01",
-                "-i", &wallpaper.path.to_string_lossy(),
-                "-vframes", "1",
-                "-vf", "scale=480:-1",
-                "-q:v", "3",
+                "-ss",
+                "00:00:01",
+                "-i",
+                &wallpaper.path.to_string_lossy(),
+                "-vframes",
+                "1",
+                "-vf",
+                "scale=480:-1",
+                "-q:v",
+                "3",
                 "-y",
                 &thumb_path.to_string_lossy(),
             ])
@@ -360,11 +367,12 @@ impl WallpaperPort for FsWallpaperAdapter {
                     if let Some(val) = trimmed.strip_prefix("usersWallpapers=") {
                         for item in val.split(',') {
                             let item_clean = item.trim();
-                            let clean_path = if let Some(stripped) = item_clean.strip_prefix("file://") {
-                                stripped
-                            } else {
-                                item_clean
-                            };
+                            let clean_path =
+                                if let Some(stripped) = item_clean.strip_prefix("file://") {
+                                    stripped
+                                } else {
+                                    item_clean
+                                };
                             if !clean_path.is_empty() {
                                 let p = PathBuf::from(clean_path);
                                 if p.is_file() {
@@ -409,7 +417,10 @@ impl WallpaperPort for FsWallpaperAdapter {
             self.home_dir.join("Pictures").join("wallpapers"),
             self.home_dir.join("Pictures").join("Wallpapers"),
             self.home_dir.join("Pictures").join("Wallpaper"),
-            self.home_dir.join(".local").join("share").join("wallpapers"),
+            self.home_dir
+                .join(".local")
+                .join("share")
+                .join("wallpapers"),
         ];
 
         for udir in &user_dirs {
@@ -494,12 +505,17 @@ impl WallpaperPort for FsWallpaperAdapter {
         Ok(())
     }
 
-
-
     fn extract_palette(&self, path: &Path) -> DynResult<ColorPalette> {
         // Run matugen if installed, or fallback to pastel
         let output = Command::new("matugen")
-            .args(["image", &path.to_string_lossy(), "--source-color-index", "0", "--json", "hex"])
+            .args([
+                "image",
+                &path.to_string_lossy(),
+                "--source-color-index",
+                "0",
+                "--json",
+                "hex",
+            ])
             .output();
 
         if let Ok(out) = output {
@@ -512,11 +528,31 @@ impl WallpaperPort for FsWallpaperAdapter {
 
                 if let Ok(parsed) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
                     if let Some(colors) = parsed.get("colors").and_then(|c| c.get("dark")) {
-                        let primary = colors.get("primary").and_then(|v| v.as_str()).unwrap_or("#cba6f7").to_string();
-                        let secondary = colors.get("secondary").and_then(|v| v.as_str()).unwrap_or("#89b4fa").to_string();
-                        let surface = colors.get("surface").and_then(|v| v.as_str()).unwrap_or("#1e1e2e").to_string();
-                        let on_surface = colors.get("on_surface").and_then(|v| v.as_str()).unwrap_or("#cdd6f4").to_string();
-                        let accent = colors.get("tertiary").and_then(|v| v.as_str()).unwrap_or("#f5c2e7").to_string();
+                        let primary = colors
+                            .get("primary")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("#cba6f7")
+                            .to_string();
+                        let secondary = colors
+                            .get("secondary")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("#89b4fa")
+                            .to_string();
+                        let surface = colors
+                            .get("surface")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("#1e1e2e")
+                            .to_string();
+                        let on_surface = colors
+                            .get("on_surface")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("#cdd6f4")
+                            .to_string();
+                        let accent = colors
+                            .get("tertiary")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("#f5c2e7")
+                            .to_string();
 
                         return Ok(ColorPalette {
                             primary,

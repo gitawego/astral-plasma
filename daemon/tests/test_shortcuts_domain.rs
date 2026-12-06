@@ -17,12 +17,21 @@ _launch=Meta+B,none,Firefox
 "#;
 
     let mut ini = KdeIniFile::parse(raw);
-    assert_eq!(ini.get("kwin", "Window Close").as_deref(), Some("Alt+F4,none,Close Window"));
-    assert_eq!(ini.get("firefox", "_launch").as_deref(), Some("Meta+B,none,Firefox"));
+    assert_eq!(
+        ini.get("kwin", "Window Close").as_deref(),
+        Some("Alt+F4,none,Close Window")
+    );
+    assert_eq!(
+        ini.get("firefox", "_launch").as_deref(),
+        Some("Meta+B,none,Firefox")
+    );
 
     // Granularly add one shortcut without touching other keys
     ini.set("kwin", "SampleAction", "Meta+Space,none,Sample Action");
-    assert_eq!(ini.get("kwin", "SampleAction").as_deref(), Some("Meta+Space,none,Sample Action"));
+    assert_eq!(
+        ini.get("kwin", "SampleAction").as_deref(),
+        Some("Meta+Space,none,Sample Action")
+    );
 
     // Granularly remove it again
     let removed = ini.remove("kwin", "SampleAction");
@@ -30,8 +39,14 @@ _launch=Meta+B,none,Firefox
     assert_eq!(ini.get("kwin", "SampleAction"), None);
 
     // Other keys remain intact
-    assert_eq!(ini.get("kwin", "Window Close").as_deref(), Some("Alt+F4,none,Close Window"));
-    assert_eq!(ini.get("firefox", "_launch").as_deref(), Some("Meta+B,none,Firefox"));
+    assert_eq!(
+        ini.get("kwin", "Window Close").as_deref(),
+        Some("Alt+F4,none,Close Window")
+    );
+    assert_eq!(
+        ini.get("firefox", "_launch").as_deref(),
+        Some("Meta+B,none,Firefox")
+    );
 }
 
 #[test]
@@ -52,7 +67,9 @@ _launch=Meta+Shift+B,none,Firefox
 "#;
     fs::write(&kglobal_path, initial_content).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::SHORTCUTS_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::SHORTCUTS_BACKUP_SUBDIR);
 
     std::env::set_var("XDG_CONFIG_HOME", &mock_config);
     std::env::set_var("XDG_DATA_HOME", &mock_data);
@@ -76,7 +93,9 @@ _launch=Meta+Shift+B,none,Firefox
     // `scripts/bind_shortcuts.sh` writes: the claim check compares against it, so
     // a hardcoded label here would let the two sides drift apart.
     assert_eq!(
-        current_ini.get("kwin", branding::SHORTCUT_LAUNCHER_KEY).as_deref(),
+        current_ini
+            .get("kwin", branding::SHORTCUT_LAUNCHER_KEY)
+            .as_deref(),
         Some(astral_plasma::domain::shortcuts::launcher_binding("meta-space").as_str())
     );
 
@@ -156,7 +175,9 @@ run command=Meta+Space,none,Run Command
 "#;
     fs::write(&kglobal_path, initial_content).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::SHORTCUTS_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::SHORTCUTS_BACKUP_SUBDIR);
 
     std::env::set_var("XDG_CONFIG_HOME", &mock_config);
     std::env::set_var("XDG_DATA_HOME", &mock_data);
@@ -199,7 +220,9 @@ KrohnkiteFocusPrev=Meta+,,none,Krohnkite: Focus Previous
 "#;
     fs::write(&kglobal_path, initial_content).unwrap();
 
-    let backup_dir = mock_data.join(branding::DATA_DIR).join(branding::SHORTCUTS_BACKUP_SUBDIR);
+    let backup_dir = mock_data
+        .join(branding::DATA_DIR)
+        .join(branding::SHORTCUTS_BACKUP_SUBDIR);
 
     std::env::set_var("XDG_CONFIG_HOME", &mock_config);
     std::env::set_var("XDG_DATA_HOME", &mock_data);
@@ -214,15 +237,28 @@ KrohnkiteFocusPrev=Meta+,,none,Krohnkite: Focus Previous
 
     // Verify conflicting actions are displaced during the session
     let bound_ini = KdeIniFile::parse(&fs::read_to_string(&kglobal_path).unwrap());
-    assert_eq!(bound_ini.get("kwin", "Overview").as_deref(), Some("none,none"));
-    assert_eq!(bound_ini.get("kwin", "Show Desktop").as_deref(), Some("none,none"));
-    assert_eq!(bound_ini.get("kwin", "KrohnkiteFocusPrev").as_deref(), Some("none,none"));
     assert_eq!(
-        bound_ini.get("kwin", branding::SHORTCUT_OVERVIEW_KEY).as_deref(),
+        bound_ini.get("kwin", "Overview").as_deref(),
+        Some("none,none")
+    );
+    assert_eq!(
+        bound_ini.get("kwin", "Show Desktop").as_deref(),
+        Some("none,none")
+    );
+    assert_eq!(
+        bound_ini.get("kwin", "KrohnkiteFocusPrev").as_deref(),
+        Some("none,none")
+    );
+    assert_eq!(
+        bound_ini
+            .get("kwin", branding::SHORTCUT_OVERVIEW_KEY)
+            .as_deref(),
         Some(format!("Meta\tMeta+W,none,{}", branding::SHORTCUT_OVERVIEW_LABEL).as_str())
     );
     assert_eq!(
-        bound_ini.get("kwin", branding::SHORTCUT_DASHBOARD_KEY).as_deref(),
+        bound_ini
+            .get("kwin", branding::SHORTCUT_DASHBOARD_KEY)
+            .as_deref(),
         Some(format!("Meta+D,none,{}", branding::SHORTCUT_DASHBOARD_LABEL).as_str())
     );
 

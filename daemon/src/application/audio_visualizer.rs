@@ -13,8 +13,8 @@ pub const NUM_BANDS: usize = 16;
 
 // Target center frequencies for the 16 bands (from sub-bass up to Nyquist ~4000Hz)
 pub const BAND_FREQUENCIES: [f32; NUM_BANDS] = [
-    60.0, 100.0, 150.0, 220.0, 320.0, 460.0, 660.0, 950.0, 1300.0, 1800.0, 2400.0, 2900.0,
-    3300.0, 3600.0, 3850.0, 4000.0,
+    60.0, 100.0, 150.0, 220.0, 320.0, 460.0, 660.0, 950.0, 1300.0, 1800.0, 2400.0, 2900.0, 3300.0,
+    3600.0, 3850.0, 4000.0,
 ];
 
 // Frequency weighting curve (pink-noise / equal loudness equalization)
@@ -143,10 +143,13 @@ impl AudioAnalyzer {
             return 0.0;
         }
 
-        let sum_ac_sq: f32 = samples.iter().map(|&s| {
-            let diff = s - mean;
-            diff * diff
-        }).sum();
+        let sum_ac_sq: f32 = samples
+            .iter()
+            .map(|&s| {
+                let diff = s - mean;
+                diff * diff
+            })
+            .sum();
 
         (sum_ac_sq / samples.len() as f32).sqrt().min(1.0)
     }
@@ -196,10 +199,18 @@ impl AudioAnalyzer {
                     *b = 0.0;
                 }
             }
-            if self.envelope_energy < 0.005 { self.envelope_energy = 0.0; }
-            if self.envelope_bass < 0.005 { self.envelope_bass = 0.0; }
-            if self.envelope_mid < 0.005 { self.envelope_mid = 0.0; }
-            if self.envelope_treble < 0.005 { self.envelope_treble = 0.0; }
+            if self.envelope_energy < 0.005 {
+                self.envelope_energy = 0.0;
+            }
+            if self.envelope_bass < 0.005 {
+                self.envelope_bass = 0.0;
+            }
+            if self.envelope_mid < 0.005 {
+                self.envelope_mid = 0.0;
+            }
+            if self.envelope_treble < 0.005 {
+                self.envelope_treble = 0.0;
+            }
 
             return VisualizerFrame {
                 energy: round3(self.envelope_energy),
@@ -214,7 +225,8 @@ impl AudioAnalyzer {
         let mut raw_bands = [0.0f32; NUM_BANDS];
         let mut max_band = 0.0f32;
         for i in 0..NUM_BANDS {
-            let base_mag = Self::goertzel_magnitude(samples, BAND_FREQUENCIES[i], SAMPLE_RATE as f32);
+            let base_mag =
+                Self::goertzel_magnitude(samples, BAND_FREQUENCIES[i], SAMPLE_RATE as f32);
             // Apply spectral weighting so high bands have lively dynamic motion
             let val = (base_mag * BAND_WEIGHTS[i]).min(1.0);
             raw_bands[i] = val;
@@ -264,7 +276,8 @@ impl AudioAnalyzer {
         let flux_threshold = (self.rolling_bass_avg * 0.18).max(0.04);
 
         if onset_flux > flux_threshold && inst_bass > 0.06 {
-            let transient = ((onset_flux - flux_threshold) / (flux_threshold * 1.5 + 0.05)).min(1.0);
+            let transient =
+                ((onset_flux - flux_threshold) / (flux_threshold * 1.5 + 0.05)).min(1.0);
             if transient > self.envelope_beat {
                 self.envelope_beat = transient; // Genuine transient strength derived from acoustic spectral flux
             } else {
@@ -375,7 +388,11 @@ pub fn spawn_pw_record(args: &[String]) -> io::Result<Child> {
 /// Discards stale accumulated bytes from the reader when the backlog exceeds 2 chunks,
 /// ensuring the visualizer processes only the latest audio at the live edge.
 /// Returns the number of bytes discarded.
-pub fn drain_pipe_backlog<R: Read>(reader: &mut R, backlog_bytes: usize, chunk_size: usize) -> io::Result<usize> {
+pub fn drain_pipe_backlog<R: Read>(
+    reader: &mut R,
+    backlog_bytes: usize,
+    chunk_size: usize,
+) -> io::Result<usize> {
     if backlog_bytes >= chunk_size * 2 {
         let to_skip = (backlog_bytes / chunk_size - 1) * chunk_size;
         if to_skip > 0 {
@@ -458,7 +475,9 @@ pub fn run_audio_visualizer(running_flag: Option<Arc<AtomicBool>>) -> DynResult<
 
                         let frame = analyzer.process_samples(&samples);
                         if let Ok(json) = serde_json::to_string(&frame) {
-                            if writeln!(out_handle, "{}", json).is_err() || out_handle.flush().is_err() {
+                            if writeln!(out_handle, "{}", json).is_err()
+                                || out_handle.flush().is_err()
+                            {
                                 break;
                             }
                         }

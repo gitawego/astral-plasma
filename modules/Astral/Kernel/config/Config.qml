@@ -1,30 +1,16 @@
 pragma Singleton
 
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import "../../Apps/Dashboard/DashboardTabs.js" as DashboardTabs
 import "./PopoutModes.js" as PopoutModes
 
-Singleton {
+Item {
     id: root
 
-    // Shipped defaults: the app-folder file. Read-only at runtime - it lives in
-    // the checkout, so writing to it would mix user preferences into version
-    // control and dirty the tree on every change.
-    readonly property string defaultConfigPath: Qt.resolvedUrl("./settings.json").toString().replace("file://", "")
-
-    // Live user settings: the XDG config dir, e.g.
-    // $XDG_CONFIG_HOME/astral-plasma/settings.json (~/.config/... by default).
-    // This is the only file ever written.
-    readonly property string userConfigPath: {
-        const xdg = (typeof Quickshell !== "undefined" && Quickshell.env)
-            ? Quickshell.env("XDG_CONFIG_HOME") : "";
-        const home = (typeof Quickshell !== "undefined" && Quickshell.env)
-            ? (Quickshell.env("HOME") || "") : "";
-        const base = (xdg && xdg.length > 0) ? xdg : (home + "/.config");
-        return base + "/astral-plasma/settings.json";
-    }
+    /// Shell-side adapter (settings files, daemon writes, env, icon lookup).
+    property var persistence: null
+    /// Filled by the adapter; pure-Qt callers get "" without one.
+    property var iconResolver: null
 
     // Code-level defaults. The live settings are the deep merge of these, the
     // shipped `defaultConfigPath` file, and the user's `userConfigPath` file.
@@ -122,7 +108,7 @@ Singleton {
         },
         "ai": {
             "enabled": true,
-            "pollIntervalMinutes": 5,
+            "pollIntervalMinutes": 15,
             "warningThresholdPercent": 80,
             "criticalThresholdPercent": 95,
             "dockPillMode": "dynamic"
@@ -151,6 +137,7 @@ Singleton {
     })
 
     property var settings: root.defaultSettings
+    signal settingsSaved()
 
     // Single Debug Mode toggle: freezes drawer auto-close for inspection, and
     // (legacy) shows every diagnostic trail while no logging level is set.
@@ -254,7 +241,7 @@ Singleton {
     // AI Token Plan Configuration
     readonly property bool aiEnabled: (root.settings && root.settings.ai && root.settings.ai.enabled !== undefined) ? root.settings.ai.enabled : true
     readonly property bool modelActivityEffect: (root.settings && root.settings.ai && root.settings.ai.modelActivityEffect !== undefined) ? root.settings.ai.modelActivityEffect : true
-    readonly property int aiPollIntervalMinutes: (root.settings && root.settings.ai && root.settings.ai.pollIntervalMinutes) ? root.settings.ai.pollIntervalMinutes : 5
+    readonly property int aiPollIntervalMinutes: (root.settings && root.settings.ai && root.settings.ai.pollIntervalMinutes) ? root.settings.ai.pollIntervalMinutes : 15
     readonly property real aiWarningThreshold: (root.settings && root.settings.ai && root.settings.ai.warningThresholdPercent !== undefined) ? root.settings.ai.warningThresholdPercent : 80.0
     readonly property real aiCriticalThreshold: (root.settings && root.settings.ai && root.settings.ai.criticalThresholdPercent !== undefined) ? root.settings.ai.criticalThresholdPercent : 95.0
     readonly property string aiDockPillMode: (root.settings && root.settings.ai && root.settings.ai.dockPillMode) ? root.settings.ai.dockPillMode : "dynamic"
@@ -372,41 +359,19 @@ Singleton {
 
     /// The daemon entry point. `Paths` owns the layout (spec C.12): deriving it here
     /// a second time is how the kernel lost its daemon when the directories moved.
-    readonly property string daemonBin: Paths.daemonBin
+    /// Filled by the shell adapter (`Paths.daemonBin`); pure-Qt callers see "".
+    property string daemonBin: ""
 
-    // Centralized, robust icon URL resolution
-    // 1. Direct file paths are formatted as file://
-    // 2. Existing theme icons are resolved via Quickshell.iconPath
-    // 3. Fallback to extensionless name if .png/.svg was passed
-    // 4. Returns "" if icon does not exist, preventing Quickshell from rendering magenta/black checkerboards
+    // Centralized icon URL. Direct file paths are pure; theme/bundled lookup goes
+    // through the shell adapter (Quickshell.iconPath).
     function iconUrl(iconName) {
         if (!iconName) return "";
-        let s = ("" + iconName).trim();
+        const s = ("" + iconName).trim();
         if (s === "" || s.startsWith("Error")) return "";
         if (s.indexOf("/") !== -1) {
             return s.startsWith("file://") ? s : ("file://" + s);
         }
-        if (Quickshell.hasThemeIcon(s)) {
-            return Quickshell.iconPath(s);
-        }
-        const dotIdx = s.lastIndexOf(".");
-        let noExt = s;
-        if (dotIdx > 0) {
-            noExt = s.substring(0, dotIdx);
-            if (Quickshell.hasThemeIcon(noExt)) {
-                return Quickshell.iconPath(noExt);
-            }
-        }
-        // 4. Bundled shell icons in theme/assets/icons/ (e.g. antigravity, deepseek, bot-message-square)
-        const lower = noExt.toLowerCase();
-        const bundledIcons = [
-            "antigravity", "anthropic", "deepseek", "gemini", "minimax",
-            "ollama", "openai", "opencode", "xiaomi", "bot-message-square"
-        ];
-        if (bundledIcons.indexOf(lower) !== -1) {
-            return Qt.resolvedUrl("../theme/assets/icons/" + lower + ".svg").toString();
-        }
-        return "";
+        return root.iconResolver ? root.iconResolver(s) : "";
     }
 
     // Resolves provider brand icon SVG URLs from theme/assets/icons/
@@ -434,37 +399,17 @@ Singleton {
     property bool systemdServiceEnabled: false
     property string systemdServiceStatusText: "Not Installed"
 
-    function checkSystemdServiceStatus() {
-        if (typeof sysServiceProc !== "undefined" && !sysServiceProc.running) {
-            sysServiceProc.command = [root.daemonBin, "systemd", "status"];
-            sysServiceProc.running = true;
-        }
-    }
+    function checkSystemdServiceStatus() { if (root.persistence) root.persistence.checkSystemdServiceStatus(); }
 
-    function installSystemdService() {
-        if (typeof sysServiceProc !== "undefined" && !sysServiceProc.running) {
-            sysServiceProc.command = [root.daemonBin, "systemd", "install"];
-            sysServiceProc.running = true;
-        }
-    }
+    function installSystemdService() { if (root.persistence) root.persistence.installSystemdService(); }
 
     /// Leave Astral Plasma and hand the desktop back to Plasma.
     ///
     /// The daemon quits the shell (and falls back to killing the instance if it
     /// is wedged); the supervisor that started the shell restores the panels.
-    function exitShell() {
-        if (typeof exitShellProc !== "undefined" && !exitShellProc.running) {
-            exitShellProc.command = [root.daemonBin, "shell", "exit"];
-            exitShellProc.running = true;
-        }
-    }
+    function exitShell() { if (root.persistence) root.persistence.exitShell(); }
 
-    function removeSystemdService() {
-        if (typeof sysServiceProc !== "undefined" && !sysServiceProc.running) {
-            sysServiceProc.command = [root.daemonBin, "systemd", "remove"];
-            sysServiceProc.running = true;
-        }
-    }
+    function removeSystemdService() { if (root.persistence) root.persistence.removeSystemdService(); }
 
     // Desktop & Session Integration Management (Strictly Opt-in by User in Settings)
     property bool desktopIntegrationInstalled: false
@@ -474,26 +419,11 @@ Singleton {
     property string desktopSessionFile: ""
     property string desktopShortcutsDir: ""
 
-    function checkDesktopIntegrationStatus() {
-        if (typeof desktopEntriesProc !== "undefined" && !desktopEntriesProc.running) {
-            desktopEntriesProc.command = [root.daemonBin, "desktop", "status"];
-            desktopEntriesProc.running = true;
-        }
-    }
+    function checkDesktopIntegrationStatus() { if (root.persistence) root.persistence.checkDesktopIntegrationStatus(); }
 
-    function installDesktopIntegration() {
-        if (typeof desktopEntriesProc !== "undefined" && !desktopEntriesProc.running) {
-            desktopEntriesProc.command = [root.daemonBin, "desktop", "install"];
-            desktopEntriesProc.running = true;
-        }
-    }
+    function installDesktopIntegration() { if (root.persistence) root.persistence.installDesktopIntegration(); }
 
-    function removeDesktopIntegration() {
-        if (typeof desktopEntriesProc !== "undefined" && !desktopEntriesProc.running) {
-            desktopEntriesProc.command = [root.daemonBin, "desktop", "remove"];
-            desktopEntriesProc.running = true;
-        }
-    }
+    function removeDesktopIntegration() { if (root.persistence) root.persistence.removeDesktopIntegration(); }
 
     // World clock (clock popout rail): up to three remote zones, IANA ids.
     readonly property var clockTimeZones: {
@@ -620,27 +550,6 @@ Singleton {
         updateSettings(cfg => {
             if (!cfg.ai) cfg.ai = {};
             cfg.ai.pollIntervalMinutes = minutes;
-        });
-    }
-
-    function setAiGeminiMonthlyEnabled(enabled) {
-        updateSettings(cfg => {
-            if (!cfg.ai) cfg.ai = {};
-            cfg.ai.geminiMonthlyEnabled = enabled;
-        });
-    }
-
-    function setAiGeminiMonthlyRemainingPercent(percent) {
-        updateSettings(cfg => {
-            if (!cfg.ai) cfg.ai = {};
-            cfg.ai.geminiMonthlyRemainingPercent = percent;
-        });
-    }
-
-    function setAiGeminiMonthlyResetDay(day) {
-        updateSettings(cfg => {
-            if (!cfg.ai) cfg.ai = {};
-            cfg.ai.geminiMonthlyResetDay = day;
         });
     }
 
@@ -920,53 +829,18 @@ Singleton {
         { "key": "bongoCatAvatar", "kind": "mascot" }
     ]
 
-    /// Guards the one-time load-time migration (applySettings can re-run).
-    property bool avatarMigrationRan: false
-
-    /// One-shot daemon call for avatar import/forget. Each call spawns its own
-    /// process, so the load-time migration and UI setters can never queue
-    /// behind each other. `doneCb` receives the daemon's `stored` path, or
-    /// `fallbackValue` when the process produced no parseable output (e.g.
-    /// binary missing) - settings then keep the original path, exactly the
-    /// pre-import behaviour.
-    Component {
-        id: avatarProcComponent
-        Process {
-            id: avatarProc
-            property var doneCb: null
-            property string fallbackValue: ""
-            stdout: StdioCollector { id: avatarProcStdout }
-            onExited: (exitCode, exitStatus) => {
-                let stored = "";
-                try {
-                    const parsed = JSON.parse(avatarProcStdout.text.trim());
-                    if (parsed && typeof parsed.stored === "string") stored = parsed.stored;
-                } catch (e) {}
-                const cb = avatarProc.doneCb;
-                if (cb) cb(stored !== "" ? stored : avatarProc.fallbackValue);
-                avatarProc.destroy();
-            }
-        }
-    }
-
     function runAvatarProcess(command, fallbackValue, doneCb) {
-        const proc = avatarProcComponent.createObject(root, {
-            "doneCb": doneCb || null,
-            "fallbackValue": fallbackValue || ""
-        });
-        if (!proc) {
-            if (doneCb) doneCb(fallbackValue || "");
-            return;
-        }
-        proc.command = command;
-        proc.running = true;
+        if (root.persistence) root.persistence.runAvatarProcess(command, fallbackValue, doneCb);
+        else if (doneCb) doneCb(fallbackValue || "");
     }
 
-    /// Ask the daemon to durably import `srcPath` and report the path to
-    /// store. `done` always receives a readable path: the config-dir copy on
-    /// success, the original source when it could not be copied.
     function importAvatarToConfig(srcPath, kind, done) {
-        root.runAvatarProcess([root.daemonBin, "config", "import-image", srcPath, kind], srcPath, done);
+        if (root.persistence) root.persistence.importAvatarToConfig(srcPath, kind, done);
+        else if (done) done(srcPath);
+    }
+
+    function migrateAvatarPaths() {
+        if (root.persistence) root.persistence.migrateAvatarPaths();
     }
 
     /// Persist a dashboard avatar durably. Empty `pathValue` resets to the
@@ -1051,31 +925,6 @@ Singleton {
         });
     }
 
-    /// One-time load-time migration: any avatar still pointing *outside* the
-    /// config dir (e.g. ~/Downloads) is imported into it and the stored value
-    /// rewritten to the durable copy, so the image survives deletion of the
-    /// original. The daemon import is idempotent (in-dir paths come back
-    /// unchanged); a failed copy keeps the original path and retries on the
-    /// next start.
-    function migrateAvatarPaths() {
-        if (root.avatarMigrationRan) return;
-        root.avatarMigrationRan = true;
-        if (!root.settings.dashboard) return;
-        for (const entry of root.dashboardAvatarFields) {
-            const current = String(root.settings.dashboard[entry.key] || "").trim();
-            if (current === "") continue;
-            root.importAvatarToConfig(current, entry.kind, stored => {
-                if (stored === current) return;
-                root.updateSettings(cfg => {
-                    if (!cfg.dashboard) cfg.dashboard = {};
-                    if (String(cfg.dashboard[entry.key] || "").trim() === current) {
-                        cfg.dashboard[entry.key] = stored;
-                    }
-                });
-            });
-        }
-    }
-
     /// Pick the calendar app for dashboard date clicks.
     /// Blank means "system default" (the XDG text/calendar handler).
     function setCalendarApp(desktopId) {
@@ -1134,13 +983,13 @@ Singleton {
     // (or because a test asked), never because a previous session left a `true`
     // in settings.json - which is exactly how the top drawer appeared on every
     // reload.
-    property bool dashboardVisible: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_DASHBOARD_OPEN") === "1") ? true : false
-    property bool settingsVisible: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_SETTINGS_OPEN") === "1") ? true : false
-    property string activeSettingsPage: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_SETTINGS_PAGE")) ? Quickshell.env("ASTRAL_PLASMA_SETTINGS_PAGE") : "wallpaper"
+    property bool dashboardVisible: false
+    property bool settingsVisible: false
+    property string activeSettingsPage: "wallpaper"
     property string activePopout: "" // legacy popout tracker
 
     // Assistant State
-    property bool assistantVisible: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_ASSISTANT_OPEN") === "1") ? true : false
+    property bool assistantVisible: false
     property bool assistantMinimized: false
     property bool assistantSessionsVisible: true
     readonly property string assistantHarness: (root.settings && root.settings.assistant && root.settings.assistant.harness) ? root.settings.assistant.harness : "pi"
@@ -1187,8 +1036,8 @@ Singleton {
     }
 
     // Command Launcher State
-    property bool commandLauncherVisible: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_LAUNCHER_OPEN") === "1") ? true : false
-    property string commandLauncherMode: (typeof Quickshell !== "undefined" && Quickshell.env && Quickshell.env("ASTRAL_PLASMA_LAUNCHER_MODE")) ? Quickshell.env("ASTRAL_PLASMA_LAUNCHER_MODE") : "apps"
+    property bool commandLauncherVisible: false
+    property string commandLauncherMode: "apps"
     property string commandLauncherInitialQuery: ""
 
     function toggleCommandLauncher(mode) {
@@ -1602,157 +1451,12 @@ Singleton {
         return null;
     }
 
-    // Shipped defaults in the checkout...
-    FileView {
-        id: defaultsView
-        path: root.defaultConfigPath
-        preload: true
-        onLoaded: root.applySettings()
-    }
-
-    // ...and the user's live settings.
-    FileView {
-        id: userView
-        path: root.userConfigPath
-        preload: true
-        watchChanges: true
-        onLoaded: { root.userFileResolved = true; root.userFileExists = true; root.applySettings(); }
-        onLoadFailed: { root.userFileResolved = true; root.userFileExists = false; root.applySettings(); }
-        // `fileChanged` only announces the change; reload() re-reads it.
-        onFileChanged: userView.reload()
-    }
-
-    property bool userFileResolved: false
-    property bool userFileExists: false
-
+    // The shell adapter owns the files, the daemon write and the probes.
     function applySettings() {
-        // Wait for both files: merging half of them would write a partial file.
-        if (!defaultsView.loaded || !root.userFileResolved) return;
-
-        const shipped = root.parseSettingsFile(defaultsView) || {};
-        const user = root.userFileExists ? (root.parseSettingsFile(userView) || {}) : {};
-        const merged = root.mergeSettings(root.mergeSettings(root.defaultSettings, shipped), user);
-
-        // Arrays are replaced wholesale by the merge, so a settings file written
-        // before a dashboard tab existed could never grow it - and the tab's
-        // toggle (its only handle) would never appear. The user's own order and
-        // choices win; tabs this build added are appended.
-        const shippedTabs = root.mergeSettings(root.defaultSettings, shipped).dashboard.tabs;
-        if (merged.dashboard) {
-            merged.dashboard.tabs = DashboardTabs.reconcileTabs(merged.dashboard.tabs, shippedTabs);
-        }
-        root.settings = merged;
-
-        if (!root.userFileExists) {
-            // First run (or migration from the checkout file): seed the user
-            // file, so later saves have a home and the checkout stays pristine.
-            root.userFileExists = true;
-            root.saveSettings();
-        }
-
-        // One-time: durably import any avatar path that still lives outside
-        // the config dir (idempotent; see migrateAvatarPaths).
-        root.migrateAvatarPaths();
-    }
-
-    // Save settings back to disk
-    property bool _pendingSave: false
-    signal settingsSaved()
-
-    Process {
-        id: saveProcess
-        onRunningChanged: {
-            if (!running) {
-                root.settingsSaved();
-                if (root._pendingSave) {
-                    root._pendingSave = false;
-                    root.saveSettings();
-                }
-            }
-        }
+        if (root.persistence) root.persistence.applySettings();
     }
 
     function saveSettings() {
-        if (saveProcess.running) {
-            root._pendingSave = true;
-            return;
-        }
-        try {
-            const jsonStr = JSON.stringify(root.settings, null, 2);
-            saveProcess.command = [root.daemonBin, "config", "write", root.userConfigPath, jsonStr];
-            saveProcess.running = true;
-        } catch (e) {
-            console.error("[Config] Failed to save settings:", e);
-        }
-    }
-
-    // Systemd User Service Process
-    Process {
-        id: exitShellProc
-    }
-
-    Process {
-        id: sysServiceProc
-        command: [root.daemonBin, "systemd", "status"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const res = JSON.parse(this.text.trim());
-                    if (res.action === "installed") {
-                        root.systemdServiceInstalled = true;
-                        root.systemdServiceStatusText = "Installed";
-                        root.checkSystemdServiceStatus();
-                    } else if (res.action === "removed") {
-                        root.systemdServiceInstalled = false;
-                        root.systemdServiceActive = false;
-                        root.systemdServiceEnabled = false;
-                        root.systemdServiceStatusText = "Not Installed";
-                    } else if (res.installed !== undefined) {
-                        root.systemdServiceInstalled = res.installed;
-                        root.systemdServiceActive = !!res.active;
-                        root.systemdServiceEnabled = !!res.enabled;
-                        root.systemdServiceStatusText = res.installed ? (res.active ? "Active & Installed" : "Installed (Inactive)") : "Not Installed";
-                    }
-                } catch (e) {}
-            }
-        }
-    }
-
-    Process {
-        id: desktopEntriesProc
-        command: [root.daemonBin, "desktop", "status"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const res = JSON.parse(this.text.trim());
-                    if (res.action === "installed") {
-                        root.desktopIntegrationInstalled = true;
-                        root.desktopSessionInstalled = true;
-                        root.desktopShortcutsInstalled = true;
-                        root.desktopIntegrationStatusText = "Installed";
-                        root.checkDesktopIntegrationStatus();
-                    } else if (res.action === "removed") {
-                        root.desktopIntegrationInstalled = false;
-                        root.desktopSessionInstalled = false;
-                        root.desktopShortcutsInstalled = false;
-                        root.desktopIntegrationStatusText = "Not Installed";
-                    } else if (res.installed !== undefined) {
-                        root.desktopIntegrationInstalled = !!res.installed;
-                        root.desktopSessionInstalled = !!res.session_installed;
-                        root.desktopShortcutsInstalled = !!res.shortcuts_installed;
-                        if (res.session_file) root.desktopSessionFile = res.session_file;
-                        if (res.shortcuts_dir) root.desktopShortcutsDir = res.shortcuts_dir;
-                        root.desktopIntegrationStatusText = res.installed
-                            ? "Installed"
-                            : (res.session_installed || res.shortcuts_installed ? "Partially Installed" : "Not Installed");
-                    }
-                } catch (e) {}
-            }
-        }
-    }
-
-    Component.onCompleted: {
-        root.checkSystemdServiceStatus();
-        root.checkDesktopIntegrationStatus();
+        if (root.persistence) root.persistence.saveSettings();
     }
 }

@@ -86,7 +86,7 @@ pub fn parse_frontmatter(markdown: &str) -> Frontmatter {
     let mut collected: Vec<String> = Vec::new();
     let mut nested = false; // inside a key whose value was a nested map (`metadata:`)
 
-    let mut flush = |key: Option<String>, text: Vec<String>, out: &mut Frontmatter| {
+    let flush = |key: Option<String>, text: Vec<String>, out: &mut Frontmatter| {
         let Some(key) = key else { return };
         let joined = text.join("\n").trim().trim_matches('"').to_string();
         if joined.is_empty() {
@@ -194,11 +194,7 @@ const IGNORED_DIRS: [&str; 5] = [".git", "node_modules", "target", ".venv", "__p
 /// `files` are `(path, bytes)` relative to the source root. `subpath` narrows the search
 /// (monorepos). `deep` keeps looking below a root `SKILL.md`; without it, a source whose root is
 /// itself a skill is treated as one skill — that is what a "single skill repository" looks like.
-pub fn discover(
-    files: &[(String, Vec<u8>)],
-    subpath: Option<&str>,
-    deep: bool,
-) -> Vec<SkillMeta> {
+pub fn discover(files: &[(String, Vec<u8>)], subpath: Option<&str>, deep: bool) -> Vec<SkillMeta> {
     let prefix = subpath
         .map(|path| path.trim_matches('/').to_string())
         .filter(|path| !path.is_empty());
@@ -262,7 +258,11 @@ pub fn discover(
         let text = String::from_utf8_lossy(manifest);
         let front = parse_frontmatter(&text);
         let leaf = dir.rsplit('/').next().unwrap_or(&dir);
-        let id = match front.name.as_deref().and_then(|name| SkillId::parse(name).ok()) {
+        let id = match front
+            .name
+            .as_deref()
+            .and_then(|name| SkillId::parse(name).ok())
+        {
             Some(id) => id,
             None => match SkillId::parse(leaf) {
                 Ok(id) => id,
@@ -292,7 +292,10 @@ pub fn discover(
     // the rest, which is what a package with `SKILL.md` and `examples/SKILL.md` produces.
     let mut deduped: Vec<SkillMeta> = Vec::new();
     for skill in skills {
-        if deduped.iter().any(|existing: &SkillMeta| existing.id == skill.id) {
+        if deduped
+            .iter()
+            .any(|existing: &SkillMeta| existing.id == skill.id)
+        {
             continue;
         }
         deduped.push(skill);
@@ -309,7 +312,8 @@ fn owns(dir: &str, relative: &str) -> bool {
 }
 
 fn in_ignored_dir(path: &str) -> bool {
-    path.split('/').any(|segment| IGNORED_DIRS.contains(&segment))
+    path.split('/')
+        .any(|segment| IGNORED_DIRS.contains(&segment))
 }
 
 /// The directory that owns `relative`, when it holds a `SKILL.md` at any depth up to it.
@@ -351,10 +355,14 @@ mod tests {
 
     #[test]
     fn a_block_description_and_quotes_are_understood() {
-        let md = "---\nname: \"quoted-skill\"\ndescription: |\n  First line\n  second line\n---\nbody\n";
+        let md =
+            "---\nname: \"quoted-skill\"\ndescription: |\n  First line\n  second line\n---\nbody\n";
         let front = parse_frontmatter(md);
         assert_eq!(front.name.as_deref(), Some("quoted-skill"));
-        assert_eq!(front.description.as_deref(), Some("First line\nsecond line"));
+        assert_eq!(
+            front.description.as_deref(),
+            Some("First line\nsecond line")
+        );
     }
 
     #[test]
@@ -371,24 +379,41 @@ mod tests {
         assert_eq!(hash_files(&a), hash_files(&b), "the hash sorts paths first");
         let mut changed = a.clone();
         changed[1].1 = b"three".to_vec();
-        assert_ne!(hash_files(&a), hash_files(&changed), "content changes the hash");
+        assert_ne!(
+            hash_files(&a),
+            hash_files(&changed),
+            "content changes the hash"
+        );
         let mut renamed = a.clone();
         renamed[1].0 = "scripts/other.sh".to_string();
-        assert_ne!(hash_files(&a), hash_files(&renamed), "a rename changes the hash");
+        assert_ne!(
+            hash_files(&a),
+            hash_files(&renamed),
+            "a rename changes the hash"
+        );
     }
 
     #[test]
     fn discovery_finds_skills_at_any_depth() {
         let files = vec![
             file("README.md", "repo"),
-            file("web-design/SKILL.md", "---\nname: web-design\ndescription: UI\n---\n"),
+            file(
+                "web-design/SKILL.md",
+                "---\nname: web-design\ndescription: UI\n---\n",
+            ),
             file("web-design/references/checklist.md", "- contrast"),
-            file("llm/secure/SKILL.md", "---\nname: secure-llm-apps\ndescription: audit\n---\n"),
+            file(
+                "llm/secure/SKILL.md",
+                "---\nname: secure-llm-apps\ndescription: audit\n---\n",
+            ),
         ];
         let skills = discover(&files, None, false);
         let ids: Vec<&str> = skills.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, vec!["secure-llm-apps", "web-design"]);
-        let web = skills.iter().find(|s| s.id.as_str() == "web-design").unwrap();
+        let web = skills
+            .iter()
+            .find(|s| s.id.as_str() == "web-design")
+            .unwrap();
         assert_eq!(web.subpath, "web-design");
         assert_eq!(web.files, 2, "the nested reference belongs to the skill");
         assert_eq!(web.manifest_path(), "web-design/SKILL.md");
@@ -397,7 +422,10 @@ mod tests {
     #[test]
     fn a_root_skill_is_a_single_skill_unless_deep() {
         let files = vec![
-            file("SKILL.md", "---\nname: whole-repo\ndescription: one skill\n---\n"),
+            file(
+                "SKILL.md",
+                "---\nname: whole-repo\ndescription: one skill\n---\n",
+            ),
             file("examples/other/SKILL.md", "---\nname: other\n---\n"),
         ];
         let shallow = discover(&files, None, false);
@@ -413,7 +441,10 @@ mod tests {
     #[test]
     fn a_subpath_narrows_a_monorepo() {
         let files = vec![
-            file("packages/ui/SKILL.md", "---\nname: ui\ndescription: ui\n---\n"),
+            file(
+                "packages/ui/SKILL.md",
+                "---\nname: ui\ndescription: ui\n---\n",
+            ),
             file("packages/api/SKILL.md", "---\nname: api\n---\n"),
         ];
         let skills = discover(&files, Some("packages/ui"), false);

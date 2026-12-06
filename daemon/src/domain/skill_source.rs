@@ -216,7 +216,9 @@ fn parse_local(raw: &str) -> Option<SourceSpec> {
         return None;
     }
     let path = if raw == "~" {
-        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/"))
     } else if let Some(rest) = raw.strip_prefix("~/") {
         std::env::var_os("HOME")
             .map(PathBuf::from)
@@ -350,7 +352,11 @@ pub fn source_id(spec: &SourceSpec) -> String {
 pub fn slug(raw: &str) -> String {
     let mut out = String::new();
     for ch in raw.chars() {
-        let next = if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '-' };
+        let next = if ch.is_ascii_alphanumeric() {
+            ch.to_ascii_lowercase()
+        } else {
+            '-'
+        };
         if next == '-' && out.ends_with('-') {
             continue;
         }
@@ -384,7 +390,10 @@ mod tests {
     #[test]
     fn shorthand_and_refs_resolve_to_github() {
         let spec = parse_source("vercel-labs/agent-skills").unwrap();
-        assert_eq!(git(&spec).url, "https://github.com/vercel-labs/agent-skills");
+        assert_eq!(
+            git(&spec).url,
+            "https://github.com/vercel-labs/agent-skills"
+        );
         assert_eq!(git(&spec).ref_name, None);
 
         let pinned = parse_source("vercel-labs/agent-skills#v1.7.4").unwrap();
@@ -404,8 +413,13 @@ mod tests {
 
     #[test]
     fn a_skills_sh_page_becomes_a_repo_and_one_skill() {
-        let spec = parse_source("https://skills.sh/build-with-ai-hq/secure-llm-apps/secure-llm-apps").unwrap();
-        assert_eq!(git(&spec).url, "https://github.com/build-with-ai-hq/secure-llm-apps");
+        let spec =
+            parse_source("https://skills.sh/build-with-ai-hq/secure-llm-apps/secure-llm-apps")
+                .unwrap();
+        assert_eq!(
+            git(&spec).url,
+            "https://github.com/build-with-ai-hq/secure-llm-apps"
+        );
         assert_eq!(
             git(&spec).preferred_skill.as_ref().map(|id| id.as_str()),
             Some("secure-llm-apps"),
@@ -424,8 +438,14 @@ mod tests {
             }
             other => panic!("expected a local source, got {other:?}"),
         }
-        assert!(matches!(parse_source("/absolute/path").unwrap(), SourceSpec::Local(_)));
-        assert!(matches!(parse_source("./here").unwrap(), SourceSpec::Local(_)));
+        assert!(matches!(
+            parse_source("/absolute/path").unwrap(),
+            SourceSpec::Local(_)
+        ));
+        assert!(matches!(
+            parse_source("./here").unwrap(),
+            SourceSpec::Local(_)
+        ));
     }
 
     #[test]
@@ -441,7 +461,10 @@ mod tests {
     #[test]
     fn a_token_in_the_url_is_refused_with_the_reason() {
         let error = parse_source("https://ghp_secret@github.com/team/private.git").unwrap_err();
-        assert!(error.to_string().contains("credential field"), "got: {error}");
+        assert!(
+            error.to_string().contains("credential field"),
+            "got: {error}"
+        );
     }
 
     #[test]
@@ -460,14 +483,24 @@ mod tests {
         let public = parse_source("vercel-labs/agent-skills").unwrap();
         assert_eq!(source_id(&public), "vercel-labs-agent-skills");
         let ssh = parse_source("git@github.com:Team/Private.git").unwrap();
-        assert_eq!(source_id(&ssh), "team-private", "github keeps owner-repo on every transport");
+        assert_eq!(
+            source_id(&ssh),
+            "team-private",
+            "github keeps owner-repo on every transport"
+        );
         let self_hosted = parse_source("https://git.example.com/team/skills.git").unwrap();
-        assert_eq!(source_id(&self_hosted), "git-example-com-team-skills",
-            "another host keeps its name so two hosts cannot collide");
+        assert_eq!(
+            source_id(&self_hosted),
+            "git-example-com-team-skills",
+            "another host keeps its name so two hosts cannot collide"
+        );
         let local = parse_source("/home/me/my-skills").unwrap();
         assert_eq!(source_id(&local), "local-my-skills");
         assert_eq!(slug("a--b__c"), "a-b-c");
-        assert_eq!(source_id(&public), source_id(&parse_source("https://github.com/vercel-labs/agent-skills").unwrap()),
-            "the same repo has one id however it was typed");
+        assert_eq!(
+            source_id(&public),
+            source_id(&parse_source("https://github.com/vercel-labs/agent-skills").unwrap()),
+            "the same repo has one id however it was typed"
+        );
     }
 }

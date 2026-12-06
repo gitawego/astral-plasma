@@ -322,7 +322,7 @@ Item {
         console.log("TESTING: App Preview Architectural Source Contracts");
         const unifiedDockSrc = readLocalFile("../shell/UnifiedDock.qml");
         assert(unifiedDockSrc.length > 500, "shell/UnifiedDock.qml must be readable");
-        assert(/WindowService\.loadAppPreview\(modelData\)/.test(unifiedDockSrc),
+        assert(/WindowPort\.loadAppPreview\(modelData\)/.test(unifiedDockSrc),
             "UnifiedDock appHover must load app preview on mouse entered");
         assert(/Config\.openBottomPopout\("app",\s*targetCenterY\)/.test(unifiedDockSrc),
             "UnifiedDock appHover must open bottom popout in 'app' mode on entered");
@@ -345,7 +345,7 @@ Item {
         assert(fusedPopoutSrc.length > 500, "dock/popouts/FusedBottomPopout.qml must be readable");
         assert(/LiveWindowThumbnail\s*\{/.test(fusedPopoutSrc),
             "FusedBottomPopout must instantiate LiveWindowThumbnail");
-        assert(/WindowService\.activePreviewThumbnail/.test(fusedPopoutSrc),
+        assert(/WindowPort\.activePreviewThumbnail/.test(fusedPopoutSrc),
             "FusedBottomPopout must bind LiveWindowThumbnail source to WindowService.activePreviewThumbnail");
 
         const previewCaptureSrc = readLocalFile("../daemon/src/infrastructure/preview_capture.rs");

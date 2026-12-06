@@ -128,8 +128,13 @@ impl AppLauncherPort for DesktopLauncherAdapter {
                                 for line in content.lines() {
                                     let trimmed = line.trim();
                                     if trimmed.starts_with("Exec=") {
-                                        let raw_exec = trimmed.strip_prefix("Exec=").unwrap_or("").trim();
-                                        if let Some((prog, args)) = crate::domain::system_monitor::parse_exec_command(raw_exec) {
+                                        let raw_exec =
+                                            trimmed.strip_prefix("Exec=").unwrap_or("").trim();
+                                        if let Some((prog, args)) =
+                                            crate::domain::system_monitor::parse_exec_command(
+                                                raw_exec,
+                                            )
+                                        {
                                             if Command::new(&prog).args(&args).spawn().is_ok() {
                                                 return Ok(());
                                             }

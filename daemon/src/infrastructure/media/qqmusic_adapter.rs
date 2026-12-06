@@ -1,7 +1,9 @@
-use std::sync::Arc;
-use crate::domain::media::{MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta};
+use crate::domain::media::{
+    MediaAction, WineAppKind, WineCaptionInfo, WinePlayerPort, WineTrackMeta,
+};
 use crate::infrastructure::media::universal_cover::UniversalCoverResolver;
 use crate::infrastructure::x11_input::{send_media_key, MediaKey};
+use std::sync::Arc;
 
 pub struct QQMusicAdapter {
     cover_resolver: Arc<UniversalCoverResolver>,
@@ -29,7 +31,10 @@ impl WinePlayerPort for QQMusicAdapter {
     fn matches_window(&self, class: &str, app: &str) -> bool {
         let c = class.to_lowercase();
         let a = app.to_lowercase();
-        c.contains("qqmusic") || c.contains("tencent") || a.contains("qqmusic") || a.contains("tencent")
+        c.contains("qqmusic")
+            || c.contains("tencent")
+            || a.contains("qqmusic")
+            || a.contains("tencent")
     }
 
     fn app_kind(&self) -> WineAppKind {
@@ -86,7 +91,9 @@ impl WinePlayerPort for QQMusicAdapter {
 
     fn send_action(&self, action: MediaAction) -> Result<(), String> {
         let key = match action {
-            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => MediaKey::PlayPause,
+            MediaAction::PlayPause | MediaAction::Play | MediaAction::Pause | MediaAction::Stop => {
+                MediaKey::PlayPause
+            }
             MediaAction::Next => MediaKey::Next,
             MediaAction::Previous => MediaKey::Previous,
         };
@@ -107,7 +114,9 @@ mod tests {
         assert!(!idle.is_playing);
 
         // Standard format with suffix
-        let playing = adapter.parse_caption("七里香 - 周杰伦 - QQ音乐").expect("parsed");
+        let playing = adapter
+            .parse_caption("七里香 - 周杰伦 - QQ音乐")
+            .expect("parsed");
         assert!(playing.is_playing);
         assert_eq!(playing.title, "七里香");
         assert_eq!(playing.artist, "周杰伦");

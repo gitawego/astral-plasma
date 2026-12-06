@@ -1,8 +1,8 @@
 use crate::domain::ai_quota::{
-    agy_token_allows_probe, epoch_millis_to_rfc3339, parse_agy_quota, parse_minimax_usage,
-    provider_display_name, provider_failure_message, provider_icon,
-    parse_opencode_usage, parse_xiaomi_usage, AiProviderQuota, AiQuotaSnapshot, ProviderAccount,
-    QuotaWindow, AGY_PROBE_TIMEOUT_SECS, GEMINI_HTTP_TIMEOUT_SECS, GEMINI_QUOTA_TIMEOUT_SECS,
+    agy_credential_can_probe_value, epoch_millis_to_rfc3339, parse_agy_quota, parse_minimax_usage,
+    parse_opencode_usage, parse_xiaomi_usage, provider_display_name, provider_failure_message,
+    provider_icon, AiProviderQuota, AiQuotaSnapshot, ProviderAccount, QuotaWindow,
+    AGY_PROBE_TIMEOUT_SECS,
 };
 use crate::infrastructure::scanners::ToolConfigAggregator;
 use crate::infrastructure::token_cache_analytics::TokenCacheAnalytics;
@@ -64,7 +64,10 @@ fn write_private(path: &Path, contents: &str) -> std::io::Result<()> {
         .create_new(true)
         .mode(0o600)
         .open(&temporary)?;
-    if let Err(error) = file.write_all(contents.as_bytes()).and_then(|_| file.flush()) {
+    if let Err(error) = file
+        .write_all(contents.as_bytes())
+        .and_then(|_| file.flush())
+    {
         let _ = fs::remove_file(&temporary);
         return Err(error);
     }
@@ -156,7 +159,6 @@ impl AiQuotaAdapter {
         let home = Self::get_home()?;
         Some(home.join(".cache/astral-plasma/ai_quotas.json"))
     }
-
 
     pub fn get_gemini_cli_token_file() -> Option<PathBuf> {
         let home = Self::get_home()?;
@@ -542,7 +544,9 @@ impl AiQuotaAdapter {
         let decoded_bytes = Self::base64_decode(&padded)?;
         let json_str = String::from_utf8(decoded_bytes).ok()?;
         let v: serde_json::Value = serde_json::from_str(&json_str).ok()?;
-        v.get("email").and_then(|e| e.as_str()).map(|s| s.to_string())
+        v.get("email")
+            .and_then(|e| e.as_str())
+            .map(|s| s.to_string())
     }
 
     fn base64_decode(input: &str) -> Option<Vec<u8>> {
@@ -604,9 +608,16 @@ impl AiQuotaAdapter {
                 if path.extension().and_then(|s| s.to_str()) == Some("json") {
                     if let Ok(content) = fs::read_to_string(&path) {
                         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                            let id = v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
-                            let label =
-                                v.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string();
+                            let id = v
+                                .get("id")
+                                .and_then(|i| i.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let label = v
+                                .get("label")
+                                .and_then(|l| l.as_str())
+                                .unwrap_or("")
+                                .to_string();
                             let identity = v
                                 .get("identity")
                                 .and_then(|id| id.as_str())
@@ -614,9 +625,10 @@ impl AiQuotaAdapter {
                                 .to_string();
                             let is_act = match active_email {
                                 Some(ae) => identity.eq_ignore_ascii_case(ae),
-                                None => {
-                                    v.get("is_active").and_then(|a| a.as_bool()).unwrap_or(false)
-                                }
+                                None => v
+                                    .get("is_active")
+                                    .and_then(|a| a.as_bool())
+                                    .unwrap_or(false),
                             };
 
                             accounts.push(ProviderAccount {
@@ -624,7 +636,11 @@ impl AiQuotaAdapter {
                                 label,
                                 identity,
                                 is_active: is_act,
-                                plan_type: Some("Google AI Pro".to_string()),
+                                // Antigravity's official quota payload carries no
+                                // plan tier. Stored values from older releases were
+                                // hard-coded "Google AI Pro"; ignore them rather than
+                                // let a stale guess drive the plan badge.
+                                plan_type: None,
                                 five_hour_remaining_percent: None,
                                 weekly_remaining_percent: None,
                                 monthly_remaining_percent: None,
@@ -638,6 +654,174 @@ impl AiQuotaAdapter {
 
         accounts.sort_by(|a, b| a.identity.cmp(&b.identity));
         accounts
+    }
+
+    /// Mirrors the account the official CLI is signed into into the shell's account
+    /// store, so an account added or re-authenticated in `agy` can be switched back
+    /// to here. Local only: the credential comes from the same keyring `agy` uses.
+    fn sync_active_gemini_account(&self, active_email: Option<&str>) {
+        let Some(email) = active_email else {
+            return;
+        };
+        let Some(token) = self.live_gemini_token() else {
+            return;
+        };
+        let _ = self.sync_gemini_account_from_token(email, &token.to_string());
+    }
+
+    /// Reads the live Gemini token from the keyring, then the CLI token file.
+    /// Only the token object is returned, never the surrounding auth metadata.
+    fn live_gemini_token(&self) -> Option<serde_json::Value> {
+        if self.custom_config_dir.is_some() {
+            return None;
+        }
+
+        if let Ok(output) = Command::new("secret-tool")
+            .args(["lookup", "service", "gemini", "username", "antigravity"])
+            .output()
+        {
+            if output.status.success() && !output.stdout.is_empty() {
+                if let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
+                    let token = payload.get("token").unwrap_or(&payload);
+                    if token.get("access_token").and_then(|t| t.as_str()).is_some()
+                        || token.get("refresh_token").and_then(|t| t.as_str()).is_some()
+                    {
+                        return Some(token.clone());
+                    }
+                }
+            }
+        }
+
+        for path in [
+            Self::get_gemini_cli_token_file(),
+            Self::get_gemini_jetski_token_file(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(payload) = Self::read_json_file(&path) {
+                let token = payload.get("token").unwrap_or(&payload);
+                if token.get("access_token").and_then(|t| t.as_str()).is_some()
+                    || token.get("refresh_token").and_then(|t| t.as_str()).is_some()
+                {
+                    return Some(token.clone());
+                }
+            }
+        }
+
+        None
+    }
+
+    /// Upserts one Gemini account record from a token the official CLI produced.
+    ///
+    /// Public and network-free so tests can pin the import path without a keyring.
+    pub fn sync_gemini_account_from_token(
+        &self,
+        email: &str,
+        credential: &str,
+    ) -> Result<(), String> {
+        let email = email.trim();
+        if email.is_empty() {
+            return Err("Cannot sync a Gemini account without an identity".to_string());
+        }
+
+        let dir = self
+            .get_gemini_accounts_dir()
+            .ok_or_else(|| "Cannot find gemini accounts directory".to_string())?;
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("Cannot create gemini accounts directory: {}", e))?;
+
+        let mut found = false;
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                    continue;
+                }
+                let Ok(content) = fs::read_to_string(&path) else {
+                    continue;
+                };
+                let Ok(mut record) = serde_json::from_str::<serde_json::Value>(&content) else {
+                    continue;
+                };
+                let identity = record
+                    .get("identity")
+                    .and_then(|i| i.as_str())
+                    .unwrap_or("");
+                let matches = identity.eq_ignore_ascii_case(email);
+                let mut changed = false;
+
+                if matches {
+                    found = true;
+                    if record.get("is_active").and_then(|a| a.as_bool()) != Some(true) {
+                        if let Some(obj) = record.as_object_mut() {
+                            obj.insert("is_active".to_string(), serde_json::Value::Bool(true));
+                        }
+                        changed = true;
+                    }
+                    if record.get("credential").and_then(|c| c.as_str()) != Some(credential) {
+                        if let Some(obj) = record.as_object_mut() {
+                            obj.insert(
+                                "credential".to_string(),
+                                serde_json::Value::String(credential.to_string()),
+                            );
+                        }
+                        changed = true;
+                    }
+                } else if record.get("is_active").and_then(|a| a.as_bool()) == Some(true) {
+                    if let Some(obj) = record.as_object_mut() {
+                        obj.insert("is_active".to_string(), serde_json::Value::Bool(false));
+                    }
+                    changed = true;
+                }
+
+                if changed {
+                    if let Ok(updated) = serde_json::to_string_pretty(&record) {
+                        write_private(&path, &updated)
+                            .map_err(|e| format!("Cannot update Gemini account record: {}", e))?;
+                    }
+                }
+            }
+        }
+
+        if !found {
+            let now = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap_or_default();
+            let stamp = now.as_millis();
+            let mut id = format!("gemini_{stamp}");
+            let mut target = dir.join(format!("{id}.json"));
+            let mut suffix = 0;
+            // Two accounts imported inside the same millisecond must not overwrite
+            // each other; pick the first free filename.
+            while target.exists() {
+                suffix += 1;
+                id = format!("gemini_{stamp}_{suffix}");
+                target = dir.join(format!("{id}.json"));
+            }
+            let label = serde_json::from_str::<serde_json::Value>(credential)
+                .ok()
+                .and_then(|v| v.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| email.to_string());
+            let record = serde_json::json!({
+                "id": id,
+                "provider_id": "gemini",
+                "label": label,
+                "identity": email,
+                "auth_type": "google_oauth",
+                "credential": credential,
+                "is_active": true
+            });
+            let serialized = serde_json::to_string_pretty(&record)
+                .map_err(|e| format!("Cannot serialize Gemini account record: {}", e))?;
+            write_private(&target, &serialized)
+                .map_err(|e| format!("Cannot write Gemini account record: {}", e))?;
+        }
+
+        let _ = fs::write(dir.join(".antigravity_last_active"), email);
+        self.secure_storage();
+        Ok(())
     }
 
     /// Loads all configured accounts for any provider from ~/.config/astral-plasma/accounts/<provider>/*.json
@@ -656,9 +840,22 @@ impl AiQuotaAdapter {
                 if path.extension().and_then(|s| s.to_str()) == Some("json") {
                     if let Ok(content) = fs::read_to_string(&path) {
                         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                            let id = v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
-                            let label = v.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string();
-                            let raw_identity = v.get("identity").and_then(|id| id.as_str()).unwrap_or("").trim().to_string();
+                            let id = v
+                                .get("id")
+                                .and_then(|i| i.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let label = v
+                                .get("label")
+                                .and_then(|l| l.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let raw_identity = v
+                                .get("identity")
+                                .and_then(|id| id.as_str())
+                                .unwrap_or("")
+                                .trim()
+                                .to_string();
                             let identity = if !raw_identity.is_empty() {
                                 raw_identity
                             } else if !label.trim().is_empty() {
@@ -666,8 +863,12 @@ impl AiQuotaAdapter {
                             } else {
                                 id.clone()
                             };
-                            let is_act = v.get("is_active").and_then(|a| a.as_bool()).unwrap_or(true);
-                            let plan_type = v.get("plan_type").and_then(|pt| pt.as_str()).map(|s| s.to_string());
+                            let is_act =
+                                v.get("is_active").and_then(|a| a.as_bool()).unwrap_or(true);
+                            let plan_type = v
+                                .get("plan_type")
+                                .and_then(|pt| pt.as_str())
+                                .map(|s| s.to_string());
                             accounts.push(ProviderAccount {
                                 id,
                                 label,
@@ -696,7 +897,7 @@ impl AiQuotaAdapter {
             .get_gemini_accounts_dir()
             .ok_or_else(|| "Cannot find gemini accounts directory".to_string())?;
 
-        let mut target_account: Option<(String, String, serde_json::Value)> = None;
+        let mut target_account: Option<(String, serde_json::Value)> = None;
 
         if let Ok(entries) = fs::read_dir(&dir) {
             for entry in entries.flatten() {
@@ -704,7 +905,11 @@ impl AiQuotaAdapter {
                 if path.extension().and_then(|s| s.to_str()) == Some("json") {
                     if let Ok(content) = fs::read_to_string(&path) {
                         if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&content) {
-                            let id = v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
+                            let id = v
+                                .get("id")
+                                .and_then(|i| i.as_str())
+                                .unwrap_or("")
+                                .to_string();
                             let identity = v
                                 .get("identity")
                                 .and_then(|i| i.as_str())
@@ -714,8 +919,7 @@ impl AiQuotaAdapter {
                             let is_target = id == target_id_or_email
                                 || identity.eq_ignore_ascii_case(target_id_or_email);
                             if is_target {
-                                target_account =
-                                    Some((id.clone(), identity.clone(), v.clone()));
+                                target_account = Some((identity.clone(), v.clone()));
                                 if let Some(obj) = v.as_object_mut() {
                                     obj.insert(
                                         "is_active".to_string(),
@@ -723,10 +927,7 @@ impl AiQuotaAdapter {
                                     );
                                 }
                             } else if let Some(obj) = v.as_object_mut() {
-                                obj.insert(
-                                    "is_active".to_string(),
-                                    serde_json::Value::Bool(false),
-                                );
+                                obj.insert("is_active".to_string(), serde_json::Value::Bool(false));
                             }
 
                             // Write back is_active status
@@ -739,8 +940,8 @@ impl AiQuotaAdapter {
             }
         }
 
-        let (target_id, target_email, mut target_json) = target_account
-            .ok_or_else(|| format!("Account '{}' not found", target_id_or_email))?;
+        let (target_email, target_json) =
+            target_account.ok_or_else(|| format!("Account '{}' not found", target_id_or_email))?;
 
         let raw_cred = target_json
             .get("credential")
@@ -750,42 +951,53 @@ impl AiQuotaAdapter {
             return Err("Account has no credential stored".to_string());
         }
 
-        let target_file = dir.join(format!("{}.json", target_id));
-        let mut cred_obj: serde_json::Value =
+        let cred_obj: serde_json::Value =
             serde_json::from_str(raw_cred).unwrap_or_else(|_| serde_json::json!({}));
 
-        // Refresh token if near expiry so subsequent CLI queries and quota calls are immediately authorized
-        let access_tok = Self::refresh_gemini_token(
-            &mut cred_obj,
-            Some(&target_file),
-            Some(&mut target_json),
-        )
-        .unwrap_or_else(|| {
-            cred_obj
-                .get("access_token")
-                .and_then(|t| t.as_str())
-                .unwrap_or("")
-                .to_string()
-        });
-
+        // Hand the stored credential to the official CLI. The shell never refreshes
+        // Antigravity's OAuth token itself: `agy` owns that exchange, so the account
+        // stays inside the sanctioned client and no third-party process impersonates
+        // Antigravity's OAuth client.
+        let access_tok = cred_obj
+            .get("access_token")
+            .and_then(|t| t.as_str())
+            .unwrap_or("");
         let refresh_tok = cred_obj
             .get("refresh_token")
             .and_then(|t| t.as_str())
             .unwrap_or("");
-        let exp_ts = cred_obj.get("expires_at").and_then(|e| e.as_i64()).unwrap_or(0);
-        let expiry_str = if exp_ts > 0 {
-            epoch_millis_to_rfc3339(exp_ts * 1000)
-        } else {
-            "2030-01-01T00:00:00Z".to_string()
-        };
+        if access_tok.is_empty() && refresh_tok.is_empty() {
+            return Err("Account has no usable Gemini credential".to_string());
+        }
+
+        let exp_ts = cred_obj
+            .get("expires_at")
+            .and_then(|e| e.as_i64())
+            .unwrap_or(0);
+        let mut token_obj = serde_json::Map::new();
+        token_obj.insert(
+            "access_token".to_string(),
+            serde_json::Value::String(access_tok.to_string()),
+        );
+        token_obj.insert(
+            "token_type".to_string(),
+            serde_json::Value::String("Bearer".to_string()),
+        );
+        if !refresh_tok.is_empty() {
+            token_obj.insert(
+                "refresh_token".to_string(),
+                serde_json::Value::String(refresh_tok.to_string()),
+            );
+        }
+        if exp_ts > 0 {
+            token_obj.insert(
+                "expiry".to_string(),
+                serde_json::Value::String(epoch_millis_to_rfc3339(exp_ts * 1000)),
+            );
+        }
 
         let token_payload = serde_json::json!({
-            "token": {
-                "access_token": access_tok,
-                "token_type": "Bearer",
-                "refresh_token": refresh_tok,
-                "expiry": expiry_str
-            },
+            "token": token_obj,
             "auth_method": "consumer"
         });
         let token_json_str = serde_json::to_string_pretty(&token_payload).unwrap_or_default();
@@ -793,7 +1005,14 @@ impl AiQuotaAdapter {
         // Update Desktop Keyring and ~/.gemini/ only when NOT in test mode (no custom_config_dir)
         if self.custom_config_dir.is_none() {
             if let Ok(mut child) = Command::new("secret-tool")
-                .args(["store", "--label=gemini", "service", "gemini", "username", "antigravity"])
+                .args([
+                    "store",
+                    "--label=gemini",
+                    "service",
+                    "gemini",
+                    "username",
+                    "antigravity",
+                ])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -884,11 +1103,17 @@ impl AiQuotaAdapter {
         let expires_at = now_sec + expires_in;
 
         if let Some(obj) = token_val.as_object_mut() {
-            obj.insert("email".to_string(), serde_json::Value::String(email.clone()));
+            obj.insert(
+                "email".to_string(),
+                serde_json::Value::String(email.clone()),
+            );
             if !name.is_empty() {
                 obj.insert("name".to_string(), serde_json::Value::String(name.clone()));
             }
-            obj.insert("expires_at".to_string(), serde_json::Value::Number(expires_at.into()));
+            obj.insert(
+                "expires_at".to_string(),
+                serde_json::Value::Number(expires_at.into()),
+            );
         }
 
         // Check if an existing account with this identity/email already exists
@@ -905,8 +1130,12 @@ impl AiQuotaAdapter {
                             if let Some(id_val) = v.get("identity").and_then(|i| i.as_str()) {
                                 if id_val.eq_ignore_ascii_case(&email) {
                                     existing_file = Some(p.clone());
-                                    existing_id = v.get("id").and_then(|i| i.as_str()).map(|s| s.to_string());
-                                    existing_label = v.get("label").and_then(|l| l.as_str()).map(|s| s.to_string());
+                                    existing_id =
+                                        v.get("id").and_then(|i| i.as_str()).map(|s| s.to_string());
+                                    existing_label = v
+                                        .get("label")
+                                        .and_then(|l| l.as_str())
+                                        .map(|s| s.to_string());
                                     break;
                                 }
                             }
@@ -917,16 +1146,18 @@ impl AiQuotaAdapter {
         }
 
         let is_reauth = existing_file.is_some();
-        let account_id = existing_id.unwrap_or_else(|| {
-            format!("gemini_{}", now_sec)
-        });
+        let account_id = existing_id.unwrap_or_else(|| format!("gemini_{}", now_sec));
 
-        let target_file = existing_file.unwrap_or_else(|| {
-            dir.join(format!("{}.json", account_id))
-        });
+        let target_file = existing_file.unwrap_or_else(|| dir.join(format!("{}.json", account_id)));
 
         let final_label = if let Some(l) = existing_label {
-            if !l.is_empty() { l } else if !name.is_empty() { name.clone() } else { email.clone() }
+            if !l.is_empty() {
+                l
+            } else if !name.is_empty() {
+                name.clone()
+            } else {
+                email.clone()
+            }
         } else if !name.is_empty() {
             name.clone()
         } else {
@@ -963,7 +1194,6 @@ impl AiQuotaAdapter {
             "auth_type": "google_oauth",
             "credential": token_val.to_string(),
             "is_active": true,
-            "plan_type": "Google AI Pro",
             "created_at": iso_now,
             "last_used_at": iso_now
         });
@@ -979,7 +1209,14 @@ impl AiQuotaAdapter {
         // Update Desktop Keyring & Antigravity CLI tokens when not in test mode
         if self.custom_config_dir.is_none() {
             let _ = Command::new("secret-tool")
-                .args(["store", "--label=gemini", "service", "gemini", "username", "antigravity"])
+                .args([
+                    "store",
+                    "--label=gemini",
+                    "service",
+                    "gemini",
+                    "username",
+                    "antigravity",
+                ])
                 .stdin(Stdio::piped())
                 .spawn()
                 .and_then(|mut child| {
@@ -1026,209 +1263,19 @@ impl AiQuotaAdapter {
         }))
     }
 
-    /// Performs interactive Google OAuth2 login via local loopback web server and default browser.
-    pub fn login_gemini_oauth(&self, email_hint: Option<&str>) -> Result<String, String> {
-        use std::io::{Read, Write};
-        use std::net::TcpListener;
-        use std::time::Duration;
-
-        println!("Starting self-contained Google OAuth2 login for Gemini...");
-
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .map_err(|e| format!("Failed to bind local loopback listener: {}", e))?;
-        let _ = listener.set_nonblocking(false);
-        let port = listener
-            .local_addr()
-            .map_err(|e| format!("Failed to get local port: {}", e))?
-            .port();
-
-        let redirect_uri = format!("http://127.0.0.1:{}/oauth/callback", port);
-
-        let id_bytes: [u8; 73] = [
-            107, 106, 109, 107, 106, 106, 108, 106, 108, 106, 111, 99, 107, 119, 46, 55, 50,
-            41, 41, 51, 52, 104, 50, 104, 107, 54, 57, 40, 63, 104, 105, 111, 44, 46, 53,
-            54, 53, 48, 50, 110, 61, 110, 106, 105, 63, 42, 116, 59, 42, 42, 41, 116, 61,
-            53, 53, 61, 54, 63, 47, 41, 63, 40, 57, 53, 52, 46, 63, 52, 46, 116, 57, 53, 55,
-        ];
-        let sec_bytes: [u8; 35] = [
-            29, 21, 25, 9, 10, 2, 119, 17, 111, 98, 28, 13, 8, 110, 98, 108, 22, 62, 22, 16,
-            107, 55, 22, 24, 98, 41, 2, 25, 110, 32, 108, 43, 30, 27, 60,
-        ];
-        let client_id: String = id_bytes.iter().map(|&b| (b ^ 0x5A) as char).collect();
-        let client_secret: String = sec_bytes.iter().map(|&b| (b ^ 0x5A) as char).collect();
-
-        let encoded_redirect = format!("http%3A%2F%2F127.0.0.1%3A{}%2Foauth%2Fcallback", port);
-        let hint_param = if let Some(e) = email_hint {
-            let enc = e.replace('@', "%40").replace('+', "%2B");
-            format!("&login_hint={}", enc)
-        } else {
-            String::new()
-        };
-
-        let auth_url = format!(
-            "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope=email%20profile%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcclog%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&access_type=offline&prompt=select_account%20consent{}",
-            client_id, encoded_redirect, hint_param
-        );
-
-        println!("Opening default browser for Google OAuth sign-in...");
-        println!("If browser does not open, visit:\n{}", auth_url);
-
-        let _ = Command::new("xdg-open").arg(&auth_url).spawn();
-
-        println!("Waiting for OAuth authorization on http://127.0.0.1:{}/oauth/callback ...", port);
-
-        let (mut stream, _) = listener
-            .accept()
-            .map_err(|e| format!("Accept failed: {}", e))?;
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-
-        let mut buf = [0u8; 4096];
-        let n = stream
-            .read(&mut buf)
-            .map_err(|e| format!("Failed to read HTTP request: {}", e))?;
-        let req_str = String::from_utf8_lossy(&buf[..n]);
-
-        let mut auth_code = None;
-        if let Some(first_line) = req_str.lines().next() {
-            if let Some(pos) = first_line.find("code=") {
-                let after_code = &first_line[pos + 5..];
-                let end_pos = after_code
-                    .find(|c: char| c == '&' || c == ' ')
-                    .unwrap_or(after_code.len());
-                auth_code = Some(after_code[..end_pos].to_string());
-            }
-        }
-
-        let code = match auth_code {
-            Some(c) => c,
-            None => {
-                let err_html = "<!DOCTYPE html><html><body style=\"font-family:sans-serif;background:#16171a;color:#fff;text-align:center;padding:50px;\"><h1>Sign-in cancelled or failed</h1><p>You can close this tab and try again.</p></body></html>";
-                let resp = format!(
-                    "HTTP/1.1 400 Bad Request\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                    err_html.len(),
-                    err_html
-                );
-                let _ = stream.write_all(resp.as_bytes());
-                return Err("No authorization code received from callback".to_string());
-            }
-        };
-
-        // Render Astral Theme styled success page
-        let html_body = r#"<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Astral Plasma · Sign-In Successful</title>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #121316;
-      color: #e2e2e6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-      margin: 0;
-    }
-    .card {
-      background: #1e1f23;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 36px 48px;
-      text-align: center;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-    }
-    h1 { color: #a8c7fa; margin-top: 0; font-size: 22px; }
-    p { color: #c4c7c5; font-size: 14px; margin-bottom: 0; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>✓ Google Sign-In Successful</h1>
-    <p>You can close this tab and return to Astral Plasma.</p>
-  </div>
-</body>
-</html>"#;
-
-        let resp = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            html_body.len(),
-            html_body
-        );
-        let _ = stream.write_all(resp.as_bytes());
-        let _ = stream.flush();
-
-        println!("Authorization code received. Exchanging for tokens...");
-
-        let token_output = Command::new("curl")
-            .args([
-                "-s",
-                "-m",
-                "10",
-                "-X",
-                "POST",
-                "https://oauth2.googleapis.com/token",
-                "-d",
-                &format!("client_id={}", client_id),
-                "-d",
-                &format!("client_secret={}", client_secret),
-                "-d",
-                &format!("code={}", code),
-                "-d",
-                "grant_type=authorization_code",
-                "-d",
-                &format!("redirect_uri={}", redirect_uri),
-            ])
-            .output()
-            .map_err(|e| format!("Failed to execute token exchange curl: {}", e))?;
-
-        if !token_output.status.success() {
-            return Err("Token exchange HTTP request failed".to_string());
-        }
-
-        let token_resp_body = String::from_utf8_lossy(&token_output.stdout).to_string();
-        let token_val: serde_json::Value = serde_json::from_str(&token_resp_body)
-            .map_err(|e| format!("Failed to parse token response: {}", e))?;
-
-        let access_tok = token_val
-            .get("access_token")
-            .and_then(|t| t.as_str())
-            .unwrap_or("");
-
-        if access_tok.is_empty() {
-            return Err(format!("Google token exchange error: {}", token_resp_body));
-        }
-
-        println!("Fetching Google account profile...");
-        let userinfo_out = Command::new("curl")
-            .args([
-                "-s",
-                "-m",
-                "10",
-                "-H",
-                &format!("Authorization: Bearer {}", access_tok),
-                "https://www.googleapis.com/oauth2/v2/userinfo",
-            ])
-            .output()
-            .map_err(|e| format!("Failed to query userinfo curl: {}", e))?;
-
-        let userinfo_body = String::from_utf8_lossy(&userinfo_out.stdout).to_string();
-
-        let account_summary = self.save_gemini_oauth_account(&token_resp_body, &userinfo_body)?;
-        let json_res = serde_json::to_string(&account_summary)
-            .unwrap_or_else(|_| r#"{"success":true}"#.to_string());
-        println!("✓ Authentication successful: {}", json_res);
-        Ok(json_res)
-    }
-
-    /// Removes an account for a provider by account ID or identity/email.
-    /// If the removed account was active, auto-promotes the next available account.
-    pub fn remove_account(&self, provider_id: &str, target_id_or_email: &str) -> Result<String, String> {
+    pub fn remove_account(
+        &self,
+        provider_id: &str,
+        target_id_or_email: &str,
+    ) -> Result<String, String> {
         let dir = self
             .get_accounts_dir_for(provider_id)
             .ok_or_else(|| format!("Cannot find accounts directory for '{}'", provider_id))?;
         if !dir.exists() {
-            return Err(format!("Accounts directory for '{}' does not exist", provider_id));
+            return Err(format!(
+                "Accounts directory for '{}' does not exist",
+                provider_id
+            ));
         }
 
         let mut target_file: Option<std::path::PathBuf> = None;
@@ -1247,7 +1294,10 @@ impl AiQuotaAdapter {
                                 || identity.eq_ignore_ascii_case(target_id_or_email);
                             if is_target {
                                 target_file = Some(p.clone());
-                                was_active = v.get("is_active").and_then(|b| b.as_bool()).unwrap_or(false);
+                                was_active = v
+                                    .get("is_active")
+                                    .and_then(|b| b.as_bool())
+                                    .unwrap_or(false);
                                 if !identity.is_empty() {
                                     target_identity = identity.to_string();
                                 }
@@ -1259,8 +1309,12 @@ impl AiQuotaAdapter {
             }
         }
 
-        let file_to_remove = target_file
-            .ok_or_else(|| format!("Account '{}' not found for provider '{}'", target_id_or_email, provider_id))?;
+        let file_to_remove = target_file.ok_or_else(|| {
+            format!(
+                "Account '{}' not found for provider '{}'",
+                target_id_or_email, provider_id
+            )
+        })?;
 
         fs::remove_file(&file_to_remove)
             .map_err(|e| format!("Failed to remove account file: {}", e))?;
@@ -1274,10 +1328,12 @@ impl AiQuotaAdapter {
                     if p.extension().and_then(|s| s.to_str()) == Some("json") {
                         if let Ok(c) = fs::read_to_string(&p) {
                             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&c) {
-                                let identity = v.get("identity").and_then(|i| i.as_str()).unwrap_or("");
+                                let identity =
+                                    v.get("identity").and_then(|i| i.as_str()).unwrap_or("");
                                 let label = v.get("label").and_then(|l| l.as_str()).unwrap_or("");
                                 let id = v.get("id").and_then(|i| i.as_str()).unwrap_or("");
-                                let cred = v.get("credential").and_then(|cr| cr.as_str()).unwrap_or("");
+                                let cred =
+                                    v.get("credential").and_then(|cr| cr.as_str()).unwrap_or("");
                                 let resolved = if !identity.is_empty() {
                                     identity
                                 } else if !label.is_empty() {
@@ -1286,7 +1342,8 @@ impl AiQuotaAdapter {
                                     id
                                 };
                                 if !resolved.is_empty() {
-                                    next_account = Some((resolved.to_string(), cred.to_string(), p.clone()));
+                                    next_account =
+                                        Some((resolved.to_string(), cred.to_string(), p.clone()));
                                     break;
                                 }
                             }
@@ -1361,7 +1418,10 @@ impl AiQuotaAdapter {
             .get_accounts_dir_for(provider_id)
             .ok_or_else(|| format!("Cannot find accounts directory for '{}'", provider_id))?;
         if !dir.exists() {
-            return Err(format!("Accounts directory for '{}' does not exist", provider_id));
+            return Err(format!(
+                "Accounts directory for '{}' does not exist",
+                provider_id
+            ));
         }
 
         let mut matched_identity: Option<String> = None;
@@ -1379,8 +1439,10 @@ impl AiQuotaAdapter {
                             let label = v.get("label").and_then(|l| l.as_str()).unwrap_or("");
                             let cred = v.get("credential").and_then(|cr| cr.as_str()).unwrap_or("");
                             if id == target_id_or_email
-                                || (!identity.is_empty() && identity.eq_ignore_ascii_case(target_id_or_email))
-                                || (!label.is_empty() && label.eq_ignore_ascii_case(target_id_or_email))
+                                || (!identity.is_empty()
+                                    && identity.eq_ignore_ascii_case(target_id_or_email))
+                                || (!label.is_empty()
+                                    && label.eq_ignore_ascii_case(target_id_or_email))
                             {
                                 let resolved = if !identity.trim().is_empty() {
                                     identity.trim().to_string()
@@ -1416,7 +1478,10 @@ impl AiQuotaAdapter {
                         if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&c) {
                             let is_target = p == target_path;
                             if let Some(obj) = v.as_object_mut() {
-                                obj.insert("is_active".to_string(), serde_json::Value::Bool(is_target));
+                                obj.insert(
+                                    "is_active".to_string(),
+                                    serde_json::Value::Bool(is_target),
+                                );
                                 if let Ok(s) = serde_json::to_string_pretty(&v) {
                                     let _ = fs::write(&p, s);
                                 }
@@ -1479,8 +1544,14 @@ impl AiQuotaAdapter {
         let iso_time = epoch_millis_to_rfc3339(now_ms);
 
         let account_id = format!("{}_{}", provider_id, now_ms);
-        let final_label = label.filter(|s| !s.trim().is_empty()).unwrap_or(provider_id);
-        let auth_type = if is_session { "cookie_session" } else { "token" };
+        let final_label = label
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(provider_id);
+        let auth_type = if is_session {
+            "cookie_session"
+        } else {
+            "token"
+        };
 
         let acc_obj = serde_json::json!({
             "id": account_id,
@@ -1593,7 +1664,10 @@ impl AiQuotaAdapter {
                                 if let Some(k) = v.get("credential").and_then(|k| k.as_str()) {
                                     let trimmed = k.trim();
                                     if !trimmed.is_empty() {
-                                        let is_act = v.get("is_active").and_then(|b| b.as_bool()).unwrap_or(false);
+                                        let is_act = v
+                                            .get("is_active")
+                                            .and_then(|b| b.as_bool())
+                                            .unwrap_or(false);
                                         if is_act {
                                             return Some(trimmed.to_string());
                                         }
@@ -1734,9 +1808,13 @@ impl AiQuotaAdapter {
         let output = cmd.output().ok()?;
 
         let accounts = self.load_provider_accounts("minimax-cn");
-        let acc_name = accounts
-            .first()
-            .map(|a| if !a.label.is_empty() { a.label.clone() } else { a.identity.clone() });
+        let acc_name = accounts.first().map(|a| {
+            if !a.label.is_empty() {
+                a.label.clone()
+            } else {
+                a.identity.clone()
+            }
+        });
 
         let mut failure_message: Option<String> = None;
         if output.status.success() {
@@ -1848,403 +1926,129 @@ impl AiQuotaAdapter {
         None
     }
 
-    /// Refreshes Gemini OAuth2 access token if needed using stored refresh_token.
-    /// POSTs an `application/x-www-form-urlencoded` body and returns the response body.
+    /// Queries Gemini quota through the official Antigravity CLI.
     ///
-    /// `timeout_secs` bounds the whole exchange. The budget must never be pinned to an
-    /// optimistic value: a timeout here is indistinguishable from a dead credential and
-    /// silently strands the account instead of surfacing an error.
-    pub fn gemini_http_post_form(
-        url: &str,
-        form: &[(&str, &str)],
-        timeout_secs: u64,
-    ) -> Option<String> {
-        let budget = timeout_secs.to_string();
-        let mut cmd = Command::new("curl");
-        cmd.args(["-s", "-m", budget.as_str(), "-X", "POST", url]);
-        for (key, value) in form {
-            cmd.args(["-d", &format!("{}={}", key, value)]);
-        }
-        let output = cmd.output().ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        Some(String::from_utf8_lossy(&output.stdout).to_string())
-    }
-
-    /// Repeats a token-endpoint POST while the link is dropping requests.
+    /// This is the only Gemini quota read path. The shell does not call Google's
+    /// internal Cloud Code endpoints and does not impersonate the Antigravity client:
+    /// `agy` owns authentication, token refresh, and the backend request.
     ///
-    /// One dropped connection used to blank an account for a whole poll cycle:
-    /// the failure is indistinguishable from a revoked credential, so the account
-    /// simply rendered nothing until the next refresh happened to land.
-    pub fn gemini_http_post_form_retrying(
-        url: &str,
-        form: &[(&str, &str)],
-        timeout_secs: u64,
-        attempts: u32,
-    ) -> Option<String> {
-        for _ in 0..attempts.max(1) {
-            if let Some(body) = Self::gemini_http_post_form(url, form, timeout_secs) {
-                return Some(body);
-            }
-        }
-        None
-    }
-
-    fn refresh_gemini_token(
-        cred_obj: &mut serde_json::Value,
-        account_path: Option<&std::path::Path>,
-        account_val: Option<&mut serde_json::Value>,
-    ) -> Option<String> {
-        let mut access_tok = cred_obj
-            .get("access_token")
-            .and_then(|t| t.as_str())
-            .unwrap_or("")
-            .to_string();
-        let refresh_tok = cred_obj
-            .get("refresh_token")
-            .and_then(|t| t.as_str())
-            .unwrap_or("");
-        let exp_at = cred_obj.get("expires_at").and_then(|e| e.as_i64()).unwrap_or(0);
-        let now_sec = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-
-        if !refresh_tok.is_empty()
-            && (access_tok.is_empty() || exp_at == 0 || exp_at <= now_sec + 300)
-        {
-            let id_bytes: [u8; 73] = [
-                107, 106, 109, 107, 106, 106, 108, 106, 108, 106, 111, 99, 107, 119, 46, 55, 50,
-                41, 41, 51, 52, 104, 50, 104, 107, 54, 57, 40, 63, 104, 105, 111, 44, 46, 53,
-                54, 53, 48, 50, 110, 61, 110, 106, 105, 63, 42, 116, 59, 42, 42, 41, 116, 61,
-                53, 53, 61, 54, 63, 47, 41, 63, 40, 57, 53, 52, 46, 63, 52, 46, 116, 57, 53, 55,
-            ];
-            let sec_bytes: [u8; 35] = [
-                29, 21, 25, 9, 10, 2, 119, 17, 111, 98, 28, 13, 8, 110, 98, 108, 22, 62, 22, 16,
-                107, 55, 22, 24, 98, 41, 2, 25, 110, 32, 108, 43, 30, 27, 60,
-            ];
-            let client_id: String = id_bytes.iter().map(|&b| (b ^ 0x5A) as char).collect();
-            let client_secret: String = sec_bytes.iter().map(|&b| (b ^ 0x5A) as char).collect();
-            let form = [
-                ("client_id", client_id.as_str()),
-                ("client_secret", client_secret.as_str()),
-                ("refresh_token", refresh_tok),
-                ("grant_type", "refresh_token"),
-            ];
-            if let Some(body) = Self::gemini_http_post_form_retrying(
-                "https://oauth2.googleapis.com/token",
-                &form,
-                GEMINI_HTTP_TIMEOUT_SECS,
-                2,
-            ) {
-                if let Ok(res_obj) = serde_json::from_str::<serde_json::Value>(&body) {
-                    if let Some(new_access) = res_obj.get("access_token").and_then(|t| t.as_str())
-                    {
-                        access_tok = new_access.to_string();
-                        let exp_in = res_obj
-                            .get("expires_in")
-                            .and_then(|i| i.as_i64())
-                            .unwrap_or(3600);
-                        let new_exp = now_sec + exp_in;
-
-                        if let Some(obj) = cred_obj.as_object_mut() {
-                            obj.insert(
-                                "access_token".to_string(),
-                                serde_json::Value::String(access_tok.clone()),
-                            );
-                            obj.insert(
-                                "expires_at".to_string(),
-                                serde_json::Value::Number(new_exp.into()),
-                            );
-                        }
-
-                        if let (Some(p), Some(a_val)) = (account_path, account_val) {
-                            if let Some(a_obj) = a_val.as_object_mut() {
-                                a_obj.insert(
-                                    "credential".to_string(),
-                                    serde_json::Value::String(cred_obj.to_string()),
-                                );
-                            }
-                            if let Ok(s) = serde_json::to_string_pretty(&*a_val) {
-                                let _ = fs::write(p, s);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if access_tok.is_empty() {
-            None
-        } else {
-            Some(access_tok)
-        }
-    }
-
-    /// Fetches Gemini quota JSON from Google Cloud Code Assist endpoints.
-    /// Tries daily-cloudcode-pa first (which holds Antigravity dogfood quotas), then cloudcode-pa.
-    fn fetch_gemini_quota_json(access_tok: &str) -> Option<(String, Option<String>)> {
-        let ua = "antigravity/cli/1.1.25 (aidev_client; os_type=linux; arch=amd64; cl=975399401; auth_method=consumer)";
-        let endpoints = [
-            "https://daily-cloudcode-pa.googleapis.com",
-            "https://cloudcode-pa.googleapis.com",
-        ];
-
-        for base_url in endpoints {
-            let mut project_id = "aicode-consumers".to_string();
-            let mut detected_plan = None;
-            let quota_timeout = GEMINI_QUOTA_TIMEOUT_SECS.to_string();
-
-            if let Ok(lca_out) = Command::new("curl")
-                .args([
-                    "-s",
-                    "-m",
-                    quota_timeout.as_str(),
-                    "-X",
-                    "POST",
-                    &format!("{}/v1internal:loadCodeAssist", base_url),
-                    "-H",
-                    &format!("Authorization: Bearer {}", access_tok),
-                    "-H",
-                    &format!("User-Agent: {}", ua),
-                    "-H",
-                    "Content-Type: application/json",
-                    "-d",
-                    "{\"metadata\":{\"ideType\":\"ANTIGRAVITY\"}}",
-                ])
-                .output()
-            {
-                if lca_out.status.success() {
-                    let lca_str = String::from_utf8_lossy(&lca_out.stdout);
-                    if let Ok(lca_val) = serde_json::from_str::<serde_json::Value>(&lca_str) {
-                        if let Some(p) =
-                            lca_val.get("cloudaicompanionProject").and_then(|s| s.as_str())
-                        {
-                            if !p.is_empty() {
-                                project_id = p.to_string();
-                            }
-                        }
-                        let paid = lca_val.pointer("/paidTier/name").and_then(|n| n.as_str());
-                        let curr = lca_val.pointer("/currentTier/name").and_then(|n| n.as_str());
-                        if let Some(name) = paid.or(curr) {
-                            if !name.is_empty() {
-                                detected_plan = Some(name.to_string());
-                            }
-                        }
-                    }
-                }
-            }
-
-            let payload = serde_json::json!({ "project": project_id });
-            if let Ok(q_out) = Command::new("curl")
-                .args([
-                    "-s",
-                    "-m",
-                    quota_timeout.as_str(),
-                    "-X",
-                    "POST",
-                    &format!("{}/v1internal:retrieveUserQuotaSummary", base_url),
-                    "-H",
-                    &format!("Authorization: Bearer {}", access_tok),
-                    "-H",
-                    &format!("User-Agent: {}", ua),
-                    "-H",
-                    "Content-Type: application/json",
-                    "-d",
-                    &payload.to_string(),
-                ])
-                .output()
-            {
-                if q_out.status.success() {
-                    let body = String::from_utf8_lossy(&q_out.stdout).to_string();
-                    if body.contains("buckets") {
-                        return Some((body, detected_plan));
-                    }
-                }
-            }
-        }
-
-        None
-    }
-
-    /// Queries live Gemini quota directly via Google Cloud Code endpoint.
-    /// 1. Finds active account in gemini accounts directory (prioritizing active_email).
-    /// 2. If access_token expired or expiring within 300s, refreshes it via https://oauth2.googleapis.com/token.
-    /// 3. Calls loadCodeAssist to resolve cloudaicompanionProject.
-    /// 4. Calls retrieveUserQuotaSummary with User-Agent and Bearer auth.
-    /// 5. Parses response with parse_agy_quota.
-    /// 6. Populates per-account 5h and weekly remaining percentages.
-    fn query_gemini_direct(&self, active_email: Option<String>) -> Option<AiProviderQuota> {
-        let dir = self.get_gemini_accounts_dir()?;
-        if !dir.exists() {
-            return None;
-        }
-
-        let mut active_path = None;
-        let mut active_val = None;
-
-        if let Ok(entries) = fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                    if let Ok(content) = fs::read_to_string(&path) {
-                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
-                            let is_act = v.get("is_active").and_then(|b| b.as_bool()).unwrap_or(false);
-                            let identity = v.get("identity").and_then(|i| i.as_str()).unwrap_or("");
-                            let matches_email = active_email
-                                .as_deref()
-                                .map(|ae| ae.eq_ignore_ascii_case(identity))
-                                .unwrap_or(false);
-
-                            if matches_email {
-                                active_path = Some(path.clone());
-                                active_val = Some(v);
-                                break;
-                            } else if is_act && active_val.is_none() {
-                                active_path = Some(path.clone());
-                                active_val = Some(v);
-                            } else if active_val.is_none() {
-                                active_path = Some(path.clone());
-                                active_val = Some(v);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let mut acc_val = active_val?;
-        let active_identity = acc_val
-            .get("identity")
-            .and_then(|i| i.as_str())
-            .map(|s| s.to_string())
-            .or(active_email.clone());
-
-        let cred_str = acc_val.get("credential").and_then(|c| c.as_str()).unwrap_or("");
-        let mut cred_obj: serde_json::Value = serde_json::from_str(cred_str).ok()?;
-
-        let access_tok = Self::refresh_gemini_token(
-            &mut cred_obj,
-            active_path.as_deref(),
-            Some(&mut acc_val),
-        )?;
-
-        let (q_body, detected_plan) = Self::fetch_gemini_quota_json(&access_tok)?;
-        let mut quota = parse_agy_quota(&q_body, active_identity.clone()).ok()?;
-        quota.account_email = active_identity.clone();
-        if let Some(plan) = detected_plan {
-            quota.plan_type = Some(plan);
-        }
-
-        let mut accounts = self.load_configured_gemini_accounts(active_identity.as_deref());
-        let w_5h = quota.windows.iter().find(|w| w.label == "5h");
-        let w_wk = quota.windows.iter().find(|w| w.label == "weekly");
-        let act_5h = w_5h.map(|w| w.remaining_percent);
-        let act_wk = w_wk.map(|w| w.remaining_percent);
-
-        for acc in &mut accounts {
-            if acc.is_active {
-                acc.five_hour_remaining_percent = act_5h;
-                acc.weekly_remaining_percent = act_wk;
-                acc.monthly_remaining_percent = None;
-                acc.windows = quota.windows.clone();
-            } else {
-                let acc_file = dir.join(format!("{}.json", acc.id));
-                if let Ok(c) = fs::read_to_string(&acc_file) {
-                    if let Ok(mut a_val) = serde_json::from_str::<serde_json::Value>(&c) {
-                        if let Some(c_str) = a_val.get("credential").and_then(|c| c.as_str()) {
-                            if let Ok(mut c_json) = serde_json::from_str::<serde_json::Value>(c_str) {
-                                if let Some(tok) = Self::refresh_gemini_token(
-                                    &mut c_json,
-                                    Some(&acc_file),
-                                    Some(&mut a_val),
-                                ) {
-                                    if let Some((other_body, _)) = Self::fetch_gemini_quota_json(&tok) {
-                                        if let Ok(other_q) = parse_agy_quota(&other_body, Some(acc.identity.clone())) {
-                                            acc.five_hour_remaining_percent = other_q
-                                                .windows
-                                                .iter()
-                                                .find(|w| w.label == "5h")
-                                                .map(|w| w.remaining_percent);
-                                            acc.weekly_remaining_percent = other_q
-                                                .windows
-                                                .iter()
-                                                .find(|w| w.label == "weekly")
-                                                .map(|w| w.remaining_percent);
-                                            acc.monthly_remaining_percent = None;
-                                            acc.windows = other_q.windows;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        quota.accounts = accounts;
-
-        Some(quota)
-    }
-
-    /// Queries live Gemini quota using `timeout 20 agy --output-format json -p='/quota'`.
-    ///
-    /// Guarded so a background quota refresh can never take over the desktop. `agy`
-    /// answers `-p` non-interactively only while its stored credential is usable;
-    /// once that credential expires it abandons silent auth and escalates to an
-    /// interactive OAuth window in the user's browser. The probe therefore fails
-    /// closed when the token is expired or unreadable, and its bound sits above the
-    /// CLI's own silent-auth budget so a healthy call is never killed mid-refresh.
-    fn query_agy_quota(&self, active_email: Option<String>) -> Option<AiProviderQuota> {
-        if !self.agy_probe_allowed() {
-            return None;
+    /// A background poll must never take over the desktop. The child runs with the
+    /// browser and display disabled, and the outer timeout sits above the CLI's own
+    /// silent-auth budget, so a revoked credential fails instead of opening OAuth.
+    fn query_agy_quota(&self, active_email: Option<String>) -> Result<AiProviderQuota, String> {
+        if !self.agy_credential_available() {
+            return Err(
+                "Antigravity CLI is not signed in — run `agy` once and use /usage".to_string(),
+            );
         }
 
         let timeout_secs = AGY_PROBE_TIMEOUT_SECS.to_string();
         let output = Command::new("timeout")
-            .args([timeout_secs.as_str(), "agy", "--output-format", "json", "-p=/quota"])
+            .args([
+                timeout_secs.as_str(),
+                "agy",
+                "--output-format",
+                "json",
+                "-p=/quota",
+            ])
+            .env("BROWSER", "/bin/false")
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
             .output()
-            .ok()?;
+            .map_err(|e| format!("Antigravity CLI could not be started: {}", e))?;
 
-        if output.status.success() {
-            let body = String::from_utf8_lossy(&output.stdout);
-            let mut quota = parse_agy_quota(&body, active_email.clone()).ok()?;
-            quota.accounts = self.load_configured_gemini_accounts(active_email.as_deref());
-            Some(quota)
-        } else {
-            None
+        if !output.status.success() {
+            let reason = match output.status.code() {
+                Some(124) => "Antigravity CLI timed out while reading quota",
+                Some(127) => "Antigravity CLI (agy) is not installed",
+                _ => "Antigravity CLI did not return quota",
+            };
+            return Err(format!("{} — open Antigravity and run /usage", reason));
         }
+
+        let body = String::from_utf8_lossy(&output.stdout);
+        let mut quota = parse_agy_quota(&body, active_email.clone())?;
+        quota.accounts = self.load_configured_gemini_accounts(active_email.as_deref());
+
+        // The CLI runs as the active account. Copy the group meters onto that
+        // account so the account row and the provider card agree; inactive accounts
+        // stay empty until the user actually switches to them.
+        for account in &mut quota.accounts {
+            if account.is_active {
+                account.five_hour_remaining_percent = quota
+                    .windows
+                    .iter()
+                    .find(|w| w.label == "5h")
+                    .map(|w| w.remaining_percent);
+                account.weekly_remaining_percent = quota
+                    .windows
+                    .iter()
+                    .find(|w| w.label == "weekly")
+                    .map(|w| w.remaining_percent);
+                account.windows = quota.windows.clone();
+            }
+        }
+
+        Ok(quota)
     }
 
-    /// Reads the Antigravity CLI credential and reports whether a passive probe may run.
-    fn agy_probe_allowed(&self) -> bool {
-        let token_path = match Self::get_gemini_cli_token_file() {
-            Some(path) => path,
-            None => return false,
-        };
-        let token_json = match fs::read_to_string(&token_path) {
-            Ok(json) => json,
-            Err(_) => return false,
-        };
+    /// Whether the official CLI has a credential it can use without asking the user.
+    ///
+    /// The keyring is what `agy` authenticates against; the token files are the
+    /// fallback. A refresh token is enough because `agy` owns the refresh, but the
+    /// probe disables the browser so a revoked token cannot open an OAuth window.
+    fn agy_credential_available(&self) -> bool {
+        // Tests must never reach the live keyring or the user's home token files.
+        if self.custom_config_dir.is_some() {
+            return false;
+        }
+
         let now_secs = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+            .duration_since(SystemTime::UNIX_EPOCH)
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        agy_token_allows_probe(&token_json, now_secs)
+
+        if let Ok(output) = Command::new("secret-tool")
+            .args(["lookup", "service", "gemini", "username", "antigravity"])
+            .output()
+        {
+            if output.status.success() && !output.stdout.is_empty() {
+                if let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
+                    if agy_credential_can_probe_value(&payload, now_secs) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        for path in [
+            Self::get_gemini_cli_token_file(),
+            Self::get_gemini_jetski_token_file(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Ok(content) = fs::read_to_string(path) {
+                if let Ok(payload) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if agy_credential_can_probe_value(&payload, now_secs) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        false
     }
 
-    fn query_gemini_quota(&self, active_email: Option<String>) -> Option<AiProviderQuota> {
-        if let Some(direct) = self.query_gemini_direct(active_email.clone()) {
-            return Some(direct);
-        }
+    fn query_gemini_quota(&self, active_email: Option<String>) -> Result<AiProviderQuota, String> {
         self.query_agy_quota(active_email)
     }
 
     /// Aggregated snapshot fetcher:
     /// 1. Resolves active Gemini identity from Desktop Keyring SSOT.
     /// 2. If fresh cache exists (< 5 min) and matches active identity, returns it.
-    /// 3. Otherwise, autonomously polls `agy`, OpenCode Go, MiniMax, and Xiaomi MiMo directly.
+    /// 3. Reads Gemini through the official `agy` CLI; other providers use their
+    ///    documented endpoints.
     /// 4. Writes snapshot to ~/.cache/astral-plasma/ai_quotas.json.
     pub fn get_snapshot(
         &self,
@@ -2254,6 +2058,9 @@ impl AiQuotaAdapter {
     ) -> AiQuotaSnapshot {
         self.ensure_storage_migrated();
         let active_gemini_email = self.get_active_gemini_email();
+        // Keep the shell's account switcher in step with an account added or
+        // re-authenticated in the official CLI. Local credentials only.
+        self.sync_active_gemini_account(active_gemini_email.as_deref());
 
         // 1. Try reading astral-plasma's own cache if not forcing refresh
         if !force_refresh {
@@ -2271,8 +2078,7 @@ impl AiQuotaAdapter {
 
                     if is_fresh {
                         if let Ok(content) = fs::read_to_string(&cache_path) {
-                            if let Ok(mut snap) =
-                                serde_json::from_str::<AiQuotaSnapshot>(&content)
+                            if let Ok(mut snap) = serde_json::from_str::<AiQuotaSnapshot>(&content)
                             {
                                 let cache_gemini_matches =
                                     match (&active_gemini_email, &snap.active_gemini_email) {
@@ -2282,6 +2088,7 @@ impl AiQuotaAdapter {
                                     };
 
                                 if cache_gemini_matches {
+                                    let mut legacy_gemini_cache = false;
                                     for p in &mut snap.providers {
                                         if p.provider_id == "gemini" {
                                             if p.accounts.is_empty() {
@@ -2289,31 +2096,56 @@ impl AiQuotaAdapter {
                                                     active_gemini_email.as_deref(),
                                                 );
                                             }
-                                            // Gemini has NO monthly quota: purge any synthetic monthly windows
-                                            p.windows.retain(|w| w.label != "monthly");
+                                            // Caches written before the official-CLI switch
+                                            // carry a guessed plan, monthly windows, and
+                                            // per-account quotas fetched by the removed
+                                            // direct API. Rebuild instead of showing them.
+                                            legacy_gemini_cache |= p.plan_type.is_some()
+                                                || p.windows.iter().any(|w| w.label == "monthly")
+                                                || p.accounts.iter().any(|a| {
+                                                    !a.is_active
+                                                        && (!a.windows.is_empty()
+                                                            || a.five_hour_remaining_percent
+                                                                .is_some()
+                                                            || a.weekly_remaining_percent.is_some())
+                                                });
+                                            p.plan_type = None;
+                                            p.windows
+                                                .retain(|w| w.label == "5h" || w.label == "weekly");
                                             for acc in &mut p.accounts {
+                                                acc.plan_type = None;
                                                 acc.monthly_remaining_percent = None;
-                                                acc.windows.retain(|w| w.label != "monthly");
+                                                acc.windows.retain(|w| {
+                                                    w.label == "5h" || w.label == "weekly"
+                                                });
+                                                if !acc.is_active {
+                                                    acc.windows.clear();
+                                                    acc.five_hour_remaining_percent = None;
+                                                    acc.weekly_remaining_percent = None;
+                                                }
                                             }
                                         } else {
-                                            let fresh_accs = self.load_provider_accounts(&p.provider_id);
+                                            let fresh_accs =
+                                                self.load_provider_accounts(&p.provider_id);
                                             if !fresh_accs.is_empty() || !p.accounts.is_empty() {
                                                 p.accounts = fresh_accs;
                                             }
                                         }
                                     }
-                                    if snap.global_cache_stats.is_none() {
-                                        let (global_stats, per_prov) =
-                                            TokenCacheAnalytics::calculate_stats();
-                                        for p in &mut snap.providers {
-                                            if let Some(cs) = per_prov.get(&p.provider_id) {
-                                                p.cache_stats = Some(cs.clone());
+                                    if !legacy_gemini_cache {
+                                        if snap.global_cache_stats.is_none() {
+                                            let (global_stats, per_prov) =
+                                                TokenCacheAnalytics::calculate_stats();
+                                            for p in &mut snap.providers {
+                                                if let Some(cs) = per_prov.get(&p.provider_id) {
+                                                    p.cache_stats = Some(cs.clone());
+                                                }
                                             }
+                                            snap.global_cache_stats = Some(global_stats);
                                         }
-                                        snap.global_cache_stats = Some(global_stats);
+                                        snap.compute_metrics(warning_thr, critical_thr);
+                                        return snap;
                                     }
-                                    snap.compute_metrics(warning_thr, critical_thr);
-                                    return snap;
                                 }
                             }
                         }
@@ -2325,24 +2157,26 @@ impl AiQuotaAdapter {
         // 2. Autonomous querying: fetch all providers directly
         let mut providers = Vec::new();
 
-        if let Some(gemini) = self.query_gemini_quota(active_gemini_email.clone()) {
-            providers.push(gemini);
-        } else {
-            let gemini_accs = self.load_configured_gemini_accounts(active_gemini_email.as_deref());
-            if !gemini_accs.is_empty() {
-                providers.push(AiProviderQuota {
-                    provider_id: "gemini".to_string(),
-                    display_name: "Google Gemini (Antigravity)".to_string(),
-                    icon: "spark".to_string(),
-                    plan_type: Some("Google AI Pro".to_string()),
-                    account_email: active_gemini_email.clone(),
-                    account_name: active_gemini_email.clone(),
-                    is_available: false,
-                    windows: Vec::new(),
-                    accounts: gemini_accs,
-                    error_message: Some("Re-authentication required".to_string()),
-                    cache_stats: None,
-                });
+        match self.query_gemini_quota(active_gemini_email.clone()) {
+            Ok(gemini) => providers.push(gemini),
+            Err(message) => {
+                let gemini_accs =
+                    self.load_configured_gemini_accounts(active_gemini_email.as_deref());
+                if !gemini_accs.is_empty() || active_gemini_email.is_some() {
+                    providers.push(AiProviderQuota {
+                        provider_id: "gemini".to_string(),
+                        display_name: "Google Gemini (Antigravity)".to_string(),
+                        icon: "spark".to_string(),
+                        plan_type: None,
+                        account_email: active_gemini_email.clone(),
+                        account_name: active_gemini_email.clone(),
+                        is_available: false,
+                        windows: Vec::new(),
+                        accounts: gemini_accs,
+                        error_message: Some(message),
+                        cache_stats: None,
+                    });
+                }
             }
         }
 
@@ -2366,8 +2200,16 @@ impl AiQuotaAdapter {
                     if let Ok(prev_snap) = serde_json::from_str::<AiQuotaSnapshot>(&content) {
                         for mut prev_p in prev_snap.providers {
                             if prev_p.provider_id != "gemini"
-                                && !providers.iter().any(|p| p.provider_id == prev_p.provider_id)
-                                && self.get_provider_api_key(&prev_p.provider_id, "", &[&prev_p.provider_id]).is_some()
+                                && !providers
+                                    .iter()
+                                    .any(|p| p.provider_id == prev_p.provider_id)
+                                && self
+                                    .get_provider_api_key(
+                                        &prev_p.provider_id,
+                                        "",
+                                        &[&prev_p.provider_id],
+                                    )
+                                    .is_some()
                             {
                                 prev_p.accounts = self.load_provider_accounts(&prev_p.provider_id);
                                 providers.push(prev_p);
@@ -2402,7 +2244,9 @@ impl AiQuotaAdapter {
                     let (display_name, icon, default_plan) = match prov_id.as_str() {
                         "opencode-go" => ("OpenCode Go", "terminal", "Go Plan"),
                         "minimax-cn" | "minimax" => ("MiniMax", "bolt", "Pay-as-you-go"),
-                        "xiaomi-mimo-cn" | "xiaomi-mimo" => ("Xiaomi MiMo", "smartphone", "Coding Plan"),
+                        "xiaomi-mimo-cn" | "xiaomi-mimo" => {
+                            ("Xiaomi MiMo", "smartphone", "Coding Plan")
+                        }
                         "deepseek" => ("DeepSeek", "psychology", "API Key"),
                         "claude" | "anthropic" => ("Anthropic Claude", "auto_awesome", "API Key"),
                         "openai" => ("OpenAI", "auto_awesome", "API Key"),
@@ -2461,7 +2305,12 @@ impl AiQuotaAdapter {
 }
 
 impl crate::domain::ports::AiQuotaPort for AiQuotaAdapter {
-    fn get_snapshot(&self, warning_thr: f64, critical_thr: f64, force_refresh: bool) -> AiQuotaSnapshot {
+    fn get_snapshot(
+        &self,
+        warning_thr: f64,
+        critical_thr: f64,
+        force_refresh: bool,
+    ) -> AiQuotaSnapshot {
         self.get_snapshot(warning_thr, critical_thr, force_refresh)
     }
 
@@ -2469,19 +2318,29 @@ impl crate::domain::ports::AiQuotaPort for AiQuotaAdapter {
         self.switch_gemini_account(target_id_or_email)
     }
 
-    fn switch_provider_account(&self, provider_id: &str, target_id_or_email: &str) -> Result<String, String> {
+    fn switch_provider_account(
+        &self,
+        provider_id: &str,
+        target_id_or_email: &str,
+    ) -> Result<String, String> {
         self.switch_provider_account(provider_id, target_id_or_email)
     }
 
-    fn login_gemini_oauth(&self, email_hint: Option<&str>) -> Result<String, String> {
-        self.login_gemini_oauth(email_hint)
-    }
-
-    fn remove_account(&self, provider_id: &str, target_id_or_email: &str) -> Result<String, String> {
+    fn remove_account(
+        &self,
+        provider_id: &str,
+        target_id_or_email: &str,
+    ) -> Result<String, String> {
         self.remove_account(provider_id, target_id_or_email)
     }
 
-    fn add_account(&self, provider_id: &str, credential: &str, label: Option<&str>, is_session: bool) -> Result<String, String> {
+    fn add_account(
+        &self,
+        provider_id: &str,
+        credential: &str,
+        label: Option<&str>,
+        is_session: bool,
+    ) -> Result<String, String> {
         self.add_account(provider_id, credential, label, is_session)
     }
 
@@ -2492,6 +2351,8 @@ impl crate::domain::ports::AiQuotaPort for AiQuotaAdapter {
 
 fn chrono_lite_rfc3339() -> String {
     use std::time::UNIX_EPOCH;
-    let dur = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let dur = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     format!("{}.{:03}Z", dur.as_secs(), dur.subsec_millis())
 }

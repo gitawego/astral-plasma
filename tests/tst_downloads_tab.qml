@@ -453,7 +453,7 @@ Item {
 
         const tabSrc = readLocalFile("../modules/Astral/Apps/Downloads/DownloadsApp.qml");
         assert(/LiquidGlassButton/.test(tabSrc), "DownloadsTab uses LiquidGlassButton");
-        assert(/Theme\.animExpressive/.test(tabSrc), "DownloadsTab animates with Theme expressive tokens");
+        assert(/theme\.animExpressive/.test(tabSrc), "DownloadsTab animates with Theme expressive tokens");
         assert(/Flickable/.test(tabSrc), "task list is Flickable-bounded");
         assert(/maxListHeight/.test(tabSrc), "DownloadsTab clamps the list height");
         assert(/segmentIndicator/.test(tabSrc), "DownloadsTab declares the sliding segment indicator");

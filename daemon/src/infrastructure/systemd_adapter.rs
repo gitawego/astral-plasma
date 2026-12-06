@@ -110,10 +110,8 @@ impl SystemdControlPort for SystemdAdapter {
         let bin_path = self.resolve_bin_path();
         let package_dir = self.resolve_theme_dir();
 
-        let content = generate_unit_file_content(
-            &bin_path.to_string_lossy(),
-            &package_dir.to_string_lossy(),
-        );
+        let content =
+            generate_unit_file_content(&bin_path.to_string_lossy(), &package_dir.to_string_lossy());
         fs::write(&service_file, content)?;
 
         #[cfg(unix)]
@@ -124,8 +122,12 @@ impl SystemdControlPort for SystemdAdapter {
 
         let is_test = branding::test_mode();
         if !is_test {
-            let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).status();
-            let _ = Command::new("systemctl").args(["--user", "enable", branding::SYSTEMD_UNIT]).status();
+            let _ = Command::new("systemctl")
+                .args(["--user", "daemon-reload"])
+                .status();
+            let _ = Command::new("systemctl")
+                .args(["--user", "enable", branding::SYSTEMD_UNIT])
+                .status();
         }
 
         self.query_status()
@@ -146,10 +148,11 @@ impl SystemdControlPort for SystemdAdapter {
         }
 
         if !is_test {
-            let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).status();
+            let _ = Command::new("systemctl")
+                .args(["--user", "daemon-reload"])
+                .status();
         }
 
         self.query_status()
     }
 }
-

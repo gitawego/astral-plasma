@@ -22,10 +22,7 @@ impl AgentSessionAdapter for IdeAdapter {
     }
 
     fn watch_directories(&self, home: &Path) -> Vec<PathBuf> {
-        vec![
-            home.join(".config/Cursor"),
-            home.join(".config/Windsurf"),
-        ]
+        vec![home.join(".config/Cursor"), home.join(".config/Windsurf")]
     }
 
     fn can_handle_file(&self, path: &Path) -> bool {
@@ -33,9 +30,18 @@ impl AgentSessionAdapter for IdeAdapter {
         s.contains("cursor") || s.contains("windsurf")
     }
 
-    fn parse_session_file(&self, path: &Path, tail: Option<&str>, _head: Option<&str>) -> Option<SessionParseResult> {
+    fn parse_session_file(
+        &self,
+        path: &Path,
+        tail: Option<&str>,
+        _head: Option<&str>,
+    ) -> Option<SessionParseResult> {
         let s = path.to_string_lossy().to_lowercase();
-        let default_tool = if s.contains("cursor") { "cursor" } else { "windsurf" };
+        let default_tool = if s.contains("cursor") {
+            "cursor"
+        } else {
+            "windsurf"
+        };
 
         let mut model_prov = None;
         if let Some(tail_str) = tail {
@@ -45,7 +51,14 @@ impl AgentSessionAdapter for IdeAdapter {
                     continue;
                 }
                 if let Some((m, prov)) = extract_model_from_json_line(trimmed) {
-                    model_prov = Some((m, if prov.is_empty() { default_tool.to_string() } else { prov }));
+                    model_prov = Some((
+                        m,
+                        if prov.is_empty() {
+                            default_tool.to_string()
+                        } else {
+                            prov
+                        },
+                    ));
                     break;
                 }
             }
@@ -70,7 +83,12 @@ impl AgentSessionAdapter for IdeAdapter {
         })
     }
 
-    fn scan_active_files(&self, _home: &Path, _max_age_ms: u64, _sink: &mut Vec<ActiveSessionDescriptor>) {
+    fn scan_active_files(
+        &self,
+        _home: &Path,
+        _max_age_ms: u64,
+        _sink: &mut Vec<ActiveSessionDescriptor>,
+    ) {
         // Cursor & Windsurf do not emit standardized rolling JSONL streams
     }
 

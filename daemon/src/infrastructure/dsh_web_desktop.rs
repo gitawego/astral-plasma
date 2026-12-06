@@ -38,7 +38,8 @@ pub const KWIN_RULE_PREFIX: &str = "Astral Plasma: DSH web app window";
 pub const SIZE_RULE: &str = "3";
 
 /// DeepSeek's mark, embedded so the entry installs without the checkout.
-pub const DEEPSEEK_SVG: &str = include_str!("../../../modules/Astral/Kernel/theme/assets/icons/deepseek.svg");
+pub const DEEPSEEK_SVG: &str =
+    include_str!("../../../modules/Astral/Kernel/theme/assets/icons/deepseek.svg");
 
 pub fn icon_path() -> PathBuf {
     branding::data_home()
@@ -117,12 +118,18 @@ pub fn is_installed() -> bool {
 /// Install (or refresh) the icon, the desktop entries and the KWin size rules.
 ///
 /// Returns true when something changed, so the caller can tell the user once.
-pub fn ensure(host: &str, width: u32, height: u32) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+pub fn ensure(
+    host: &str,
+    width: u32,
+    height: u32,
+) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     let icon = icon_path();
     if let Some(parent) = icon.parent() {
         fs::create_dir_all(parent)?;
     }
-    let icon_changed = fs::read_to_string(&icon).map(|t| t != DEEPSEEK_SVG).unwrap_or(true);
+    let icon_changed = fs::read_to_string(&icon)
+        .map(|t| t != DEEPSEEK_SVG)
+        .unwrap_or(true);
     let mut changed = icon_changed;
     if icon_changed {
         fs::write(&icon, DEEPSEEK_SVG)?;
@@ -167,7 +174,10 @@ pub fn remove() -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     if let Ok(entries) = fs::read_dir(branding::applications_dir()) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with("chrome-") || name.starts_with("chromium-") || name.starts_with("msedge-") {
+            if name.starts_with("chrome-")
+                || name.starts_with("chromium-")
+                || name.starts_with("msedge-")
+            {
                 if name.ends_with("-Default.desktop") {
                     let _ = fs::remove_file(entry.path());
                     changed = true;
@@ -188,8 +198,14 @@ pub fn remove() -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     Ok(changed)
 }
 
-fn write_if_changed(path: &Path, content: &str) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    if fs::read_to_string(path).map(|t| t == content).unwrap_or(false) {
+fn write_if_changed(
+    path: &Path,
+    content: &str,
+) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    if fs::read_to_string(path)
+        .map(|t| t == content)
+        .unwrap_or(false)
+    {
         return Ok(false);
     }
     if let Some(parent) = path.parent() {
@@ -204,9 +220,16 @@ fn render_size_rules(existing: &str, host: &str, width: u32, height: u32) -> Str
     let mut ini = KdeIniFile::parse(existing);
 
     // Drop any rules we previously wrote (the description carries the prefix).
-    let stale: Vec<String> = ini.groups.iter()
-        .filter(|(group, keys)| is_numeric_group(group)
-            && keys.get("Description").map(|d| d.starts_with(KWIN_RULE_PREFIX)).unwrap_or(false))
+    let stale: Vec<String> = ini
+        .groups
+        .iter()
+        .filter(|(group, keys)| {
+            is_numeric_group(group)
+                && keys
+                    .get("Description")
+                    .map(|d| d.starts_with(KWIN_RULE_PREFIX))
+                    .unwrap_or(false)
+        })
         .map(|(group, _)| group.clone())
         .collect();
     for group in stale {
@@ -214,9 +237,19 @@ fn render_size_rules(existing: &str, host: &str, width: u32, height: u32) -> Str
     }
 
     for app_id in wayland_app_ids(host) {
-        let id: u64 = ini.groups.keys().filter_map(|g| g.parse::<u64>().ok()).max().unwrap_or(0) + 1;
+        let id: u64 = ini
+            .groups
+            .keys()
+            .filter_map(|g| g.parse::<u64>().ok())
+            .max()
+            .unwrap_or(0)
+            + 1;
         let group = id.to_string();
-        ini.set(&group, "Description", &format!("{KWIN_RULE_PREFIX} ({app_id})"));
+        ini.set(
+            &group,
+            "Description",
+            &format!("{KWIN_RULE_PREFIX} ({app_id})"),
+        );
         ini.set(&group, "wmclass", &app_id);
         ini.set(&group, "wmclassmatch", "1");
         ini.set(&group, "wmclasscomplete", "false");
@@ -224,7 +257,11 @@ fn render_size_rules(existing: &str, host: &str, width: u32, height: u32) -> Str
         ini.set(&group, "sizerule", SIZE_RULE);
     }
 
-    let mut ids: Vec<u64> = ini.groups.keys().filter_map(|g| g.parse::<u64>().ok()).collect();
+    let mut ids: Vec<u64> = ini
+        .groups
+        .keys()
+        .filter_map(|g| g.parse::<u64>().ok())
+        .collect();
     ids.sort_unstable();
     let ids: Vec<String> = ids.into_iter().map(|i| i.to_string()).collect();
     ini.set("General", "count", &ids.len().to_string());
@@ -233,7 +270,11 @@ fn render_size_rules(existing: &str, host: &str, width: u32, height: u32) -> Str
     ini.serialize()
 }
 
-fn apply_kwin_size_rules(host: &str, width: u32, height: u32) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+fn apply_kwin_size_rules(
+    host: &str,
+    width: u32,
+    height: u32,
+) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     let path = kwinrules_path();
     let existing = fs::read_to_string(&path).unwrap_or_default();
     let rendered = render_size_rules(&existing, host, width, height);
@@ -254,9 +295,16 @@ fn remove_kwin_size_rules() -> Result<bool, Box<dyn std::error::Error + Send + S
         return Ok(false);
     };
     let mut ini = KdeIniFile::parse(&existing);
-    let stale: Vec<String> = ini.groups.iter()
-        .filter(|(group, keys)| is_numeric_group(group)
-            && keys.get("Description").map(|d| d.starts_with(KWIN_RULE_PREFIX)).unwrap_or(false))
+    let stale: Vec<String> = ini
+        .groups
+        .iter()
+        .filter(|(group, keys)| {
+            is_numeric_group(group)
+                && keys
+                    .get("Description")
+                    .map(|d| d.starts_with(KWIN_RULE_PREFIX))
+                    .unwrap_or(false)
+        })
         .map(|(group, _)| group.clone())
         .collect();
     if stale.is_empty() {
@@ -265,7 +313,11 @@ fn remove_kwin_size_rules() -> Result<bool, Box<dyn std::error::Error + Send + S
     for group in stale {
         ini.groups.remove(&group);
     }
-    let mut ids: Vec<u64> = ini.groups.keys().filter_map(|g| g.parse::<u64>().ok()).collect();
+    let mut ids: Vec<u64> = ini
+        .groups
+        .keys()
+        .filter_map(|g| g.parse::<u64>().ok())
+        .collect();
     ids.sort_unstable();
     let ids: Vec<String> = ids.into_iter().map(|i| i.to_string()).collect();
     ini.set("General", "count", &ids.len().to_string());
@@ -348,7 +400,10 @@ mod tests {
         assert!(rendered.contains("size=1536,968"));
         assert!(rendered.contains(&format!("sizerule={SIZE_RULE}")));
         assert!(rendered.contains("wmclasscomplete=false"));
-        assert_eq!(SIZE_RULE, "3", "Remember: apply the default, keep user resizes");
+        assert_eq!(
+            SIZE_RULE, "3",
+            "Remember: apply the default, keep user resizes"
+        );
         assert!(!rendered.contains("sizerule=2"));
     }
 

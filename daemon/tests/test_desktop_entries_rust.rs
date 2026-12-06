@@ -16,10 +16,26 @@ fn test_desktop_entries_rust_use_case() {
     fs::create_dir_all(&theme_sessions).unwrap();
     fs::create_dir_all(&theme_shortcuts).unwrap();
 
-    fs::write(theme_sessions.join("astral-plasma.desktop"), "[Desktop Entry]\nName=Astral Plasma\n").unwrap();
-    fs::write(theme_sessions.join("astral-hyprland.desktop"), "[Desktop Entry]\nName=Astral Hyprland\n").unwrap();
-    fs::write(theme_shortcuts.join("astral-launcher.desktop"), "[Desktop Entry]\nName=Launcher\n").unwrap();
-    fs::write(theme_shortcuts.join("astral-dashboard.desktop"), "[Desktop Entry]\nName=Dashboard\n").unwrap();
+    fs::write(
+        theme_sessions.join("astral-plasma.desktop"),
+        "[Desktop Entry]\nName=Astral Plasma\n",
+    )
+    .unwrap();
+    fs::write(
+        theme_sessions.join("astral-hyprland.desktop"),
+        "[Desktop Entry]\nName=Astral Hyprland\n",
+    )
+    .unwrap();
+    fs::write(
+        theme_shortcuts.join("astral-launcher.desktop"),
+        "[Desktop Entry]\nName=Launcher\n",
+    )
+    .unwrap();
+    fs::write(
+        theme_shortcuts.join("astral-dashboard.desktop"),
+        "[Desktop Entry]\nName=Dashboard\n",
+    )
+    .unwrap();
 
     std::env::set_var(branding::ENV_APPLICATIONS_DIR, &mock_applications_dir);
     std::env::set_var(branding::ENV_WAYLAND_SESSIONS_DIR, &mock_sessions_dir);
@@ -42,8 +58,12 @@ fn test_desktop_entries_rust_use_case() {
     assert!(st2.shortcuts_installed);
     assert!(mock_sessions_dir.join("astral-plasma.desktop").exists());
     assert!(mock_sessions_dir.join("astral-hyprland.desktop").exists());
-    assert!(mock_applications_dir.join("astral-launcher.desktop").exists());
-    assert!(mock_applications_dir.join("astral-dashboard.desktop").exists());
+    assert!(mock_applications_dir
+        .join("astral-launcher.desktop")
+        .exists());
+    assert!(mock_applications_dir
+        .join("astral-dashboard.desktop")
+        .exists());
     assert!(mock_applications_dir.join("astral-plasma.desktop").exists());
 
     // 3. Remove
@@ -52,6 +72,8 @@ fn test_desktop_entries_rust_use_case() {
     assert!(!st3.session_installed);
     assert!(!st3.shortcuts_installed);
     assert!(!mock_sessions_dir.join("astral-plasma.desktop").exists());
-    assert!(!mock_applications_dir.join("astral-launcher.desktop").exists());
+    assert!(!mock_applications_dir
+        .join("astral-launcher.desktop")
+        .exists());
     assert!(!mock_applications_dir.join("astral-plasma.desktop").exists());
 }

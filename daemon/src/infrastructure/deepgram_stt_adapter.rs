@@ -20,7 +20,7 @@
 
 use crate::domain::ports::{DynError, DynResult, SpeechToTextPort};
 use crate::domain::voice::{
-    EngineProbe, PcmSpec, Transcript, VoiceEvent, VoiceSessionConfig, LanguageSource,
+    EngineProbe, LanguageSource, PcmSpec, Transcript, VoiceEvent, VoiceSessionConfig,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -53,7 +53,10 @@ pub fn read_key() -> Option<String> {
             return Some(k);
         }
     }
-    std::fs::read_to_string(key_path()).ok().map(|k| k.trim().to_string()).filter(|k| !k.is_empty())
+    std::fs::read_to_string(key_path())
+        .ok()
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
 }
 
 /// Stores the API key with owner-only permissions, replacing any previous one.
@@ -67,7 +70,8 @@ pub fn store_key(key: &str) -> DynResult<()> {
         std::fs::create_dir_all(parent)
             .map_err(|e| -> DynError { format!("Cannot create config dir: {e}").into() })?;
     }
-    std::fs::write(&path, key).map_err(|e| -> DynError { format!("Cannot store key: {e}").into() })?;
+    std::fs::write(&path, key)
+        .map_err(|e| -> DynError { format!("Cannot store key: {e}").into() })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -145,7 +149,10 @@ fn parse_message(raw: &str) -> Option<Hypothesis> {
     if text.is_empty() {
         return None;
     }
-    let is_final = value.get("is_final").and_then(|f| f.as_bool()).unwrap_or(false);
+    let is_final = value
+        .get("is_final")
+        .and_then(|f| f.as_bool())
+        .unwrap_or(false);
     Some(Hypothesis { text, is_final })
 }
 
@@ -199,9 +206,7 @@ impl SpeechToTextPort for DeepgramAdapter {
         // cloud sees only the trimmed speech region, exactly like whisper.
         let (pcm, _first, _last, has_speech) =
             crate::infrastructure::whisper_stt_adapter::capture_utterance_shared(
-                cfg,
-                handle,
-                sink,
+                cfg, handle, sink,
             )?;
         sink(VoiceEvent::StateChanged {
             state: crate::domain::voice::VoiceState::Finalizing,
@@ -274,12 +279,14 @@ fn stream_transcribe(url: &str, key: &str, pcm: &[u8]) -> DynResult<(String, Vec
     // The port is synchronous; the exchange is async (see block_on_ws).
     // Returns `(final_text, interims)` — the caller emits interims as
     // `Partial` before the `Final`, preserving engine order.
-    block_on_ws(async move {
-        stream_transcribe_async(&url, &key, &pcm).await
-    })
+    block_on_ws(async move { stream_transcribe_async(&url, &key, &pcm).await })
 }
 
-async fn stream_transcribe_async(url: &str, key: &str, pcm: &[u8]) -> DynResult<(String, Vec<String>)> {
+async fn stream_transcribe_async(
+    url: &str,
+    key: &str,
+    pcm: &[u8],
+) -> DynResult<(String, Vec<String>)> {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
     // A caller-built Request carries no handshake headers, so the WS key,
@@ -296,46 +303,46 @@ async fn stream_transcribe_async(url: &str, key: &str, pcm: &[u8]) -> DynResult<
         .header("Connection", "Upgrade")
         .body(())
         .map_err(|e| -> DynError { format!("Bad endpoint URL: {e}").into() })?;
-        let (mut ws, _) = tokio_tungstenite::connect_async(request)
+    let (mut ws, _) = tokio_tungstenite::connect_async(request)
+        .await
+        .map_err(|e| -> DynError { map_ws_error(&e) })?;
+    for chunk in pcm.chunks(8000) {
+        ws.send(Message::Binary(chunk.to_vec().into()))
             .await
-            .map_err(|e| -> DynError { map_ws_error(&e) })?;
-        for chunk in pcm.chunks(8000) {
-            ws.send(Message::Binary(chunk.to_vec().into()))
-                .await
-                .map_err(|e| -> DynError { format!("Audio upload failed: {e}").into() })?;
-        }
-        ws.send(Message::Text(r#"{"type":"CloseStream"}"#.into()))
-            .await
-            .map_err(|e| -> DynError { format!("CloseStream failed: {e}").into() })?;
+            .map_err(|e| -> DynError { format!("Audio upload failed: {e}").into() })?;
+    }
+    ws.send(Message::Text(r#"{"type":"CloseStream"}"#.into()))
+        .await
+        .map_err(|e| -> DynError { format!("CloseStream failed: {e}").into() })?;
 
-        let mut final_text = String::new();
-        let mut interims: Vec<String> = Vec::new();
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            if tokio::time::Instant::now() > deadline {
+    let mut final_text = String::new();
+    let mut interims: Vec<String> = Vec::new();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        if tokio::time::Instant::now() > deadline {
+            break;
+        }
+        let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .map_err(|_| -> DynError { "Timed out waiting for the transcript".into() })?;
+        let Some(msg) = msg else { break };
+        let msg = msg.map_err(|e| -> DynError { format!("Stream failed: {e}").into() })?;
+        let text = match msg {
+            Message::Text(t) => t.to_string(),
+            Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(),
+            _ => continue,
+        };
+        if let Some(h) = parse_message(&text) {
+            if h.is_final {
+                final_text = h.text;
                 break;
-            }
-            let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
-                .await
-                .map_err(|_| -> DynError { "Timed out waiting for the transcript".into() })?;
-            let Some(msg) = msg else { break };
-            let msg = msg.map_err(|e| -> DynError { format!("Stream failed: {e}").into() })?;
-            let text = match msg {
-                Message::Text(t) => t.to_string(),
-                Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(),
-                _ => continue,
-            };
-            if let Some(h) = parse_message(&text) {
-                if h.is_final {
-                    final_text = h.text;
-                    break;
-                } else {
-                    interims.push(h.text);
-                }
+            } else {
+                interims.push(h.text);
             }
         }
-        let _ = ws.close(None).await;
-        Ok((final_text, interims))
+    }
+    let _ = ws.close(None).await;
+    Ok((final_text, interims))
 }
 
 // ---------------------------------------------------------------------------
@@ -414,7 +421,9 @@ fn host_of(url: &str) -> String {
 fn map_ws_error(e: &tokio_tungstenite::tungstenite::Error) -> DynError {
     use tokio_tungstenite::tungstenite::Error as E;
     match e {
-        E::Http(r) if r.status() == tokio_tungstenite::tungstenite::http::StatusCode::UNAUTHORIZED => {
+        E::Http(r)
+            if r.status() == tokio_tungstenite::tungstenite::http::StatusCode::UNAUTHORIZED =>
+        {
             "Deepgram rejected the API key (401). Run: astral-plasma voice cloud-key test".into()
         }
         E::Http(r) => format!("Deepgram endpoint answered HTTP {}", r.status()).into(),
@@ -432,17 +441,25 @@ mod tests {
         let interim = r#"{"type":"Results","channel":{"alternatives":[{"transcript":"hello there"}]},"is_final":false}"#;
         assert_eq!(
             parse_message(interim),
-            Some(Hypothesis { text: "hello there".into(), is_final: false })
+            Some(Hypothesis {
+                text: "hello there".into(),
+                is_final: false
+            })
         );
         let final_msg = r#"{"type":"Results","channel":{"alternatives":[{"transcript":"Hello there."}]},"is_final":true,"speech_final":true}"#;
         assert_eq!(
             parse_message(final_msg),
-            Some(Hypothesis { text: "Hello there.".into(), is_final: true })
+            Some(Hypothesis {
+                text: "Hello there.".into(),
+                is_final: true
+            })
         );
         // Control traffic and empties are never words.
         assert_eq!(parse_message(r#"{"type":"Metadata"}"#), None);
         assert_eq!(
-            parse_message(r#"{"type":"Results","channel":{"alternatives":[{"transcript":"  "}]},"is_final":false}"#),
+            parse_message(
+                r#"{"type":"Results","channel":{"alternatives":[{"transcript":"  "}]},"is_final":false}"#
+            ),
             None
         );
         assert_eq!(parse_message("not json"), None);
@@ -452,15 +469,21 @@ mod tests {
     fn language_param_mapping() {
         assert!(listen_url("wss://x", "zh").contains("language=zh-CN"));
         assert!(listen_url("wss://x", "en").contains("language=en-US"));
-        assert!(listen_url("wss://x", "klingon").contains("language=en-US"),
-            "unknown tags fall back rather than failing opaquely");
+        assert!(
+            listen_url("wss://x", "klingon").contains("language=en-US"),
+            "unknown tags fall back rather than failing opaquely"
+        );
         assert!(listen_url("wss://x", "fr").contains("language=fr"));
     }
 
     #[test]
     fn key_round_trips_with_owner_only_permissions() {
         std::env::set_var(DEEPGRAM_KEY_ENV, "test-key-123");
-        assert_eq!(read_key().as_deref(), Some("test-key-123"), "env wins for tests");
+        assert_eq!(
+            read_key().as_deref(),
+            Some("test-key-123"),
+            "env wins for tests"
+        );
         std::env::remove_var(DEEPGRAM_KEY_ENV);
     }
 }

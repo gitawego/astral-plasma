@@ -59,7 +59,10 @@ impl EngineSnapshot {
             // device so a client is counted once.
             let mut by_device: HashMap<PdevKey, Vec<EngineSample>> = HashMap::new();
             for sample in samples {
-                by_device.entry(sample.pdev.clone()).or_default().push(sample);
+                by_device
+                    .entry(sample.pdev.clone())
+                    .or_default()
+                    .push(sample);
             }
             for (pdev, client_samples) in by_device {
                 let (render, busy) = aggregate_engine_busy(&client_samples);
@@ -126,10 +129,7 @@ pub const MAX_SAMPLE_AGE_MS: u64 = 5_000;
 ///
 /// Matching is by PCI slot because the two sources name the same device
 /// differently (`drm-pdev` may omit the `0000:` domain).
-pub fn measured_usage_for_pci_slot(
-    rates: &HashMap<PdevKey, f64>,
-    pci_slot: &str,
-) -> Option<f64> {
+pub fn measured_usage_for_pci_slot(rates: &HashMap<PdevKey, f64>, pci_slot: &str) -> Option<f64> {
     rates.iter().find_map(|(pdev, usage)| {
         if crate::domain::gpu_engine::pdev_matches_pci_slot(pdev.as_str(), pci_slot) {
             Some(*usage)
