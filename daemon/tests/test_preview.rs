@@ -85,6 +85,73 @@ fn test_downscale_and_convert_bgra_to_png() {
 }
 
 #[test]
+fn test_rgba8888_and_premultiplied_preserve_red_and_blue() {
+    // Regression test for KWin ScreenShot2 returning QImage::Format_RGBA8888 (17)
+    // and Format_RGBA8888_Premultiplied (18). Treating RGBA as BGRA swapped
+    // the red and blue channels in live previews.
+    let raw_rgba: Vec<u8> = vec![
+        255, 0, 0, 255, // (0,0) Red
+        0, 255, 0, 255, // (1,0) Green
+        0, 0, 255, 255, // (0,1) Blue
+        128, 0, 0, 128, // (1,1) 50% premultiplied Red
+    ];
+
+    let fmt_straight = PixelFormat::from_qimage_format(17).expect("Format_RGBA8888 must be supported");
+    let png_straight = process_raw_to_png(&raw_rgba, 2, 2, 8, fmt_straight, 2)
+        .expect("Must encode RGBA8888 PNG");
+    let img_straight = image::load_from_memory(&png_straight).unwrap().to_rgba8();
+    assert_eq!(img_straight.get_pixel(0, 0).0, [255, 0, 0, 255]);
+    assert_eq!(img_straight.get_pixel(1, 0).0, [0, 255, 0, 255]);
+    assert_eq!(img_straight.get_pixel(0, 1).0, [0, 0, 255, 255]);
+
+    let fmt_premul =
+        PixelFormat::from_qimage_format(18).expect("Format_RGBA8888_Premultiplied must be supported");
+    let png_premul = process_raw_to_png(&raw_rgba, 2, 2, 8, fmt_premul, 2)
+        .expect("Must encode RGBA8888_Premultiplied PNG");
+    let img_premul = image::load_from_memory(&png_premul).unwrap().to_rgba8();
+    assert_eq!(img_premul.get_pixel(0, 0).0, [255, 0, 0, 255]);
+    assert_eq!(img_premul.get_pixel(0, 1).0, [0, 0, 255, 255]);
+    // Premultiplied (128, 0, 0, 128) un-premultiplies back to straight (255, 0, 0, 128)
+    assert_eq!(img_premul.get_pixel(1, 1).0, [255, 0, 0, 128]);
+}
+
+#[test]
+fn test_rgbx8888_and_rgb32_force_opaque_alpha() {
+    let raw_rgbx: Vec<u8> = vec![200, 100, 50, 0];
+    let fmt_rgbx = PixelFormat::from_qimage_format(16).expect("Format_RGBX8888 must be supported");
+    let png_rgbx = process_raw_to_png(&raw_rgbx, 1, 1, 4, fmt_rgbx, 1).unwrap();
+    let img_rgbx = image::load_from_memory(&png_rgbx).unwrap().to_rgba8();
+    assert_eq!(img_rgbx.get_pixel(0, 0).0, [200, 100, 50, 255]);
+
+    let raw_rgb32: Vec<u8> = vec![50, 100, 200, 0]; // little-endian [B, G, R, X]
+    let fmt_rgb32 = PixelFormat::from_qimage_format(4).expect("Format_RGB32 must be supported");
+    let png_rgb32 = process_raw_to_png(&raw_rgb32, 1, 1, 4, fmt_rgb32, 1).unwrap();
+    let img_rgb32 = image::load_from_memory(&png_rgb32).unwrap().to_rgba8();
+    assert_eq!(img_rgb32.get_pixel(0, 0).0, [200, 100, 50, 255]);
+}
+
+#[test]
+fn test_rgb888_and_bgr888_24bit_formats() {
+    let raw_rgb24: Vec<u8> = vec![210, 110, 40];
+    let fmt_rgb24 = PixelFormat::from_qimage_format(13).expect("Format_RGB888 must be supported");
+    let png_rgb24 = process_raw_to_png(&raw_rgb24, 1, 1, 3, fmt_rgb24, 1).unwrap();
+    let img_rgb24 = image::load_from_memory(&png_rgb24).unwrap().to_rgba8();
+    assert_eq!(img_rgb24.get_pixel(0, 0).0, [210, 110, 40, 255]);
+
+    let raw_bgr24: Vec<u8> = vec![40, 110, 210];
+    let fmt_bgr24 = PixelFormat::from_qimage_format(29).expect("Format_BGR888 must be supported");
+    let png_bgr24 = process_raw_to_png(&raw_bgr24, 1, 1, 3, fmt_bgr24, 1).unwrap();
+    let img_bgr24 = image::load_from_memory(&png_bgr24).unwrap().to_rgba8();
+    assert_eq!(img_bgr24.get_pixel(0, 0).0, [210, 110, 40, 255]);
+}
+
+#[test]
+fn test_unsupported_qimage_format_returns_error() {
+    assert!(PixelFormat::from_qimage_format(0).is_err());
+    assert!(PixelFormat::from_qimage_format(999).is_err());
+}
+
+#[test]
 fn test_desktop_entry_content() {
     let dummy_exe = std::path::PathBuf::from("/opt/astral/bin/astral-plasma");
     let content = generate_desktop_entry(&dummy_exe);

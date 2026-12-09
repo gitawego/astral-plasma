@@ -166,11 +166,116 @@ pub fn get_existing_preview(win_uuid: &str) -> Option<String> {
     }
 }
 
-pub fn process_bgra_to_png(
+/// Pixel layouts produced by KWin's `org.kde.KWin.ScreenShot2` `CaptureWindow`
+/// (`QImage::Format` enum values in the `format` reply key).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PixelFormat {
+    Bgrx,
+    Bgra,
+    BgraPremultiplied,
+    Rgb24,
+    Rgbx,
+    Rgba,
+    RgbaPremultiplied,
+    Bgr24,
+}
+
+impl PixelFormat {
+    /// Maps a Qt `QImage::Format` integer from `ScreenShot2` metadata to a `PixelFormat`.
+    pub fn from_qimage_format(fmt: u32) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        match fmt {
+            4 => Ok(Self::Bgrx),              // QImage::Format_RGB32
+            5 => Ok(Self::Bgra),              // QImage::Format_ARGB32
+            6 => Ok(Self::BgraPremultiplied), // QImage::Format_ARGB32_Premultiplied
+            13 => Ok(Self::Rgb24),            // QImage::Format_RGB888
+            16 => Ok(Self::Rgbx),             // QImage::Format_RGBX8888
+            17 => Ok(Self::Rgba),             // QImage::Format_RGBA8888
+            18 => Ok(Self::RgbaPremultiplied), // QImage::Format_RGBA8888_Premultiplied
+            29 => Ok(Self::Bgr24),            // QImage::Format_BGR888
+            _ => Err(format!("Unsupported KWin ScreenShot2 QImage::Format: {}", fmt).into()),
+        }
+    }
+
+    pub const fn bytes_per_pixel(self) -> usize {
+        match self {
+            Self::Rgb24 | Self::Bgr24 => 3,
+            Self::Bgrx
+            | Self::Bgra
+            | Self::BgraPremultiplied
+            | Self::Rgbx
+            | Self::Rgba
+            | Self::RgbaPremultiplied => 4,
+        }
+    }
+
+    fn decode_rgba(self, px: &[u8]) -> [u8; 4] {
+        match self {
+            // Qt's *32 formats are host-endian 0xAARRGGBB words.
+            Self::Bgrx | Self::Bgra | Self::BgraPremultiplied => {
+                let word = u32::from_ne_bytes([px[0], px[1], px[2], px[3]]);
+                let r = ((word >> 16) & 0xff) as u8;
+                let g = ((word >> 8) & 0xff) as u8;
+                let b = (word & 0xff) as u8;
+                let a = if self == Self::Bgrx {
+                    255
+                } else {
+                    ((word >> 24) & 0xff) as u8
+                };
+                if self == Self::BgraPremultiplied {
+                    [
+                        unpremultiply(r, a),
+                        unpremultiply(g, a),
+                        unpremultiply(b, a),
+                        a,
+                    ]
+                } else {
+                    [r, g, b, a]
+                }
+            }
+            // Qt's *8888 formats are byte-ordered [R, G, B, A] regardless of endianness.
+            Self::Rgbx => [px[0], px[1], px[2], 255],
+            Self::Rgba => [px[0], px[1], px[2], px[3]],
+            Self::RgbaPremultiplied => {
+                let a = px[3];
+                [
+                    unpremultiply(px[0], a),
+                    unpremultiply(px[1], a),
+                    unpremultiply(px[2], a),
+                    a,
+                ]
+            }
+            Self::Rgb24 => [px[0], px[1], px[2], 255],
+            Self::Bgr24 => [px[2], px[1], px[0], 255],
+        }
+    }
+}
+
+fn unpremultiply(c: u8, a: u8) -> u8 {
+    if a == 0 {
+        0
+    } else if a == 255 {
+        c
+    } else {
+        (((c as u16) * 255 + (a as u16) / 2) / (a as u16)).min(255) as u8
+    }
+}
+
+fn extract_u32(reply: &HashMap<String, zbus::zvariant::OwnedValue>, key: &str) -> Option<u32> {
+    use std::ops::Deref;
+    reply.get(key).and_then(|v| match v.deref() {
+        Value::I32(i) => u32::try_from(*i).ok(),
+        Value::U32(u) => Some(*u),
+        _ => None,
+    })
+}
+
+/// Scales and encodes a raw KWin pixel buffer in `format` into a straight-RGBA PNG.
+pub fn process_raw_to_png(
     raw: &[u8],
     width: u32,
     height: u32,
     stride: u32,
+    format: PixelFormat,
     target_width: u32,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
     if width == 0 || height == 0 || target_width == 0 {
@@ -187,6 +292,7 @@ pub fn process_bgra_to_png(
     let scale = scale_w.min(scale_h);
     let tw = (((width as f64) * scale).round() as u32).clamp(1, target_width);
     let th = (((height as f64) * scale).round() as u32).max(1);
+    let bpp = format.bytes_per_pixel();
     let mut rgba_img = image::RgbaImage::new(tw, th);
 
     for y in 0..th {
@@ -194,13 +300,9 @@ pub fn process_bgra_to_png(
         let row_offset = (src_y * stride) as usize;
         for x in 0..tw {
             let src_x = ((x as u64 * width as u64) / tw as u64).min((width - 1) as u64) as u32;
-            let px_offset = row_offset + (src_x * 4) as usize;
-            if px_offset + 3 < raw.len() {
-                let b = raw[px_offset];
-                let g = raw[px_offset + 1];
-                let r = raw[px_offset + 2];
-                let a = raw[px_offset + 3];
-                rgba_img.put_pixel(x, y, image::Rgba([r, g, b, a]));
+            let px_offset = row_offset + (src_x as usize) * bpp;
+            if px_offset + bpp <= raw.len() {
+                rgba_img.put_pixel(x, y, image::Rgba(format.decode_rgba(&raw[px_offset..px_offset + bpp])));
             }
         }
     }
@@ -210,6 +312,16 @@ pub fn process_bgra_to_png(
         PngEncoder::new_with_quality(&mut png_bytes, CompressionType::Fast, FilterType::NoFilter);
     rgba_img.write_with_encoder(encoder)?;
     Ok(png_bytes)
+}
+
+pub fn process_bgra_to_png(
+    raw: &[u8],
+    width: u32,
+    height: u32,
+    stride: u32,
+    target_width: u32,
+) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    process_raw_to_png(raw, width, height, stride, PixelFormat::Bgra, target_width)
 }
 
 async fn do_capture(
@@ -274,35 +386,15 @@ pub async fn capture_window_with_proxy(
         return Err("No pixel data received from KWin".into());
     }
 
-    use std::ops::Deref;
-    let width = reply
-        .get("width")
-        .and_then(|v| match v.deref() {
-            Value::I32(i) => Some(*i as u32),
-            Value::U32(u) => Some(*u),
-            _ => None,
-        })
-        .unwrap_or(0);
+    let width = extract_u32(&reply, "width").unwrap_or(0);
+    let height = extract_u32(&reply, "height").unwrap_or(0);
+    let format = extract_u32(&reply, "format")
+        .map(PixelFormat::from_qimage_format)
+        .transpose()?
+        .unwrap_or(PixelFormat::BgraPremultiplied);
+    let stride = extract_u32(&reply, "stride").unwrap_or(width * format.bytes_per_pixel() as u32);
 
-    let height = reply
-        .get("height")
-        .and_then(|v| match v.deref() {
-            Value::I32(i) => Some(*i as u32),
-            Value::U32(u) => Some(*u),
-            _ => None,
-        })
-        .unwrap_or(0);
-
-    let stride = reply
-        .get("stride")
-        .and_then(|v| match v.deref() {
-            Value::I32(i) => Some(*i as u32),
-            Value::U32(u) => Some(*u),
-            _ => None,
-        })
-        .unwrap_or(width * 4);
-
-    let png_bytes = process_bgra_to_png(&raw_data, width, height, stride, target_width)?;
+    let png_bytes = process_raw_to_png(&raw_data, width, height, stride, format, target_width)?;
     let out_path = get_target_path(clean_uuid, effective_slot);
     let tmp_path = format!("{}.tmp.{}", out_path, std::process::id());
     fs::write(&tmp_path, png_bytes)?;
