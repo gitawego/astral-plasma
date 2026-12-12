@@ -32,6 +32,21 @@ The design language is adapted from upstream [caelestia-dots/shell](https://gith
 
 ---
 
+## 2b. Mandatory Rule: All UI Must Be Newbie-Friendly, Intuitive & Visually Stunning
+
+> [!CAUTION]
+> **CRITICAL MANDATORY RULE: Every surface — shell, Motion, Voice, and any future app — must pass the first-time-user test.**
+> The person opening the app has never seen it. If they must guess, read docs, or recover from a cryptic failure, the UI has failed, however correct the code is.
+>
+> 1. **Explain in place**: Labels say what things do in plain words ("Design voice for this character…"), not internal ids, tags, or file paths. Errors state the problem *and* the next action ("isn't granted to Motion yet — grant it in Astral Voice"), never a raw code or silent failure.
+> 2. **Obvious over powerful**: Prefer one clear primary action, sensible defaults, chips/pickers over free-text where the vocabulary is closed (languages, kinds, engines), and searchable pickers over typed identifiers. Free text remains only for genuinely open values, with format hints in the placeholder.
+> 3. **Empty states teach**: an empty list/picker is never blank — it says what belongs there and offers the button that creates it. Unconfigured prerequisites (no server, no voice, no garment) name the fix in place.
+> 4. **Validate inline, early**: readiness/validity feedback appears next to the field as the user types (green ready, amber blocked with reason), not as a surprise at render/export time. Destructive actions are two-step confirmed in place.
+> 5. **Visually stunning is not optional decoration**: follow `DESIGN.md`/`docs/LESSONS.md` craft (material, curvature, motion tokens, typography hierarchy). A cramped, clipped, or overlapping panel is a bug, not a layout preference — verify with a live capture on the real surface (§4c, §7) before calling UI work done.
+> 6. **Walk the newbie path before shipping**: for every new flow, ask "what does a first-timer click first, and where do they get stuck?" Add the hint, default, or button for each sticking point found. Green tests never substitute for this walkthrough.
+
+---
+
 ## 3. Mandatory Test-Driven Development (TDD) & Zero Regressions
 
 > [!CAUTION]
