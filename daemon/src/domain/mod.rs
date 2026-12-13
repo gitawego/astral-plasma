@@ -39,6 +39,5 @@ pub mod systemd;
 pub mod tool_scanner;
 pub mod update;
 pub mod update_state;
-pub mod voice;
 pub mod wallpaper;
 pub mod wine_media;

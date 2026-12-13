@@ -43,7 +43,7 @@ Item {
     /// pressed would light a *different* one. The reader's own scroll clears this
     /// (the page flickable's movement below): from then on, the
     /// geometry is the truth again. A name the page does not declare as a zone
-    /// (a legacy deep link, e.g. the AI page's `voice`) never becomes an override.
+    /// (a legacy deep link) never becomes an override.
     property string requestedSectionId: ""
     /// True while the hub itself is moving the view, so the reader-detection does
     /// not mistake its own movement for the reader's.
@@ -143,16 +143,12 @@ Item {
             "icon": "bluetooth"
         }]
     }, {
-        "title": "AI & Voice",
+        "title": "AI",
         "icon": "psychology",
         "items": [{
             "id": "ai",
             "label": "AI & Agents",
             "icon": "psychology"
-        }, {
-            "id": "voice",
-            "label": "Voice Dictation",
-            "icon": "volume_up"
         }]
     }, {
         "title": "Hardware",
@@ -259,7 +255,7 @@ Item {
     /// This runs from the offsets recompute - i.e. after the page's layout pass -
     /// so the page's own `sectionY` is trustworthy here, and it stays the
     /// authority on names: the rail's zones are one vocabulary, and a page may
-    /// resolve more (the AI page's legacy `voice` deep link lands on `setup`).
+    /// resolve more .
     function applyPendingSection() {
         const zoneId = root.pendingSectionId;
         if (zoneId === "")
@@ -768,8 +764,6 @@ Item {
                                 return bluetoothPageComp;
                             case "ai":
                                 return aiPageComp;
-                            case "voice":
-                                return voicePageComp;
                             case "audio":
                                 return audioPageComp;
                             case "dock":
@@ -870,15 +864,6 @@ Item {
         id: aiPageComp
 
         AiPage {
-            testMode: root.testMode
-        }
-
-    }
-
-    Component {
-        id: voicePageComp
-
-        VoicePage {
             testMode: root.testMode
         }
 

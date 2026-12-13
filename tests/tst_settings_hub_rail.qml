@@ -141,8 +141,8 @@ Item {
             assert(page.tabs.length === 3, "the AI page names its three tabs");
             assert(page.currentTab === "quotas", "AI opens on Quotas");
 
-            hub.scrollToSection("voice");
-            assert(page.currentTab === "setup", "the legacy voice deep link selects Setup");
+            hub.scrollToSection("setup");
+            assert(page.currentTab === "setup", "the setup deep link selects Setup");
             assert(hub.contentOffset === 0, "the legacy deep link does not scroll");
 
             hub.height = 560;

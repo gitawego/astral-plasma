@@ -48,7 +48,7 @@ Item {
     SetupGroup {
         id: unknownGroup
         width: 600
-        title: "Voice input"
+        title: "Diagnostics"
         summary: "not checked yet"
         state: "unknown"
     }

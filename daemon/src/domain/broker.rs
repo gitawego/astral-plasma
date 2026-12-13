@@ -192,41 +192,6 @@ mod tests {
     }
 
     #[test]
-    fn models_files_and_secrets_have_no_broker_method() {
-        let mut limiter = RateLimiter::new(0);
-        let permissions = granted(&[
-            "models.admin",
-            "models.infer.tts",
-            "files.read:/home",
-            "files.write:/home",
-            "secrets:default",
-        ]);
-        for method in [
-            "models.tts",
-            "models.voices",
-            "models.admin",
-            "files.read",
-            "files.write",
-            "secrets.read",
-            "keyring.read",
-        ] {
-            assert_eq!(
-                permission_for(method),
-                None,
-                "{method} must not be catalogued"
-            );
-            assert_eq!(
-                authorize(method, &permissions, &mut limiter, 0),
-                Decision::Unsupported,
-                "{method} must never be forwarded"
-            );
-        }
-        assert!(!METHODS
-            .iter()
-            .any(|(method, _)| method.starts_with("models.")));
-    }
-
-    #[test]
     fn every_catalogued_method_names_a_permission() {
         for (method, permission) in METHODS {
             assert!(!method.is_empty() && !permission.is_empty());

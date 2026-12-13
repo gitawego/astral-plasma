@@ -251,7 +251,6 @@ Item {
             "modules/Astral/Kernel/components/InputMethodList.qml",
             "settings_gui/NexusHub.qml",
             "settings_gui/pages/TimePage.qml",
-            "settings_gui/pages/VoicePage.qml",
             "modules/Astral/Apps/Overview/OverviewApp.qml",
             "shell/TrayContextMenu.qml"
         ];

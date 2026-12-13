@@ -78,7 +78,7 @@ The daemon builds into a **single self-contained binary** (`bin/astral-plasma`) 
 
 ### Surfaces & Overlays
 - **Central dashboard** (`CentralDropdown`): dropdown overlay with configurable tabs — **Dashboard** (weather, system host card, clock, calendar, quick sliders, media controls), **Media**, **Performance** (system metrics), **Workspaces**, **Downloads** (aria2 manager), and **AI Quotas** (multi-provider tokens & rolling limits).
-- **AI Copilot** (`AssistantWindow`): floating Liquid Glass desktop copilot with multi-model arbitration (OpenCode Go, Gemini, DeepSeek), quick system diagnostics, and voice transcription.
+- **AI Copilot** (`AssistantWindow`): floating Liquid Glass desktop copilot with multi-model arbitration (OpenCode Go, Gemini, DeepSeek) and quick system diagnostics.
 - **Command launcher** (`CommandLauncher`): bottom search/launch modal with keyboard navigation and an integrated **wallpaper carousel**.
 - **Active apps overview** (`ActiveAppsOverview`): fullscreen overlay on bare `Meta` (KWin shortcut → daemon → shell IPC) showing **live window thumbnails** captured through KWin's `ScreenShot2` API, with double-buffered flicker-free updates.
 - **Volume OSD**, **right-edge control rail**, **power confirmation dialog**, and **notification popups**.
@@ -94,7 +94,6 @@ Astral Plasma features a native, liquid-glass AI suite engineered for proactive 
   - **One-Click Diagnostic Actions**: Instant triage pills built into the prompt bar — *Diagnose Errors*, *Check High CPU*, *Fix Audio Glitches*, and *Clean Cache*.
   - **Proactive Crash Carousel**: Daemon crash monitor hooks process termination signals (`SIGSEGV`, `SIGABRT`) in real time, displaying a dismissible multi-crash carousel with a 1-click *Debug* workflow that passes stack traces directly to the Copilot.
   - **Vision & Multi-Modal Input**: Attach local files, images, or instant desktop screenshots to inspect UI glitches and logs visually.
-  - **Whisper Voice Dictation**: Local speech-to-text dictation with Silero VAD, PipeWire noise suppression, and echo cancellation.
   - **Session Management**: Full chat session drawer with history navigation and fast new-chat instantiation.
 
 - **AI Quotas & Rate Limits Dashboard (`AiTab`)**:
@@ -445,7 +444,7 @@ quickshell ipc -p "$PWD" call launcher open apps
 | Target | Functions | Purpose |
 | :--- | :--- | :--- |
 | `dashboard` | `toggle` `open` `close` `setTab(tab)` `setDownloadsSegment(seg)` | Central dropdown dashboard (`dashboard`, `media`, `performance`, `workspaces`, `downloads`, `ai`) |
-| `assistant` | `open` `close` `toggle` `newChat` `send(prompt)` `toggleVoice` `dismissCrashes` | Astral Copilot floating AI assistant window |
+| `assistant` | `open` `close` `toggle` `newChat` `send(prompt)` `dismissCrashes` | Astral Copilot floating AI assistant window |
 | `ai` | `refresh` `selectProvider(id)` `switchGemini(account)` `togglePopout` | AI token quota service & dock popout |
 | `media` | `playPause` `next` `previous` `cyclePlayer` `selectPlayer(bus)` `setVisualizer(style)` `toggleVisualizer` | MPRIS media & visualizer style |
 | `launcher` | `toggle` `open(mode)` `close` `next` `prev` `pageUp` `pageDown` `select(idx)` | Bottom command launcher (`apps` / `wallpaper` modes) |

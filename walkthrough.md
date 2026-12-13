@@ -1,13 +1,14 @@
-# Astral Models — Wan 2.2 Video Jobs Through The Server
+
+# Astral Plasma — The Models Server And Voice Dictation Leave The Shell
 
 > [!NOTE]
-> **Issue**: the motion app could render composed projects, but there was no server capability for generated video footage. The local Wan 2.2 test rig existed only as ad-hoc CLI commands.
+> **Issue**: Astral Plasma had grown well past a Quickshell theme: it carried references to the standalone models server (`modelsd`, TTS/video/image inference) and its own local-model management for voice dictation (Whisper/Sherpa/SenseVoice + Silero VAD model downloads, a resident `whisper-server`, cloud STT adapters). Local models belong in separate apps, not in the shell.
 
-> **Fix**: added `models.infer.video` and `/api/v1/video/jobs` submit/status/cancel/output. A `VideoJobs` manager runs `sd-cli` with the tested Wan 2.2 TI2V 5B Q4 recipe (CPU offload, VAE tile 64×64), converts AVI to MP4, exposes owner-scoped job state, and kills the process on cancel. The client SDK added `submit_video_job`, `video_job`, `cancel_video_job`, `video_output`; config lives under `[video]`.
+> **Fix**: decoupled and removed, in this repo only. The models server itself is untouched — it already lives standalone in `astral-apps/services/models`; Plasma no longer mentions it (broker/sandbox `models.*` negative tests and spec passages removed, the Astral Models walkthrough sections removed). Voice dictation is removed from Plasma entirely: the daemon `voice` command and stack (`voice_service`, `domain::voice`, whisper/sherpa/deepgram/soniox adapters, `voice serve`, echo-cancel/noise-suppress/mic-check), the QML surfaces (composer mic button + listening strip, `VoiceEventCodec`, shell voice bindings and IPC, settings Voice page), Config `voice.*` settings, the doctor speech check, `docs/VOICE-*`, and the voice test suites. Two shared pieces survived the cut where their real consumers live: `PackageManager` + os-release detection moved to `domain::downloads` (aria2 install), and the audio visualizer now builds its sink-monitor `pw-record` argv inline (identical argv, pinned by `test_audio_visualizer`). `cpal`/`tokio-tungstenite` dependencies dropped.
 
-> **Tests**: job manager parsing/completion/cancel/owner isolation; API scope + disabled-engine 503; client submit/poll/cancel/output mocks; client and server type checks.
+> **Tests**: `make test` (Rust + QML + boundaries) green — see the run recorded with this change. Surviving suites that referenced the removed surfaces (NexusHub, settings hub rail/sticky header/pages contract/rail alignment, smooth-scroll surface list, AiPage controls, sandbox boundary, downloads domain, uninstall) were updated to the new shape rather than deleted where they still cover live behaviour.
 
-> **Verified live** on the RTX 4060: submitted a 17-frame/10-step job, polled to `completed 100`, downloaded a 480×832 16 fps MP4, and submitted/cancelled a 33-frame job (`status: cancelled`). The output frame shows the generated human. Progress from `sd-cli` currently arrives only near completion; status and output are reliable.
+> **Verified live** (`spectacle` on the running shell, which hot-reloads this tree): the Copilot window's composer shows the attach button, model chip and send button with **no mic button and no voice strip**, and its session list populated after the restore below; Settings' rail shows the AI section with only **AI & Agents** — no Voice Dictation page. The first live capture caught a real regression the offscreen suites missed: the range excision had also swallowed the generic `cancelProc`/`runProc` helpers, throwing `ReferenceError: runProc is not defined` every 15 s in the shell log. Restored, pinned by `tests/tst_assistant_proc_helpers.qml`, and confirmed gone from the live log on the same cadence. `modelsd` was confirmed still running standalone from `astral-apps` (untouched, PID observed) — separate app, as intended. Not live-verified: the rebuilt daemon binary's `voice` subcommand is gone (by construction, and no shell caller remains); the running shell still points at the previously built binary until the next `make build`.
 
 ---
 
@@ -37,96 +38,12 @@
 
 ---
 
-# Astral Models — Forced Phoneme Alignment For Narration
 
-> [!NOTE]
-> **Issue**: narration lip-sync was derived from the WAV energy envelope (`closed/small/medium/wide`), so it knew when sound happened but not which phoneme.
 
-> **Fix**: the models server exposes `POST /api/v1/tts/align` (`models.infer.tts`) and the client SDK `align_narration`. The Zonos runtime adapter asks `/v2/phonemize` for IPA, sends one whitespace token per phoneme to `/v2/edit/align`, and returns per-phoneme intervals plus word timings. Validation rejects empty audio/text, non-finite or out-of-range intervals, and runtime alignment errors. The motion app adds an **Align narration** action; on success it stores `AudioClip.phonemes`, replaces the viseme track with real timings, maps IPA classes to mouth shapes, and writes both `visemes` and `phonemes` into the narration sidecar. When the runtime lacks alignment, the energy track stays.
 
-> **Tests** (TDD): runtime IPA tokenizer/alignment adapter paths; service validation and scope; API `POST /api/v1/tts/align`; client mock; motion project mapping/out-of-range refusal; app align action against a local align server, including the sidecar/HTML viseme output.
 
-> **Verified live** (`--script` + `--snap` headless motion window against a local alignment server): imported a 1 s WAV, status reads **`Aligned 5 phonemes`**, the narration clip is present, and the inspector shows the take. The live run used a local aligner stub with synthetic timings; real Zonos alignment is not available because no runtime binary/weights are installed in this tree.
 
----
 
-# Astral Models — LAN Tenant-Scoped Tokens
-
-> [!NOTE]
-> **Issue**: every token was effectively single-tenant: `app_id` alone scoped voices, presets, casts, audit and quota, so two LAN hosts using the same app name could see or use each other's records.
-
-> **Fix**: tokens carry `tenant_id` (`--tenant`, default `local`). Authentication validates the tenant as a path-safe label and derives an effective app id (`tenant/app`; bare app for `local`), which every existing owner/scope filter already uses. The `token` table gained the column with a backward-compatible default; admin issuance and the repository carry it. Voices, presets, dialogue casts, audit rows and GPU usage are therefore tenant-isolated while packs/capabilities stay shared host resources.
-
-> **Tests** (TDD): effective-id and tenant-label unit tests; token repository tenant round-trip; an API test issues the same app in `acme` and `globex`, creates an Acme voice and preset, then proves Globex sees empty lists, cannot delete the preset, cannot synthesize with the voice, and sees no Acme audit rows.
-
-> **Verified live** (temp SQLite + running `modelsd`): tokens issued with `--tenant acme` and `--tenant globex` for the same app; Acme created a voice (`apps: ["acme/org.astral.voice"]`) and preset. Globex listed `[]` voices and `[]` presets, got `403 voice.not_authorized` deleting the Acme preset, and saw `[]` audit; Acme's audit rows carry `app_id: "acme/org.astral.voice"`. The isolation test also runs against the real schema/router.
-
----
-
-# Astral Models — Multi-Speaker Dialogue Casts
-
-> [!NOTE]
-> **Issue**: the voice app could synthesize one take from one voice, but a conversation had to be stitched by hand outside the app.
-
-> **Fix**: `dialogue_cast` persistence plus `/api/v1/dialogue-casts` (`GET`/`POST`/`DELETE`) stores up to eight named speakers, each with a granted voice and optional matching preset; validation covers names, duplicates, voice grants, preset ownership and base-voice match. The client exposes list/create/delete. The voice app adds a Dialogue row (cast name, speaker name, Add speaker, Save cast), a selectable cast list, and `Read dialogue`: `Speaker: line` turns are synthesized sequentially with the speaker's voice/preset, joined by 0.25 s of silence into one WAV, autoplayed, and left for Play/Export. A failed turn removes the partial WAV and reports the speaker.
-
-> **Tests** (TDD): service validation/ownership/audit, SQLite speaker round-trip, API create/list/delete + duplicate 422, client mock, app cast save/select, a two-speaker script that issues two ordered TTS requests and yields a 0.65 s mixed WAV with two waveform peaks, and an error path that leaves no take, no peaks and no partial file.
-
-> **Verified live** (`spectacle` against a mock server): script `Ada: Hello` / `Sol: Hi there`, cast `Interview · 2 speakers`, status `Dialogue saved …`, two waveform peaks. Server log shows two sequential requests (`Hello`, then `Hi there`) and the produced WAV is 0.65 s (0.2 + 0.25 gap + 0.2). Audible autoplay was not verified.
-
----
-
-# Astral Models — Named Voice Presets
-
-> [!NOTE]
-> **Issue**: the voice app could enroll a reference and synthesize with one global emotion/language, but there was no way to save and reuse a named delivery over a granted voice.
-
-> **Fix**: the server has `voice_preset` persistence and `/api/v1/voice-presets` (`GET`/`POST`/`DELETE`), validating the name, a granted base voice for `tts.clone.emotional@1`, known emotion and intensity `0..=1`, with owner-scoped listing/deletion and audit rows. The client exposes list/create/delete. The voice app shows a Presets row (create from the current voice/emotion/language, select, delete); selecting a preset drives the next TTS request's voice, language, emotion and intensity.
-
-> **Tests** (TDD): service validation/ownership/audit, SQLite round-trip per owner, API create/list/delete + unknown base 404, client mock, and app tests for create/select/delete, an error path leaving presets intact, and a TTS request that carries the preset's `fr_fr`/`happy`/0.6 values.
-
-> **Verified live** (`spectacle` against a mock server): the Presets row shows `Warm narrator · happy`; status `Preset saved`; selecting it and synthesizing shows `Saved …` with the waveform. The server log recorded `preset-create` and then `tts {"language":"fr_fr","segments":[… "emotion":"happy","intensity":0.6],"stream":true}`.
-
----
-
-# Astral Models — TTS Streams PCM Into The Voice App
-
-> [!NOTE]
-> **Issue**: the server already forwarded PCM chunks, but the Rust client collected the whole body with `response.bytes()`, and the voice app requested a buffered WAV, so the take only appeared after the utterance finished (docs/ASTRAL-VOICE-APP.md §8.1 said streaming was "later").
-
-> **Fix**: `Client::synthesize_stream` returns a `TtsStream` whose `next_chunk()` yields each forwarded chunk with the provenance headers. The voice app's default path sends `format: pcm, stream: true`, decodes float32 samples across chunk boundaries, writes a 16-bit WAV incrementally, pushes a waveform peak per chunk, and pipes the raw bytes to `pw-cat` (aplay fallback). "Stop" cancels the stream, removes the partial WAV, and reports the cancellation; server errors and non-PCM responses leave no take. Background results now commit through the app handle, which also fixed stale status/waveform in a host that drives frames itself.
-
-> **Tests** (TDD): client chunk-order/provenance and 409 envelope tests; voice app streaming success, cancellation-before-first-chunk, server-error-without-take, and split-float/non-finite decoding; the existing buffered path still passes.
-
-> **Verified live** (`spectacle` on the running Rune window against a chunked mock server): mid-stream shows `Streaming…` with a growing waveform; after completion shows `Saved /tmp/astral-voice-stream-*.wav` with the full waveform. The server logged 8 chunks of 35,280 bytes at ~0.15 s intervals, and `cargo` produced a 141,164-byte WAV. Audible sink output was not verified (headless/no speaker assertion).
-
----
-
-# Astral Models — Narration Drives The Character's Mouth
-
-> [!NOTE]
-> **Issue**: narration was audible but the character only ever held its expression mouth; docs/ASTRAL-MOTION-APP.md listed lip-sync as future work.
-
-> **Fix**: `AudioClip.mouth` now carries a viseme track analysed from the actual WAV PCM at 24 Hz (`closed`, `small`, `medium`, `wide` by normalised RMS). Import produces it; `write_to` stores it in the narration sidecar; `validate()` rejects out-of-range/unknown/out-of-order frames. Character clips overlapping the take render a mouth layer above the expression with a GSAP `set` per viseme, positioned by the character's `mouth_anchor`; silence keeps the baseline mouth. The preview also accepts `#t=<seconds>` so a capture can target a spoken moment.
-
-> **Tests** (TDD): a modulated WAV yields closed→wide→closed with a validated sidecar; unknown/outside visemes fail validation; the existing narration/import suites still pass.
-
-> **Verified live** (`lip_sync_demo` example, real Chromium preview of the exported project): at `#t=0.2` the demo character shows its closed smile; at `#t=1.0`, inside the voiced WAV region, the mouth is open (`/tmp/opencode/lip-sync-silent.png` / `-voiced.png`). The WAV and viseme frames are generated by the same import path the app uses.
-
----
-
-# Astral Models — The Cartoon Pack Carries Body Poses
-
-> [!NOTE]
-> **Issue**: the landed `image.character.cartoon@1` pack carried a portrait and full-face expression overlays, but no body poses, so a character could change expression but never gesture (docs/ASTRAL-MOTION-APP.md §13).
-
-> **Fix**: the procedural renderer now emits `poses` (`arms-down`, `wave`, `point`) from the same rig geometry; the pack view and manifest carry them. The motion app stores `Character.poses`, a clip gains `pose`, the HTML stacks `portrait → pose → expression`, `project.validate()` refuses an unknown pose, the inspector offers pose chips, and the cartoon import writes `poses/*.svg` plus the manifest list. Imported rig poses go through the SVG sanitiser (`Project::import_pose`).
-
-> **Tests** (TDD): `models-infra` renders three distinct parseable poses; motion project tests assert layer order, unknown-pose refusal and sanitisation; the inspector test clicks a pose chip; the pack-import test checks `poses/wave.svg` and the stored map.
-
-> **Verified live** (`pose_preview` example renders the real renderer output): three panels show the same face with arms down, one arm waving, and one arm pointing at `/tmp/opencode/pose-preview.png`. Not yet exercised inside the Rune window because that needs a running local modelsd with an installed signed pack; the renderer proof is the same code path the API uses.
-
----
 
 # Astral Plasma — The System Service Sits Behind A Metrics Singleton
 
@@ -290,25 +207,6 @@
 
 ---
 
----
-
-# Astral Models — The Cartoon Is Shaped By The Photo, And Expressions Cover The Face
-
-> [!NOTE]
-> **Issue**: Photo→cartoon transferred only colours: every subject got the same head, eye spacing and hair silhouette. Expressions were mouth-only overlays, and the motion app saved them without ever using them.
->
-> **Fix**:
-> 1. **Geometry from the photo.** The skin mask measures head width; the dark clusters inside the upper face measure eye spacing and eye size; the hair mask measures hair volume. The portrait and the expression overlays share those coordinates (`Geometry::for_look`), so a wide round face and a narrow long face render differently.
-> 2. **Palette was misreading thin hair bands.** Three global clusters missed a yellow headband on a dark studio backdrop and returned dark edge pixels. The palette now takes four clusters for the skin tone, then measures hair and shirt with region clustering that excludes the backdrop and the skin — a headband is sampled where it actually is.
-> 3. **Full-face expressions.** Each overlay erases the portrait's eyes and mouth in the subject's skin tone, then draws its own eyes, brows, mouth, and extras (`sad` has a tear, `laugh` has closed eyes and teeth). A frown no longer sits over a smile.
-> 4. **Vision attributes.** The optional endpoint now also returns `face_shape`, `eye_spacing`, `eye_size`, and `hair_volume`, which the renderer applies through the same multipliers. Fixed in passing: "long blonde hair" kept the style at short because only the exact phrase "long hair" was matched.
-> 5. **Expressions are usable.** A cartoon import stores its overlay markup on the character; a character clip carries an optional `expression`; the inspector offers the pack's expressions; the HTML layers it in `.character-stack`; validation refuses an id the character does not own.
->
-> **Tests** (TDD): `cartoon` geometry (wide vs close eyes measure in the right direction), thin-band palette regression, prompt shaping, every expression parses with `usvg` and draws eyes, hair-style parsing; `vision` geometry-to-prompt mapping; motion `expression` composition, unknown-expression refusal, import map, and an inspector click that sets the clip's overlay. Models 143 passed, motion 26 + 9 passed, clippy clean on both.
->
-> **Verified live** (`modelsd` + `spectacle`/`rsvg-convert`): the real avatar photo now samples skin `#8c593b`, hair `#dbb560`, shirt `#a63a56` (before the palette fix it sampled a dark edge colour as skin); the geometry render uses its narrow face, close large eyes and golden band. Compositing `sad` and `laugh` over it shows the erased smile, frown/tear and closed-eye grin. A local stub vision endpoint received the request with `Authorization: Bearer …` and a 30 KB body containing a PNG data URL; its `round/wide/large/voluminous` reply produced `scale(1.120 1)`, long side hair, glasses, pale skin and red shirt. **Not verified**: a real third-party vision provider — no credentials exist in this environment; the integration path was proven against a local stub.
-
----
 
 # Astral Plasma — The Overview Reads The Shell's Windows Through A Port
 

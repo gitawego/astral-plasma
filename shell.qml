@@ -263,7 +263,7 @@ ShellRoot {
     Binding { target: AiPort; property: "appEnabled"; value: AiTokenService.appEnabled }
     Binding { target: AiPort; property: "shouldShowPill"; value: AiTokenService.shouldShowPill }
     Binding { target: AiPort; property: "isUiActive"; value: AiTokenService.isUiActive }
-    // Assistant/chat/voice model: the shell fills the singleton port from AssistantService.
+    // Assistant/chat model: the shell fills the singleton port from AssistantService.
 
     Binding { target: AssistantPort; property: "dispatcher"; value: AssistantService.dispatcher }
     Binding { target: AssistantPort; property: "messages"; value: AssistantService.messages }
@@ -283,41 +283,9 @@ ShellRoot {
     Binding { target: AssistantPort; property: "recentCrashes"; value: AssistantService.recentCrashes }
     Binding { target: AssistantPort; property: "dismissedCrashIds"; value: AssistantService.dismissedCrashIds }
     Binding { target: AssistantPort; property: "crashesRevision"; value: AssistantService.crashesRevision }
-    Binding { target: AssistantPort; property: "voiceState"; value: AssistantService.voiceState }
-    Binding { target: AssistantPort; property: "voiceLevel"; value: AssistantService.voiceLevel }
-    Binding { target: AssistantPort; property: "voiceElapsedMs"; value: AssistantService.voiceElapsedMs }
-    Binding { target: AssistantPort; property: "voiceLanguage"; value: AssistantService.voiceLanguage }
-    Binding { target: AssistantPort; property: "voicePartialText"; value: AssistantService.voicePartialText }
-    Binding { target: AssistantPort; property: "voiceCommittedText"; value: AssistantService.voiceCommittedText }
-    Binding { target: AssistantPort; property: "voiceLastPolished"; value: AssistantService.voiceLastPolished }
-    Binding { target: AssistantPort; property: "voiceTranscript"; value: AssistantService.voiceTranscript }
-    Binding { target: AssistantPort; property: "voiceEmptyNotice"; value: AssistantService.voiceEmptyNotice }
-    Binding { target: AssistantPort; property: "voiceSpeechDetected"; value: AssistantService.voiceSpeechDetected }
-    Binding { target: AssistantPort; property: "voiceDetectedLanguage"; value: AssistantService.voiceDetectedLanguage }
-    Binding { target: AssistantPort; property: "voiceLanguageConfidence"; value: AssistantService.voiceLanguageConfidence }
-    Binding { target: AssistantPort; property: "voiceContinuousActive"; value: AssistantService.voiceContinuousActive }
-    Binding { target: AssistantPort; property: "voiceConsecutiveEmpty"; value: AssistantService.voiceConsecutiveEmpty }
-    Binding { target: AssistantPort; property: "voiceLanguageOverride"; value: AssistantService.voiceLanguageOverride }
-    Binding { target: AssistantPort; property: "voiceModelInstallProgress"; value: AssistantService.voiceModelInstallProgress }
-    Binding { target: AssistantPort; property: "voiceModelInstalling"; value: AssistantService.voiceModelInstalling }
-    Binding { target: AssistantPort; property: "voiceVadInstallProgress"; value: AssistantService.voiceVadInstallProgress }
-    Binding { target: AssistantPort; property: "voiceVadInstalling"; value: AssistantService.voiceVadInstalling }
-    Binding { target: AssistantPort; property: "voiceMicCheckResult"; value: AssistantService.voiceMicCheckResult }
-    Binding { target: AssistantPort; property: "voiceMicChecking"; value: AssistantService.voiceMicChecking }
-    Binding { target: AssistantPort; property: "voiceSetupMessage"; value: AssistantService.voiceSetupMessage }
-    Binding { target: AssistantPort; property: "voiceWarning"; value: AssistantService.voiceWarning }
-    Binding { target: AssistantPort; property: "voiceStatus"; value: AssistantService.voiceStatus }
-    Binding { target: AssistantPort; property: "voiceAwaitingStart"; value: AssistantService.voiceAwaitingStart }
-    Binding { target: AssistantPort; property: "voiceDismissedGap"; value: AssistantService.voiceDismissedGap }
-    Binding { target: AssistantPort; property: "isVoiceRecording"; value: AssistantService.isVoiceRecording }
-    Binding { target: AssistantPort; property: "isVoiceBusy"; value: AssistantService.isVoiceBusy }
-    Binding { target: AssistantPort; property: "voiceEnabled"; value: AssistantService.voiceEnabled }
-    Binding { target: AssistantPort; property: "voiceReady"; value: AssistantService.voiceReady }
-    Binding { target: AssistantPort; property: "voiceMicUsable"; value: AssistantService.voiceMicUsable }
     Binding { target: AssistantPort; property: "activeCrashes"; value: AssistantService.activeCrashes }
     Binding { target: AssistantPort; property: "unnotifiedCrashes"; value: AssistantService.unnotifiedCrashes }
     Binding { target: AssistantPort; property: "daemonBin"; value: AssistantService.daemonBin }
-    Binding { target: AssistantPort; property: "voiceSetupDismissed"; value: AssistantService.voiceSetupDismissed }
     Binding { target: AssistantPort; property: "pendingToolCall"; value: AssistantService.pendingToolCall }
     Binding { target: AssistantPort; property: "discardOutput"; value: AssistantService.discardOutput }
     Binding { target: AssistantPort; property: "piHarness"; value: AssistantService.piHarness }
@@ -333,11 +301,6 @@ ShellRoot {
     Binding { target: AssistantPort; property: "mermaidCallbacks"; value: AssistantService.mermaidCallbacks }
     Binding { target: AssistantPort; property: "mermaidReqId"; value: AssistantService.mermaidReqId }
     Binding { target: AssistantPort; property: "currentReqId"; value: AssistantService.currentReqId }
-    Connections {
-        target: AssistantService
-        function onVoiceSentencePolished(original, corrected) { AssistantPort.voiceSentencePolished(original, corrected); }
-    }
-
     // Audio model: volume from PipewireAudio, spectrum from AudioVisualizer.
 
     Binding { target: AudioPort; property: "ready"; value: PipewireAudio.ready }
@@ -681,7 +644,7 @@ ShellRoot {
         function open(page: string): void {
             Config.openSettings(page);
         }
-        // A deep link may name a section too ("Settings > AI > Voice input").
+        // A deep link may name a section too.
         function openSection(page: string, section: string): void {
             Config.openSettings(page, section);
         }
@@ -890,29 +853,6 @@ ShellRoot {
             if (assistantWindow && assistantWindow.drawerItem && assistantWindow.drawerItem.chatInputItem) {
                 assistantWindow.drawerItem.chatInputItem.openNativeFileDialog();
             }
-        }
-        // Voice input is reachable over IPC, but no key is bound to it in v1:
-        // global push-to-talk would need a hotkey contract and the repo has
-        // already had shortcut conflicts once. The action exists so binding one
-        // later is a config change, not a refactor.
-        function toggleVoice(): void {
-            Config.openAssistant();
-            // Mirrors the on-screen button: toggle when recording, open the
-            // settings page that resolves the gap when not ready. Never a no-op.
-            AssistantService.toggleVoiceInput();
-        }
-        function dismissVoiceNotice(): void {
-            AssistantService.dismissVoiceSetupNotice();
-        }
-        function startVoice(): void {
-            Config.openAssistant();
-            AssistantService.startVoiceInput();
-        }
-        function stopVoice(): void {
-            AssistantService.stopVoiceInput();
-        }
-        function cancelVoice(): void {
-            AssistantService.cancelVoiceInput();
         }
         function dismissCrashes(): void {
             AssistantService.dismissAllCrashes();

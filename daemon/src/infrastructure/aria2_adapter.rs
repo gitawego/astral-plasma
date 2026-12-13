@@ -590,7 +590,7 @@ pub fn aria2_install_command() -> String {
     static CMD: OnceLock<String> = OnceLock::new();
     CMD.get_or_init(|| {
         let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-        let package_manager = crate::domain::voice::package_manager_for_os_release(&os_release);
+        let package_manager = crate::domain::downloads::package_manager_for_os_release(&os_release);
         // A distribution we cannot name a package for gets the upstream build, never
         // an invented command.
         crate::domain::downloads::aria2_install_command(package_manager)

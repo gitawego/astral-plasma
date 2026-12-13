@@ -59,7 +59,7 @@ Item {
     function runTests() {
         console.log("RUNNING: Settings Rail Alignment");
 
-        const headings = ["PERSONALIZATION", "CONNECTIVITY", "AI & VOICE",
+        const headings = ["PERSONALIZATION", "CONNECTIVITY", "AI",
             "HARDWARE", "DESKTOP SHELL", "SYSTEM"];
         let headingX = null;
         for (let i = 0; i < headings.length; ++i) {

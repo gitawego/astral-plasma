@@ -304,7 +304,7 @@ impl DownloadsUseCase {
     /// the command they can run themselves.
     pub fn install_engine(&self) -> DynResult<EngineInstallReport> {
         use crate::domain::downloads::{aria2_install_argv, aria2_install_command, InstallOutcome};
-        use crate::domain::voice::package_manager_for_os_release;
+        use crate::domain::downloads::package_manager_for_os_release;
 
         let package_manager = package_manager_for_os_release(&self.port.os_release());
         let command = aria2_install_command(package_manager).unwrap_or("https://aria2.github.io/");

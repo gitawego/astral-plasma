@@ -427,7 +427,7 @@ fn test_aria2_version_is_read_from_the_probe_output() {
 #[test]
 fn test_install_argv_names_the_package_manager() {
     use astral_plasma::domain::downloads::{aria2_install_argv, aria2_install_command};
-    use astral_plasma::domain::voice::PackageManager;
+    use astral_plasma::domain::downloads::PackageManager;
 
     // The argv is what polkit runs; the command is what the user is shown, and
     // the two must agree (no `sudo` in the argv - pkexec is the privilege step).

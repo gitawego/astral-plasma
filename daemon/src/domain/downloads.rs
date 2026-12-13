@@ -593,6 +593,53 @@ pub fn install_outcome(exit_code: i32) -> InstallOutcome {
     }
 }
 
+/// The package managers the shell can name an aria2 install command for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackageManager {
+    Pacman,
+    Apt,
+    Dnf,
+    Zypper,
+    Nix,
+    Unknown,
+}
+
+/// Which package manager a distribution uses, from the text of `/etc/os-release`.
+///
+/// Both `ID` and `ID_LIKE` are read, because derivatives inherit their family
+/// rather than restating it (`ID=cachyos`, `ID_LIKE=arch`). `ID_LIKE` may list
+/// several families; the first match in the table wins.
+pub fn package_manager_for_os_release(os_release: &str) -> PackageManager {
+    let mut families: Vec<String> = Vec::new();
+    for line in os_release.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if key != "ID" && key != "ID_LIKE" {
+            continue;
+        }
+        let value = value.trim().trim_matches('"').to_ascii_lowercase();
+        families.extend(value.split_whitespace().map(str::to_string));
+    }
+
+    let has = |ids: &[&str]| families.iter().any(|family| ids.contains(&family.as_str()));
+
+    if has(&["arch", "cachyos", "manjaro", "endeavouros", "garuda", "artix", "arcolinux"]) {
+        PackageManager::Pacman
+    } else if has(&["debian", "ubuntu", "pop", "linuxmint", "raspbian", "elementary", "zorin", "kali"]) {
+        PackageManager::Apt
+    } else if has(&["fedora", "rhel", "centos", "rocky", "almalinux", "ol", "amzn"]) {
+        PackageManager::Dnf
+    } else if has(&["opensuse", "opensuse-leap", "opensuse-tumbleweed", "sles", "suse", "sled"]) {
+        PackageManager::Zypper
+    } else if has(&["nixos"]) {
+        PackageManager::Nix
+    } else {
+        PackageManager::Unknown
+    }
+}
+
 /// argv that installs aria2 through the distribution's package manager.
 ///
 /// This is the *unprivileged* half: the caller prefixes it with the desktop's
@@ -600,9 +647,8 @@ pub fn install_outcome(exit_code: i32) -> InstallOutcome {
 /// `None` for a distribution we cannot name a package for, so the caller points
 /// at the upstream build instead of inventing a command.
 pub fn aria2_install_argv(
-    package_manager: crate::domain::voice::PackageManager,
+    package_manager: PackageManager,
 ) -> Option<Vec<String>> {
-    use crate::domain::voice::PackageManager;
     let argv: Vec<&str> = match package_manager {
         PackageManager::Pacman => vec!["pacman", "-S", "--noconfirm", "aria2"],
         PackageManager::Apt => vec!["apt-get", "install", "-y", "aria2"],
@@ -616,9 +662,8 @@ pub fn aria2_install_argv(
 
 /// The same install step, as the one-liner the user is shown.
 pub fn aria2_install_command(
-    package_manager: crate::domain::voice::PackageManager,
+    package_manager: PackageManager,
 ) -> Option<&'static str> {
-    use crate::domain::voice::PackageManager;
     match package_manager {
         PackageManager::Pacman => Some("sudo pacman -S aria2"),
         PackageManager::Apt => Some("sudo apt install aria2"),

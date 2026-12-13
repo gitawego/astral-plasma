@@ -84,10 +84,9 @@ Item {
         // That was verified by rendering the component, not by checking that the
         // codepoint exists in the cmap -- presence is not identity.
         //
-        // Voice input therefore uses the vector-drawn `MicVocalIcon` (Lucide),
-        // not a font glyph. Do not "fix" this by pasting in Material Symbols
-        // names either: QtQuick.Controls and the Material Symbols font are not
-        // part of this shell.
+        // Do not "fix" this by pasting in Material Symbols names either:
+        // QtQuick.Controls and the Material Symbols font are not part of this
+        // shell.
         "info": "󰋽",
         "info_outline": "󰋽",
         "notifications": "󰂚",

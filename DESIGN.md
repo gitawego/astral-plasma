@@ -257,7 +257,7 @@ SettingsPage {
   while the content moves. A page therefore repeats its title nowhere in the body.
 - **Sections by default**: most pages read in one or two screens. Their content is
   a vertical stack; `zones` are deep-link anchors, not a rail.
-- **Tabs only for long pages**: AI & Agents, Voice Dictation, System & Services,
+- **Tabs only for long pages**: AI & Agents, System & Services,
   and Skills are tall enough that a tab strip earns its navigation cost. A page
   with one section declares neither tabs nor anchors.
 - **Sections are live state**: a page may compute its `zones` list, so a section

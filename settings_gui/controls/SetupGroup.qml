@@ -33,7 +33,7 @@ Rectangle {
     readonly property var motionSpatialCurve: (typeof Theme !== "undefined" && Theme.curveExpressiveDefaultSpatial !== undefined)
         ? Theme.curveExpressiveDefaultSpatial : [0.2, 0.0, 0.0, 1.0]
 
-    /// Plain-language row name ("Pi harness", "Sign-ins", "Voice input").
+    /// Plain-language row name ("Pi harness", "Sign-ins", "Providers").
     property string title: ""
     /// One line of state in the interface's voice ("pi 1.0.0, up to date").
     property string summary: ""

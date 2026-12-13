@@ -147,8 +147,6 @@ ColumnLayout {
 
         return [];
     }
-    readonly property alias voicePanelItem: skillsSetupGroup
-    readonly property alias voiceModelRemoveItem: skillsSetupGroup
     // --- Atlas tabs: what this page answers, with each tab's live state -----
     // Built from the same rules the runways render (`components/QuotaMath.js`), so
     // a summary and a bar cannot disagree.
@@ -440,7 +438,7 @@ ColumnLayout {
 
     /// Map a legacy section name onto the Atlas tab that owns it.
     function tabForSection(name) {
-        if (name === "skills" || name === "skill" || name === "setup" || name === "voice")
+        if (name === "skills" || name === "skill" || name === "setup")
             return "setup";
 
         if (name === "quotas" || name === "providers" || name === "quota")

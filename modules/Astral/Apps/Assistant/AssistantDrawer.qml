@@ -74,12 +74,6 @@ Item {
             if (AssistantContext.assistant != null && typeof AssistantContext.assistant.refreshStatus === "function") {
                 AssistantContext.assistant.refreshStatus();
             }
-            // Re-probe voice readiness on every open. The engine or model can be
-            // installed from Settings while the shell is running, so a probe
-            // taken only at startup would leave a stale, wrong mic-button state.
-            if (AssistantContext.assistant != null && typeof AssistantContext.assistant.refreshVoiceStatus === "function") {
-                AssistantContext.assistant.refreshVoiceStatus();
-            }
             Qt.callLater(function() {
                 if (typeof chatInput !== "undefined" && chatInput.focusInput) {
                     chatInput.focusInput();

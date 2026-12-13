@@ -223,20 +223,5 @@
     "maxConcurrentDownloads": 5,
     "speedLimitKbps": 0,
     "borderEffect": true
-  },
-  "voice": {
-    "enabled": true,
-    "engine": "whisper-cpp",
-    "model": "ggml-small",
-    "language": "",
-    "maxUtteranceSeconds": 30,
-    "silenceHangoverMs": 2000,
-    "autoFinalize": true,
-    "continuous": true,
-    "echoCancel": false,
-    "noiseSuppress": false,
-    "installModelOnDemand": true,
-    "languages": ["zh", "en"],
-    "vocabulary": []
   }
 }

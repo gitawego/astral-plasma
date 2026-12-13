@@ -74,7 +74,7 @@ fn an_uninstall_removes_what_it_installed_and_keeps_settings() {
     );
     assert!(
         paths.cache_dir.exists(),
-        "a cache is not the install: voice models and quota snapshots are expensive to \
+        "a cache is not the install: quota snapshots and caches are expensive to \
          re-download, so they survive unless --purge is asked for"
     );
     assert!(

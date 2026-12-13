@@ -89,8 +89,8 @@ Item {
         aiPage.selectTab("nonsense");
         assert(aiPage.currentTab === "copilot", "an unknown tab id is ignored");
         // Deep links select a tab; they never scroll to an anchor.
-        aiPage.sectionY("voice");
-        assert(aiPage.currentTab === "setup", "the old voice deep link selects Setup");
+        aiPage.sectionY("setup");
+        assert(aiPage.currentTab === "setup", "the setup deep link selects Setup");
         aiPage.sectionY("providers");
         assert(aiPage.currentTab === "quotas", "the providers deep link selects Quotas");
         assert(aiPage.sectionY("nonsense") === undefined, "an unknown section name has no tab");

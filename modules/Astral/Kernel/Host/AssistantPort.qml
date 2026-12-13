@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// AssistantPort — pure-Qt quota/chat/voice/harness model filled by the shell.
+// AssistantPort — pure-Qt quota/chat/harness model filled by the shell.
 // The functions dispatch to the live AssistantService through `dispatcher`; a
 // missing dispatch is a reported failure, never a silent no-op.
 QtObject {
@@ -10,7 +10,6 @@ QtObject {
 
     property var dispatcher: null
     signal operationFailed(string operation, string reason)
-    signal voiceSentencePolished(string original, string corrected)
 
     property var messages: []
     property bool isStreaming: false
@@ -29,41 +28,9 @@ QtObject {
     property var recentCrashes: []
     property var dismissedCrashIds: []
     property int crashesRevision: 0
-    property string voiceState: ""
-    property real voiceLevel: 0
-    property int voiceElapsedMs: 0
-    property string voiceLanguage: ""
-    property string voicePartialText: ""
-    property string voiceCommittedText: ""
-    property var voiceLastPolished: []
-    property string voiceTranscript: ""
-    property string voiceEmptyNotice: ""
-    property bool voiceSpeechDetected: false
-    property string voiceDetectedLanguage: ""
-    property real voiceLanguageConfidence: 0
-    property bool voiceContinuousActive: false
-    property int voiceConsecutiveEmpty: 0
-    property string voiceLanguageOverride: ""
-    property real voiceModelInstallProgress: 0
-    property bool voiceModelInstalling: false
-    property real voiceVadInstallProgress: 0
-    property bool voiceVadInstalling: false
-    property var voiceMicCheckResult: []
-    property bool voiceMicChecking: false
-    property string voiceSetupMessage: ""
-    property string voiceWarning: ""
-    property var voiceStatus: []
-    property bool voiceAwaitingStart: false
-    property string voiceDismissedGap: ""
-    property bool isVoiceRecording: false
-    property bool isVoiceBusy: false
-    property bool voiceEnabled: false
-    property bool voiceReady: false
-    property bool voiceMicUsable: false
     property var activeCrashes: []
     property var unnotifiedCrashes: []
     property string daemonBin: ""
-    property bool voiceSetupDismissed: false
     property var pendingToolCall: []
     property bool discardOutput: false
     property var piHarness: []
@@ -95,24 +62,9 @@ QtObject {
     function getProviderDisplayName() { return dispatch("getProviderDisplayName", Array.prototype.slice.call(arguments)); }
     function selectProvider() { return dispatch("selectProvider", Array.prototype.slice.call(arguments)); }
     function selectModel() { return dispatch("selectModel", Array.prototype.slice.call(arguments)); }
-    function describeVoiceGap() { return dispatch("describeVoiceGap", Array.prototype.slice.call(arguments)); }
-    function dismissVoiceSetupNotice() { return dispatch("dismissVoiceSetupNotice", Array.prototype.slice.call(arguments)); }
-    function showVoiceSetupNotice() { return dispatch("showVoiceSetupNotice", Array.prototype.slice.call(arguments)); }
-    function toggleVoiceInput() { return dispatch("toggleVoiceInput", Array.prototype.slice.call(arguments)); }
     function cancelProc() { return dispatch("cancelProc", Array.prototype.slice.call(arguments)); }
     function runProc() { return dispatch("runProc", Array.prototype.slice.call(arguments)); }
-    function refreshVoiceStatus() { return dispatch("refreshVoiceStatus", Array.prototype.slice.call(arguments)); }
-    function installVoiceModel() { return dispatch("installVoiceModel", Array.prototype.slice.call(arguments)); }
-    function removeVoiceModel() { return dispatch("removeVoiceModel", Array.prototype.slice.call(arguments)); }
-    function installVoiceVadModel() { return dispatch("installVoiceVadModel", Array.prototype.slice.call(arguments)); }
     function runMicCheck() { return dispatch("runMicCheck", Array.prototype.slice.call(arguments)); }
-    function startVoiceInput() { return dispatch("startVoiceInput", Array.prototype.slice.call(arguments)); }
-    function stopVoiceInput() { return dispatch("stopVoiceInput", Array.prototype.slice.call(arguments)); }
-    function setVoiceLanguageOverride() { return dispatch("setVoiceLanguageOverride", Array.prototype.slice.call(arguments)); }
-    function clearVoiceLanguageOverride() { return dispatch("clearVoiceLanguageOverride", Array.prototype.slice.call(arguments)); }
-    function dismissVoiceEmptyNotice() { return dispatch("dismissVoiceEmptyNotice", Array.prototype.slice.call(arguments)); }
-    function cancelVoiceInput() { return dispatch("cancelVoiceInput", Array.prototype.slice.call(arguments)); }
-    function appendVoiceTranscript() { return dispatch("appendVoiceTranscript", Array.prototype.slice.call(arguments)); }
     function loadActiveSession() { return dispatch("loadActiveSession", Array.prototype.slice.call(arguments)); }
     function refreshSessions() { return dispatch("refreshSessions", Array.prototype.slice.call(arguments)); }
     function loadSession() { return dispatch("loadSession", Array.prototype.slice.call(arguments)); }
@@ -134,7 +86,6 @@ QtObject {
     function refreshPiModelCatalogs() { return dispatch("refreshPiModelCatalogs", Array.prototype.slice.call(arguments)); }
     function refreshSkills() { return dispatch("refreshSkills", Array.prototype.slice.call(arguments)); }
     function refreshCrashes() { return dispatch("refreshCrashes", Array.prototype.slice.call(arguments)); }
-    function reportVoiceCrash() { return dispatch("reportVoiceCrash", Array.prototype.slice.call(arguments)); }
     function updateAssistantStreamContent() { return dispatch("updateAssistantStreamContent", Array.prototype.slice.call(arguments)); }
     function finalizeAssistantTurn() { return dispatch("finalizeAssistantTurn", Array.prototype.slice.call(arguments)); }
     function copyToClipboard() { return dispatch("copyToClipboard", Array.prototype.slice.call(arguments)); }

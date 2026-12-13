@@ -405,23 +405,23 @@ This is stated in the install UI so consent is honest.
 
 **Executed boundary test**: `daemon/tests/test_sandbox_boundary.rs` runs the
 launcher's real `bwrap` plan with a Python probe and asserts that `/etc/passwd`,
-a host marker file, the host home and keyring, the models socket/token, and a
+a host marker file, the host home and keyring, and a
 host TCP listener are all unreachable. It also asserts that
 `/sdk/Astral/AppKit` and the broker socket *are* present while
 `/sdk/Astral/Kernel` is not, even when the manifest declares `network`,
 `files.read`/`files.write`, and `secrets` asks. `domain::broker` has no
-`models.*`, `files.*`, or `secrets.*` method, so those requests are
+`files.*` or `secrets.*` method, so those requests are
 `unsupported` rather than forwarded.
 
 **Hosted install/launch probe**: a community fixture (`io.github.astral.sandboxprobe`)
 was packed, installed with `astral app install`, and launched through
 `astral app launch` into the real per-launch broker. Its QML called
 `Qt.createQmlObject("import Astral.Kernel …")`; the runtime refused with
-`module "Astral.Kernel" is not installed`, and broker calls to `models.tts`,
-`files.read`, and `secrets.read` returned `unsupported`. The broker audit
-recorded all three refusals, and the live window showed
-`Kernel import: BLOCKED`, `models.tts: unsupported`, `files.read: unsupported`,
-and `secrets.read: unsupported`.
+`module "Astral.Kernel" is not installed`, and broker calls to
+`files.read` and `secrets.read` returned `unsupported`. The broker audit
+recorded both refusals, and the live window showed
+`Kernel import: BLOCKED`, `files.read: unsupported`, and
+`secrets.read: unsupported`.
 
 ### 7.5 Broker protocol
 

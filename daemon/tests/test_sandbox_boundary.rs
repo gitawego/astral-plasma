@@ -2,7 +2,7 @@
 //!
 //! `domain::sandbox` has unit tests for the command it builds. This test runs that
 //! command under real `bwrap` and proves what an app cannot reach: the host home,
-//! arbitrary host files, secrets, the models socket/token, and the host network.
+//! arbitrary host files, secrets, and the host network.
 //! The only host surface it must see is AppKit, the palette, and its broker socket.
 
 use astral_plasma::domain::app_manifest::{Entry, Manifest, Publisher};
@@ -107,7 +107,7 @@ fn probe(fixture: &Fixture, args: &[&Path], port: u16) -> std::process::Output {
     plan.argv.push(
         r#"
 import os, socket, sys
-marker, home, keyring, models_socket, port = sys.argv[1:]
+marker, home, keyring, port = sys.argv[1:]
 leaks = []
 def absent(path, label):
     if os.path.exists(path):
@@ -116,14 +116,11 @@ absent('/etc/passwd', 'etc-passwd')
 absent(marker, 'host-marker')
 absent(os.path.join(home, '.ssh'), 'host-home')
 absent(keyring, 'keyring')
-absent(models_socket, 'models-socket')
 absent('/sdk/Astral/Kernel', 'kernel')
 if not os.path.isdir('/sdk/Astral/AppKit'):
     leaks.append('missing-appkit')
 if not os.path.exists('/run/astral/broker.sock'):
     leaks.append('missing-broker')
-if os.environ.get('ASTRAL_MODELS_TOKEN'):
-    leaks.append('models-token')
 if os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
     leaks.append('dbus-address')
 if os.environ.get('HOME') != '/run/astral/home':
@@ -151,7 +148,7 @@ sys.exit(1 if leaks else 0)
 }
 
 #[test]
-fn the_sandbox_cannot_reach_host_files_secrets_models_or_network() {
+fn the_sandbox_cannot_reach_host_files_secrets_or_network() {
     if !bwrap_available() {
         eprintln!("skipping: bubblewrap is not installed");
         return;
@@ -162,14 +159,12 @@ fn the_sandbox_cannot_reach_host_files_secrets_models_or_network() {
     std::fs::write(&marker, b"top secret").expect("marker");
     let home = std::env::var("HOME").unwrap_or_else(|_| "/home/nobody".to_string());
     let keyring = PathBuf::from(&home).join(".local/share/keyrings");
-    let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/1000".to_string());
-    let models_socket = Path::new(&runtime).join("astral-models.sock");
     let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
     let port = listener.local_addr().expect("addr").port();
 
     let output = probe(
         &fixture,
-        &[&marker, Path::new(&home), &keyring, &models_socket],
+        &[&marker, Path::new(&home), &keyring],
         port,
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -187,7 +182,7 @@ fn the_sandbox_cannot_reach_host_files_secrets_models_or_network() {
 }
 
 #[test]
-fn the_sandbox_plan_and_environment_keep_the_models_api_out() {
+fn the_sandbox_plan_and_environment_keep_host_surfaces_out() {
     let fixture = Fixture::new();
     let plan = sandbox::plan(
         &manifest(),
@@ -203,8 +198,6 @@ fn the_sandbox_plan_and_environment_keep_the_models_api_out() {
     )));
     assert!(argv.contains(&format!("{SDK_ROOT}/Astral/AppKit")));
     assert!(!argv.contains("Astral/Kernel"));
-    assert!(!argv.contains("astral-models.sock"));
-    assert!(!argv.contains("ASTRAL_MODELS_TOKEN"));
     assert!(!argv.contains("DBUS_SESSION_BUS_ADDRESS"));
     assert!(plan
         .env
@@ -214,5 +207,4 @@ fn the_sandbox_plan_and_environment_keep_the_models_api_out() {
         .env
         .iter()
         .any(|(key, value)| key == "ASTRAL_APP_TOKEN" && value == "one-shot-token"));
-    assert!(!plan.env.iter().any(|(key, _)| key == "ASTRAL_MODELS_TOKEN"));
 }

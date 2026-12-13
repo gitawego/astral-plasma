@@ -39,7 +39,6 @@ pub mod stale_claim;
 pub mod systemd_service;
 pub mod uninstall_service;
 pub mod update_service;
-pub mod voice_service;
 pub mod wallpaper_service;
 pub mod watch_events;
 pub mod window_control;
