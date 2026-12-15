@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../config"
-import "../Host"
+import Astral.Kernel.Host 1.0
 
 Singleton {
     id: root

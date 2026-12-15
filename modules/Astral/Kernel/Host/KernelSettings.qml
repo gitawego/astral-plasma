@@ -30,10 +30,15 @@ QtObject {
     property int borderThickness: 14
     property string mediaAvatar: ""
 
-    /// Filled by the shell from `Config.iconUrl`; "" when no resolver is attached.
+    /// Shell-side object exposing `iconUrl(name)` (the settings adapter, which
+    /// owns Quickshell.iconPath). An object rather than a bare function so the
+    /// shell can install it with a QML Binding before surfaces are created.
     property var iconResolver: null
 
     function iconUrl(name) {
-        return iconResolver ? iconResolver(name) : "";
+        if (!iconResolver) return "";
+        if (typeof iconResolver.iconUrl === "function") return iconResolver.iconUrl(name);
+        if (typeof iconResolver === "function") return iconResolver(name);
+        return "";
     }
 }

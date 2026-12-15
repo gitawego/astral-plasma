@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../tokens"
-import "../Host"
+import Astral.Kernel.Host 1.0
 
 // FusedEdgePanel is the shared geometry for panels that are welded to a screen
 // edge (the top border today, the top-right notification corner, and the dock

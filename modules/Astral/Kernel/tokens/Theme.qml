@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import Astral.Kernel.Host
+import Astral.Kernel.Host 1.0
 
 // Pure-Qt Theme shim for `Astral.Kernel` components. It reads the store the shell
 // fills from the real Theme; before that every token is undefined, which keeps the

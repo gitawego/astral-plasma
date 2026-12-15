@@ -54,6 +54,10 @@ ShellRoot {
     Binding { target: KernelSettings; property: "borderRounding"; value: Config.borderRounding }
     Binding { target: KernelSettings; property: "borderThickness"; value: Config.borderThickness }
     Binding { target: KernelSettings; property: "mediaAvatar"; value: Config.mediaAvatar }
+    // Kernel components are pure Qt and resolve app icons through this port.
+    // The adapter object is bound (not a function: Binding.value is QVariant)
+    // before the surfaces exist, so theme-named dock pins draw their real icon.
+    Binding { target: KernelSettings; property: "iconResolver"; value: ConfigPersistence }
 
 
     // Colors no longer imports the service (that cycle produced a partially

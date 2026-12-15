@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import "motion"
 import "../tokens"
-import "../Host"
+import Astral.Kernel.Host 1.0
 
 // Top-right aggregate download progress effect (D10–D15): the symmetric mirror of
 // MatrixBorderEffect (bottom-right AI), featuring progression of total download,

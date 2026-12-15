@@ -1,7 +1,7 @@
 import QtQuick
 import QtMultimedia
 import "../tokens"
-import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root

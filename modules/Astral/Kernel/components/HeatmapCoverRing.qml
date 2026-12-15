@@ -2,7 +2,6 @@ import QtQuick
 import "motion"
 import "../tokens"
 import "../services"
-import "../Host"
 import Astral.Kernel.Host 1.0
 
 Item {

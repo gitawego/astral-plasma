@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import "../../Host"
+import Astral.Kernel.Host 1.0
 
 Singleton {
     id: root

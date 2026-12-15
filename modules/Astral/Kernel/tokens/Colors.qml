@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import Astral.Kernel.Host
+import Astral.Kernel.Host 1.0
 
 // Pure-Qt Colors shim for `Astral.Kernel` components (see tokens/Theme).
 QtObject {

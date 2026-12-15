@@ -4,7 +4,7 @@ import QtQuick.Shapes
 import "motion"
 import Qt5Compat.GraphicalEffects
 import "../tokens"
-import "../Host"
+import Astral.Kernel.Host 1.0
 
 Item {
     id: root
