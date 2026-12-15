@@ -76,8 +76,8 @@ QtObject {
     function loadTrayMenu(item) {
         if (loadTrayMenuImpl) loadTrayMenuImpl(item);
     }
-    function fetchTrayMenu(service, menuPath, callback) {
-        if (fetchTrayMenuImpl) fetchTrayMenuImpl(service, menuPath, callback);
+    function fetchTrayMenu(service, menuPath, callback, channel) {
+        if (fetchTrayMenuImpl) fetchTrayMenuImpl(service, menuPath, callback, channel);
     }
     function triggerTrayMenuItem(service, menuPath, itemId, label, trayItem) {
         if (triggerTrayMenuItemImpl) triggerTrayMenuItemImpl(service, menuPath, itemId, label, trayItem);

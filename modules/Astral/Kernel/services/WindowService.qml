@@ -8,6 +8,7 @@ import "."
 import "../components"
 import "PreviewAppState.js" as PreviewAppState
 import "TrayActivation.js" as TrayActivation
+import "TrayMenuFetch.js" as TrayMenuFetch
 
 Singleton {
     id: root
@@ -331,54 +332,36 @@ Singleton {
         id: winePlaybackProc
     }
 
-    property var _trayMenuCallback: null
-    property int _trayMenuReqId: 0
-    property string _trayMenuReqService: ""
-    /// Window to raise after an open-like tray menu action succeeds.
-    property var _pendingTrayActivation: null
+    // Tray-menu fetches: one short-lived Process per request, correlated by
+    // TrayMenuFetch tokens keyed by consumer channel. A single shared
+    // Process let a killed run's late collector consume the next request's
+    // callback, so the menu opened empty; per-request processes make each
+    // collector see only its own run's output.
+    property var _trayMenuTracker: TrayMenuFetch.createTracker()
+    property var _trayMenuProcs: ({})
 
-    Process {
-        id: trayMenuProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const cb = root._trayMenuCallback;
-                const expectedReqId = root._trayMenuReqId;
-                const expectedService = root._trayMenuReqService;
-                // Invalidate callback immediately so this stream is consumed once only
-                root._trayMenuCallback = null;
+    Component {
+        id: trayMenuRequestComp
 
-                if (cb) {
-                    try {
-                        const raw = this.text.trim();
-                        if (!raw) {
-                            cb([], expectedReqId);
-                            return;
-                        }
-                        const parsed = JSON.parse(raw);
-                        let items = [];
-                        let respService = "";
-                        if (Array.isArray(parsed)) {
-                            items = parsed;
-                        } else if (parsed && Array.isArray(parsed.items)) {
-                            items = parsed.items;
-                            respService = parsed.service || "";
-                        }
-                        // Discard if response is stamped with a different service
-                        if (respService && expectedService && respService !== expectedService) {
-                            console.warn("Tray menu service mismatch: expected", expectedService, "got", respService);
-                            return;
-                        }
-                        cb(items, expectedReqId);
-                    } catch (e) {
-                        console.warn("fetchTrayMenu error:", e, this.text);
-                        cb([], expectedReqId);
-                    }
+        Process {
+            id: trayMenuReqProc
+
+            property var token: null
+            property string channel: ""
+
+            stdout: StdioCollector {
+                onStreamFinished: TrayMenuFetch.complete(root._trayMenuTracker, trayMenuReqProc.token, this.text)
+            }
+            stderr: StdioCollector {
+                onStreamFinished: {
+                    if (this.text.trim()) console.warn("[WindowService] tray menu stderr:", this.text.trim());
                 }
             }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (this.text.trim()) console.warn("[WindowService] trayMenuProc stderr:", this.text.trim());
+            onExited: (exitCode, exitStatus) => {
+                TrayMenuFetch.fail(root._trayMenuTracker, trayMenuReqProc.token);
+                if (root._trayMenuProcs[trayMenuReqProc.channel] === trayMenuReqProc)
+                    delete root._trayMenuProcs[trayMenuReqProc.channel];
+                trayMenuReqProc.destroy();
             }
         }
     }
@@ -404,31 +387,28 @@ Singleton {
         id: refreshTrayProc
     }
 
-    function fetchTrayMenu(service, menuPath, callback) {
+    function fetchTrayMenu(service, menuPath, callback, channel) {
+        const ch = channel || "contextMenu";
         if (!service || !menuPath) {
             if (callback) callback([]);
             return;
         }
-
-        // 1. Immediately invalidate any pending callback BEFORE terminating the old process
-        root._trayMenuCallback = null;
-        if (trayMenuProc.running) {
-            trayMenuProc.running = false;
+        // Supersedes the channel's pending fetch: its callback settles with
+        // [] inside begin(), and its process is destroyed below so a late
+        // collector finish can never touch this request's callback.
+        const token = TrayMenuFetch.begin(root._trayMenuTracker, ch, service, callback || null);
+        const old = root._trayMenuProcs[ch];
+        if (old) {
+            delete root._trayMenuProcs[ch];
+            old.running = false;
+            old.destroy();
         }
-
-        // 2. Increment request ID token and track target service
-        const currentReqId = ++root._trayMenuReqId;
-        root._trayMenuReqService = service;
-
-        // 3. Register callback guarded by request ID
-        root._trayMenuCallback = (items, respReqId) => {
-            if (respReqId === undefined || respReqId === root._trayMenuReqId) {
-                if (callback) callback(items);
-            }
-        };
-
-        trayMenuProc.command = [root.daemonBin, "tray", "menu", service, menuPath];
-        trayMenuProc.running = true;
+        const proc = trayMenuRequestComp.createObject(root);
+        proc.token = token;
+        proc.channel = ch;
+        root._trayMenuProcs[ch] = proc;
+        proc.command = [root.daemonBin, "tray", "menu", service, menuPath];
+        proc.running = true;
     }
 
     property var activeTrayItem: null
@@ -461,7 +441,7 @@ Singleton {
                     root.activeTrayMenuItems = items;
                     root.activeTrayLoading = false;
                 }
-            });
+            }, "drawer");
         } else {
             root.activeTrayLoading = false;
             root.activeTrayMenuItems = [];

@@ -1257,7 +1257,7 @@ ShellRoot {
         WindowPort.activateTrayImpl = function (service, path, x, y) { WindowService.activateTray(service, path, x, y); };
         WindowPort.contextMenuTrayImpl = function (service, path, x, y) { WindowService.contextMenuTray(service, path, x, y); };
         WindowPort.loadTrayMenuImpl = function (item) { WindowService.loadTrayMenu(item); };
-        WindowPort.fetchTrayMenuImpl = function (service, menuPath, cb) { WindowService.fetchTrayMenu(service, menuPath, cb); };
+        WindowPort.fetchTrayMenuImpl = function (service, menuPath, cb, channel) { WindowService.fetchTrayMenu(service, menuPath, cb, channel); };
         WindowPort.triggerTrayMenuItemImpl = function (service, menuPath, itemId, label, trayItem) { WindowService.triggerTrayMenuItem(service, menuPath, itemId, label, trayItem); };
         WindowPort.loadAppPreviewImpl = function (app) { WindowService.loadAppPreview(app); };
         WindowPort.launchTerminalImpl = function (cmd) { WindowService.launchTerminal(cmd); };

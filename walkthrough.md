@@ -1,4 +1,21 @@
 
+# Astral Plasma — Tray Menus Open Empty: One Shared Process Ate The Callback
+
+> [!NOTE]
+> **Issue**: right-clicking a system-tray icon (Cachy-Update in the report) opened the menu card with only the app header — no menu items. The daemon path was healthy the whole time: `astral-plasma tray menu <service> /MenuBar` returns the full menu (250 updates, Packages/AUR/Flatpak submenus, Run/Check/Exit).
+
+> **Root cause**: `WindowService.fetchTrayMenu` ran every fetch through ONE shared `Process` with ONE callback slot, reading the *current* request's id/service at collector-finish time. Hover sweeps and right-clicks start overlapping fetches; starting the next fetch killed the previous process, whose late collector finish then consumed the new callback — hitting the service-mismatch guard (`expected :1.68 got org.kde.StatusNotifierItem-5901-1`, seen in the live log) and dropping the response with the callback already nulled. Reproduced deterministically by simulating the exact shared-process interleaving: the current request's callback never fires.
+
+> **Second root cause (the one that kept the card empty)**: the hover popout's root layer declared `layerA.items` as a binding to `WindowPort.activeTrayMenuItems`, but `traySection.resetToRoot()` — fired by `onActiveTrayItemChanged` on every icon switch — **assigned** to it, destroying the binding for the rest of the session. Only the `onActiveTrayMenuItemsChanged` handler could update the layer afterwards, and it read the `WindowPort` mirror, which still held the just-cleared array when it ran. Live state proved it: `portItems=12 current=12 layerA=0` (header rendered, no rows). The first icon of a sweep rendered; every icon after showed a header-only card.
+
+> **Fix**: one reusable correlation for latest-wins daemon fetches, and one owner for the root layer's data. New pure-JS `TrayMenuFetch.js` tracker: one token per request keyed by consumer channel (`drawer` hover popout vs `contextMenu` card — they no longer supersede each other); `begin` settles a superseded callback once with `[]`; `complete`/`fail` settle the current token exactly once (malformed output, service mismatch, or process death all resolve `[]` — no consumer can hang). `WindowService` now creates one short-lived `Process` per fetch (`createObject`), so each collector only ever sees its own run; the shared `trayMenuProc` and root-state reads are gone. `WindowPort.fetchTrayMenu`/`shell.qml` forward an optional channel. In the popout, `restoreRootBinding()` is the single owner of `layerA.items` (`Qt.binding` to the live model) and is called from `resetToRoot()` and from `popSubmenu()` when returning to root; the stale-mirror handler is deleted.
+
+> **Tests** (TDD, red first): `tests/tst_tray_menu_fetch.qml` drives the tracker in production interleavings — kill-restart race, cross-channel independence, mismatch/parse/death resolution, double-completion — plus a source contract against regressing to a shared tray process. `tests/tst_tray_popout_root_binding.qml` pins the binding invariant (an assigning reset kills the binding; the popout must restore via `Qt.binding`, never snapshot). Full `make test` green (180 QML suites inc. all tray suites).
+
+> **Verified live** (`spectacle` on the running shell, before and after, same switch sequence): daemon ground truth via CLI (full Cachy-Update menu); the old code reproduced the reported card exactly — header only, `layerA=0` with `portItems=12` (`/tmp/opencode/tray-switch-before.png`) — and the fixed code renders all 12 rows after the identical Dropbox→Cachy switch (`/tmp/opencode/tray-switch-after.png`), confirmed again on the clean build with the instrumentation removed (`/tmp/opencode/tray-final.png`).
+
+---
+
 # Astral Plasma — The Models Server And Voice Dictation Leave The Shell
 
 > [!NOTE]

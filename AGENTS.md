@@ -53,8 +53,10 @@ The design language is adapted from upstream [caelestia-dots/shell](https://gith
 > **CRITICAL MANDATORY RULE: For each modification, you must make sure no regression, so TDD is mandatory.**
 > Fixing one issue or adding a feature must NEVER break another existing feature. Every bug fix, refactor, or modification MUST follow strict TDD discipline:
 >
-> 1. **No Monkey Patching - Root Cause First**:
->    - You must NEVER monkey patch an issue (e.g. hardcoding string checks for specific modes, adding arbitrary pixel offsets, or applying superficial band-aids).
+> 1. **No Monkey Patching — Reusability & Single Source of Truth First**:
+>    - You must NEVER monkey patch an issue (e.g. hardcoding string checks for specific modes, adding arbitrary pixel offsets, stacking prompt/negative band-aids onto a broken branch, or applying superficial patches).
+>    - **Always think about reusability first**: before touching a failing or regressed flow, audit whether another flow in the codebase already solves the same problem cleanly. If so, extract and unify both onto **one reusable canonical abstraction** instead of letting duplicated pipelines drift and regress.
+>    - **Prove before refactoring**: validate the reusable pattern on real inputs and inspect live evidence before committing to the refactor, then lock the shared invariants with regression tests.
 >    - Always investigate deeply to find the true root cause, understand the design architecture (including references like `caelestia-dots/shell`), and implement a clean, proper, and permanent solution.
 > 2. **Zero Regressions Guarantee**:
 >    - Never consider any task complete without running `make test` and ensuring 100% pass rate across all suites.
@@ -115,13 +117,19 @@ The design language is adapted from upstream [caelestia-dots/shell](https://gith
 
 ---
 
-## 4c. Mandatory Rule: Never Claim A Fix Without Proof
+## 4c. Mandatory Rule: Without Proofs & Without Comparison, Never Claim Work Is Done Correctly
 
 > [!CAUTION]
+> **WITHOUT PROOFS AND WITHOUT DIRECT COMPARISON, DO NOT CLAIM WORK IS DONE CORRECTLY.**
 > **"Fixed" is a claim about the running system, not about the diff.** A passing suite, a
 > compiled binary, a clean `git status` or a plausible root-cause story are **not** proof that
 > the user's problem is gone. State a fix only after observing the new behaviour on the live
-> desktop, and say plainly what was *not* verified.
+> desktop AND directly comparing it side-by-side against the ground-truth reference / prior
+> baseline, and say plainly what was *not* verified.
+>
+> - **Never stop when you can already spot a difference or regression.** If the side-by-side
+>   comparison still shows drift (wrong face, missing/extra marks, degraded layout, wrong state),
+>   keep diagnosing and fixing — do NOT declare it fixed or ask to move on.
 >
 > ### What counts as proof
 > 1. **Live observation of the reported symptom, before and after.** Reproduce the failure

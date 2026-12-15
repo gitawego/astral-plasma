@@ -1476,11 +1476,19 @@ Item {
                 readonly property var currentTrayItems: (traySubmenuStack && traySubmenuStack.length > 0) ? (traySubmenuStack[traySubmenuStack.length - 1].items || []) : (WindowPort.activeTrayMenuItems || [])
                 readonly property string currentSubmenuTitle: (traySubmenuStack && traySubmenuStack.length > 0) ? (traySubmenuStack[traySubmenuStack.length - 1].title || "") : ""
 
+                function restoreRootBinding() {
+                    // One owner for the root layer's data. An assignment here
+                    // would replace this binding for good: the popout then
+                    // rendered whatever array was current at that instant and
+                    // opened with a header and no rows.
+                    layerA.items = Qt.binding(function() { return WindowPort.activeTrayMenuItems || []; });
+                }
+
                 function resetToRoot() {
                     traySubmenuStack = [];
                     activeLayer = 0;
                     isTransitioning = false;
-                    layerA.items = WindowPort.activeTrayLoading ? [] : (WindowPort.activeTrayMenuItems || []);
+                    restoreRootBinding();
                     layerA.resetScroll();
                     layerA.x = 0;
                     layerA.opacity = 1.0;
@@ -1527,12 +1535,18 @@ Item {
                     stack.pop();
                     traySubmenuStack = stack;
 
+                    const backToRoot = stack.length === 0;
                     const parentItems = (stack.length > 0) ? stack[stack.length - 1].items : (WindowPort.activeTrayMenuItems || []);
                     const targetLayer = (activeLayer === 0) ? 1 : 0;
                     const outgoing = (activeLayer === 0) ? layerA : layerB;
                     const incoming = (activeLayer === 0) ? layerB : layerA;
 
-                    incoming.items = parentItems;
+                    // Returning to root means handing the layer back to the
+                    // live model; only a submenu page gets a snapshot.
+                    if (backToRoot)
+                        restoreRootBinding();
+                    else
+                        incoming.items = parentItems;
                     incoming.resetScroll();
                     incoming.x = -35;
                     incoming.opacity = 0.0;
@@ -1580,19 +1594,10 @@ Item {
                     function onActiveTrayItemChanged() {
                         traySection.resetToRoot();
                     }
-                    function onActiveTrayMenuItemsChanged() {
-                        if (traySection.traySubmenuStack.length === 0 && !traySection.isTransitioning) {
-                            if (traySection.activeLayer === 0) {
-                                if (typeof layerA !== "undefined" && layerA) {
-                                    layerA.items = WindowPort.activeTrayMenuItems || [];
-                                }
-                            } else {
-                                if (typeof layerB !== "undefined" && layerB) {
-                                    layerB.items = WindowPort.activeTrayMenuItems || [];
-                                }
-                            }
-                        }
-                    }
+                    // No items handler: the root layer is bound to the live
+                    // model, so it follows every push by itself. An imperative
+                    // copy here is what once read a stale mirror and left the
+                    // popout with a header and no rows.
                 }
 
                 ParallelAnimation {
