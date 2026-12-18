@@ -139,7 +139,18 @@ pub fn lint_dir(root: &Path) -> DynResult<Vec<String>> {
                     .split(|c: char| c == '"' || c.is_whitespace())
                     .next()
                     .unwrap_or("");
-                if target.contains("Astral.Kernel") {
+                // Trust tier decides kernel access (spec §6.2): official embedded
+                // apps may import the design module (`Astral.Kernel 1.0`) and the
+                // host module their injected ports live in (`Astral.Kernel.Host`);
+                // community apps are AppKit-only and never see kernel internals.
+                // This must agree with scripts/check_app_boundaries.py, which is
+                // why both read the manifest's trust tier rather than hardcoding
+                // the rule.
+                let official = manifest
+                    .as_ref()
+                    .map(|manifest| manifest.is_official())
+                    .unwrap_or(false);
+                if target.contains("Astral.Kernel") && !official {
                     problems.push(format!(
                         "{relative}:{}: imports Astral.Kernel (private) - use Astral.AppKit",
                         number + 1
@@ -151,15 +162,6 @@ pub fn lint_dir(root: &Path) -> DynResult<Vec<String>> {
                         number + 1
                     ));
                 }
-                // Kernel *services* are a trust question, not a style question: an official
-                // embedded app is trusted with the kernel's ports (that is how a session
-                // surface reads windows), a community app is not. This must agree with
-                // scripts/check_app_boundaries.py, which is why both read the manifest's
-                // trust tier rather than hardcoding the rule.
-                let official = manifest
-                    .as_ref()
-                    .map(|manifest| manifest.is_official())
-                    .unwrap_or(false);
                 if target.contains("Kernel/services") && !official {
                     problems.push(format!(
                         "{relative}:{}: a non-official app may not import {target} (Astral.AppKit only)",
@@ -583,6 +585,48 @@ mod tests {
                 if expected { "refused" } else { "allowed" }
             );
         }
+    }
+
+    #[test]
+    fn official_embedded_apps_may_import_kernel_modules() {
+        // Spec §6.2: official embedded apps may import the kernel's design and
+        // host modules; community apps remain AppKit-only. The app matrix lints
+        // the bundled official apps with this same function.
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("dashboard");
+        create_app("org.astralplasma.fixture", Template::Surface, &target).unwrap();
+        let manifest = std::fs::read_to_string(target.join("manifest.json"))
+            .unwrap()
+            .replace("\"trust\": \"community\"", "\"trust\": \"official\"");
+        std::fs::write(target.join("manifest.json"), manifest).unwrap();
+        std::fs::write(
+            target.join("embedded.qml"),
+            "import QtQuick\nimport Astral.Kernel 1.0\nimport Astral.Kernel.Host 1.0\nItem { }\n",
+        )
+        .unwrap();
+
+        let problems = lint_dir(&target).unwrap();
+        assert!(
+            !problems.iter().any(|p| p.contains("Astral.Kernel")),
+            "official embedded apps may import Astral.Kernel and Astral.Kernel.Host: {problems:?}"
+        );
+
+        // The same imports stay refused for a community app.
+        let community_dir = tempfile::tempdir().unwrap();
+        let community = community_dir.path().join("community");
+        create_app("io.github.alice.clock", Template::Surface, &community).unwrap();
+        std::fs::write(
+            community.join("embedded.qml"),
+            "import QtQuick\nimport Astral.Kernel 1.0\nItem { }\n",
+        )
+        .unwrap();
+        let community_problems = lint_dir(&community).unwrap();
+        assert!(
+            community_problems
+                .iter()
+                .any(|p| p.contains("Astral.Kernel")),
+            "community apps remain AppKit-only: {community_problems:?}"
+        );
     }
 
     #[test]
