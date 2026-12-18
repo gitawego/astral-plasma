@@ -109,105 +109,137 @@ Singleton {
     /// own directory, because that silently breaks the day the directory moves.
     readonly property string daemonBin: Paths.daemonBin
 
+    function applyMetricsPayload(d) {
+        if (!d) return;
+        try {
+
+            if (d.uptime) root.uptime = d.uptime;
+            if (d.ram !== undefined) root.ramUsage = d.ram;
+
+            // CPU
+            if (d.cpu) {
+                if (d.cpu.usage !== undefined) {
+                    root.cpuUsage = d.cpu.usage;
+                    root.cpuHistory = root.pushHistory(root.cpuHistory, d.cpu.usage);
+                }
+                if (d.cpu.temperature !== undefined) root.cpuTemp = d.cpu.temperature;
+                if (d.cpu.frequency_ghz !== undefined) root.cpuFreqGhz = d.cpu.frequency_ghz;
+                if (d.cpu.model) root.cpuModel = d.cpu.model;
+                if (d.cpu.processes !== undefined) root.cpuProcesses = d.cpu.processes;
+                if (d.cpu.threads !== undefined) root.cpuThreads = d.cpu.threads;
+                if (d.cpu.load_1m !== undefined) root.cpuLoad1m = d.cpu.load_1m;
+            }
+
+            // Memory
+            if (d.memory) {
+                if (d.memory.usage !== undefined) {
+                    root.ramUsage = d.memory.usage;
+                    root.ramHistory = root.pushHistory(root.ramHistory, d.memory.usage);
+                }
+                if (d.memory.total_bytes !== undefined) root.ramTotalBytes = d.memory.total_bytes;
+                if (d.memory.used_bytes !== undefined) root.ramUsedBytes = d.memory.used_bytes;
+                if (d.memory.available_bytes !== undefined) root.ramAvailableBytes = d.memory.available_bytes;
+                if (d.memory.cached_bytes !== undefined) root.ramCachedBytes = d.memory.cached_bytes;
+                if (d.memory.swap_usage !== undefined) root.swapUsage = d.memory.swap_usage;
+                if (d.memory.swap_total_bytes !== undefined) root.swapTotalBytes = d.memory.swap_total_bytes;
+                if (d.memory.swap_used_bytes !== undefined) root.swapUsedBytes = d.memory.swap_used_bytes;
+            }
+
+            // Disk
+            if (d.disk) {
+                if (d.disk.usage !== undefined) root.diskUsage = d.disk.usage;
+                if (d.disk.total_bytes !== undefined) root.diskTotalBytes = d.disk.total_bytes;
+                if (d.disk.used_bytes !== undefined) root.diskUsedBytes = d.disk.used_bytes;
+                if (d.disk.available_bytes !== undefined) root.diskAvailableBytes = d.disk.available_bytes;
+            }
+
+            // GPU(s)
+            if (d.gpus && Array.isArray(d.gpus) && d.gpus.length > 0) {
+                root.gpus = d.gpus;
+                const newHistories = Object.assign({}, root.gpuHistories);
+                for (let i = 0; i < d.gpus.length; ++i) {
+                    const g = d.gpus[i];
+                    const key = "gpu_" + i;
+                    const prevHist = newHistories[key] || [];
+                    newHistories[key] = root.pushHistory(prevHist, (g && g.usage !== undefined) ? g.usage : 0.0);
+                }
+                root.gpuHistories = newHistories;
+
+                if (root.selectedGpuIndex >= d.gpus.length) {
+                    root.selectedGpuIndex = 0;
+                }
+                const curGpu = d.gpus[root.selectedGpuIndex];
+                if (curGpu) {
+                    root.gpuUsage = curGpu.usage !== undefined ? curGpu.usage : 0.0;
+                    root.gpuTemp = curGpu.temperature !== undefined ? curGpu.temperature : 0.0;
+                    root.gpuModel = curGpu.model || "Graphics";
+                    root.gpuMemoryUsedBytes = curGpu.memory_used_bytes || 0;
+                    root.gpuMemoryTotalBytes = curGpu.memory_total_bytes || 0;
+                    root.gpuClockGhz = curGpu.clock_ghz || 0.0;
+                }
+                root.gpuHistory = root.getGpuHistory(root.selectedGpuIndex);
+            } else if (d.gpu) {
+                root.gpus = [d.gpu];
+                if (d.gpu.usage !== undefined) {
+                    root.gpuUsage = d.gpu.usage;
+                    root.gpuHistory = root.pushHistory(root.gpuHistory, d.gpu.usage);
+                }
+                if (d.gpu.temperature !== undefined) root.gpuTemp = d.gpu.temperature;
+                if (d.gpu.model) root.gpuModel = d.gpu.model;
+                if (d.gpu.memory_used_bytes !== undefined) root.gpuMemoryUsedBytes = d.gpu.memory_used_bytes;
+                if (d.gpu.memory_total_bytes !== undefined) root.gpuMemoryTotalBytes = d.gpu.memory_total_bytes;
+                if (d.gpu.clock_ghz !== undefined) root.gpuClockGhz = d.gpu.clock_ghz;
+            }
+
+            // Battery
+            if (d.battery) {
+                if (d.battery.percentage !== undefined) {
+                    root.batteryPercentage = d.battery.percentage;
+                    root.batteryHistory = root.pushHistory(root.batteryHistory, d.battery.percentage / 100.0);
+                }
+                if (d.battery.is_charging !== undefined) root.batteryCharging = d.battery.is_charging;
+                if (d.battery.power_watts !== undefined) root.batteryWatts = d.battery.power_watts;
+                if (d.battery.voltage_volts !== undefined) root.batteryVoltage = d.battery.voltage_volts;
+                if (d.battery.health_percent !== undefined) root.batteryHealth = d.battery.health_percent;
+                if (d.battery.profile) root.powerProfile = d.battery.profile;
+                if (d.battery.state) root.batteryState = d.battery.state;
+            }
+        } catch (e) {}
+    }
+
+    // One persistent sampler while monitoring is active: the old design forked
+    // `astral-plasma metrics` on every 1s tick (0.10–0.14 CPU-s per spawn). This
+    // process streams one JSON line per interval and stops when the dashboard
+    // tab closes.
     Process {
         id: sysInfoProc
-        command: [root.daemonBin, "metrics"]
-        stdout: StdioCollector {
-            onStreamFinished: {
+        command: [root.daemonBin, "metrics", "watch", "--interval-ms", String(root.monitoringIntervalMs)]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (raw) => {
+                const text = raw.trim();
+                if (!text) return;
                 try {
-                    const d = JSON.parse(this.text.trim());
-                    if (d.uptime) root.uptime = d.uptime;
-                    if (d.ram !== undefined) root.ramUsage = d.ram;
-
-                    // CPU
-                    if (d.cpu) {
-                        if (d.cpu.usage !== undefined) {
-                            root.cpuUsage = d.cpu.usage;
-                            root.cpuHistory = root.pushHistory(root.cpuHistory, d.cpu.usage);
-                        }
-                        if (d.cpu.temperature !== undefined) root.cpuTemp = d.cpu.temperature;
-                        if (d.cpu.frequency_ghz !== undefined) root.cpuFreqGhz = d.cpu.frequency_ghz;
-                        if (d.cpu.model) root.cpuModel = d.cpu.model;
-                        if (d.cpu.processes !== undefined) root.cpuProcesses = d.cpu.processes;
-                        if (d.cpu.threads !== undefined) root.cpuThreads = d.cpu.threads;
-                        if (d.cpu.load_1m !== undefined) root.cpuLoad1m = d.cpu.load_1m;
-                    }
-
-                    // Memory
-                    if (d.memory) {
-                        if (d.memory.usage !== undefined) {
-                            root.ramUsage = d.memory.usage;
-                            root.ramHistory = root.pushHistory(root.ramHistory, d.memory.usage);
-                        }
-                        if (d.memory.total_bytes !== undefined) root.ramTotalBytes = d.memory.total_bytes;
-                        if (d.memory.used_bytes !== undefined) root.ramUsedBytes = d.memory.used_bytes;
-                        if (d.memory.available_bytes !== undefined) root.ramAvailableBytes = d.memory.available_bytes;
-                        if (d.memory.cached_bytes !== undefined) root.ramCachedBytes = d.memory.cached_bytes;
-                        if (d.memory.swap_usage !== undefined) root.swapUsage = d.memory.swap_usage;
-                        if (d.memory.swap_total_bytes !== undefined) root.swapTotalBytes = d.memory.swap_total_bytes;
-                        if (d.memory.swap_used_bytes !== undefined) root.swapUsedBytes = d.memory.swap_used_bytes;
-                    }
-
-                    // Disk
-                    if (d.disk) {
-                        if (d.disk.usage !== undefined) root.diskUsage = d.disk.usage;
-                        if (d.disk.total_bytes !== undefined) root.diskTotalBytes = d.disk.total_bytes;
-                        if (d.disk.used_bytes !== undefined) root.diskUsedBytes = d.disk.used_bytes;
-                        if (d.disk.available_bytes !== undefined) root.diskAvailableBytes = d.disk.available_bytes;
-                    }
-
-                    // GPU(s)
-                    if (d.gpus && Array.isArray(d.gpus) && d.gpus.length > 0) {
-                        root.gpus = d.gpus;
-                        const newHistories = Object.assign({}, root.gpuHistories);
-                        for (let i = 0; i < d.gpus.length; ++i) {
-                            const g = d.gpus[i];
-                            const key = "gpu_" + i;
-                            const prevHist = newHistories[key] || [];
-                            newHistories[key] = root.pushHistory(prevHist, (g && g.usage !== undefined) ? g.usage : 0.0);
-                        }
-                        root.gpuHistories = newHistories;
-
-                        if (root.selectedGpuIndex >= d.gpus.length) {
-                            root.selectedGpuIndex = 0;
-                        }
-                        const curGpu = d.gpus[root.selectedGpuIndex];
-                        if (curGpu) {
-                            root.gpuUsage = curGpu.usage !== undefined ? curGpu.usage : 0.0;
-                            root.gpuTemp = curGpu.temperature !== undefined ? curGpu.temperature : 0.0;
-                            root.gpuModel = curGpu.model || "Graphics";
-                            root.gpuMemoryUsedBytes = curGpu.memory_used_bytes || 0;
-                            root.gpuMemoryTotalBytes = curGpu.memory_total_bytes || 0;
-                            root.gpuClockGhz = curGpu.clock_ghz || 0.0;
-                        }
-                        root.gpuHistory = root.getGpuHistory(root.selectedGpuIndex);
-                    } else if (d.gpu) {
-                        root.gpus = [d.gpu];
-                        if (d.gpu.usage !== undefined) {
-                            root.gpuUsage = d.gpu.usage;
-                            root.gpuHistory = root.pushHistory(root.gpuHistory, d.gpu.usage);
-                        }
-                        if (d.gpu.temperature !== undefined) root.gpuTemp = d.gpu.temperature;
-                        if (d.gpu.model) root.gpuModel = d.gpu.model;
-                        if (d.gpu.memory_used_bytes !== undefined) root.gpuMemoryUsedBytes = d.gpu.memory_used_bytes;
-                        if (d.gpu.memory_total_bytes !== undefined) root.gpuMemoryTotalBytes = d.gpu.memory_total_bytes;
-                        if (d.gpu.clock_ghz !== undefined) root.gpuClockGhz = d.gpu.clock_ghz;
-                    }
-
-                    // Battery
-                    if (d.battery) {
-                        if (d.battery.percentage !== undefined) {
-                            root.batteryPercentage = d.battery.percentage;
-                            root.batteryHistory = root.pushHistory(root.batteryHistory, d.battery.percentage / 100.0);
-                        }
-                        if (d.battery.is_charging !== undefined) root.batteryCharging = d.battery.is_charging;
-                        if (d.battery.power_watts !== undefined) root.batteryWatts = d.battery.power_watts;
-                        if (d.battery.voltage_volts !== undefined) root.batteryVoltage = d.battery.voltage_volts;
-                        if (d.battery.health_percent !== undefined) root.batteryHealth = d.battery.health_percent;
-                        if (d.battery.profile) root.powerProfile = d.battery.profile;
-                        if (d.battery.state) root.batteryState = d.battery.state;
-                    }
+                    root.applyMetricsPayload(JSON.parse(text));
                 } catch (e) {}
+            }
+        }
+        onExited: {
+            if (root.isMonitoringActive) {
+                streamRestartTimer.interval = 2000;
+                streamRestartTimer.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: streamRestartTimer
+        interval: 50
+        repeat: false
+        onTriggered: {
+            if (root.isMonitoringActive && !sysInfoProc.running) {
+                sysInfoProc.command = [root.daemonBin, "metrics", "watch", "--interval-ms", String(root.monitoringIntervalMs)];
+                sysInfoProc.running = true;
             }
         }
     }
@@ -247,6 +279,10 @@ Singleton {
 
     property bool isMonitoringActive: false
     property double lastFetchTime: 0
+    // One cadence while any client needs telemetry. In-process sampling costs
+    // ~2% of one core at 1 Hz now that GPU fdinfo scanning is filtered to DRM
+    // fds; keeping a single stream avoids stop/start races on tab switches.
+    readonly property int monitoringIntervalMs: 1000
 
     // Anti-thrashing exit grace timer: waits 400ms before tearing down monitoring
     // when switching tabs or moving mouse across drawer boundary
@@ -255,50 +291,36 @@ Singleton {
         interval: 400
         repeat: false
         onTriggered: {
-            if (!root.rawMonitoringTarget) {
-                root.isMonitoringActive = false;
-                if (sysInfoProc.running) {
-                    sysInfoProc.running = false;
-                }
-            }
+            if (!root.rawMonitoringTarget) root.stopMonitoringStream();
         }
     }
 
+    function startMonitoringStream() {
+        deactivationGraceTimer.stop();
+        root.isMonitoringActive = true;
+        root.lastFetchTime = Date.now();
+        if (sysInfoProc.running) return;
+        sysInfoProc.command = [root.daemonBin, "metrics", "watch", "--interval-ms", String(root.monitoringIntervalMs)];
+        sysInfoProc.running = true;
+    }
+
+    function stopMonitoringStream() {
+        streamRestartTimer.stop();
+        root.isMonitoringActive = false;
+        if (sysInfoProc.running) sysInfoProc.running = false;
+    }
+
+    // Kept for the lifecycle contract/tests: requesting telemetry starts the
+    // long-lived stream instead of launching a one-shot fetch.
     function requestImmediateFetch() {
-        const now = Date.now();
-        // Strict 1000ms rate limit and single in-flight process lock
-        if (now - root.lastFetchTime >= 1000 && !sysInfoProc.running) {
-            root.lastFetchTime = now;
-            sysInfoProc.running = true;
-        }
+        root.startMonitoringStream();
     }
 
     onRawMonitoringTargetChanged: {
         if (rawMonitoringTarget) {
-            deactivationGraceTimer.stop();
-            root.isMonitoringActive = true;
-            root.requestImmediateFetch();
+            root.startMonitoringStream();
         } else {
             deactivationGraceTimer.restart();
-        }
-    }
-
-    // 1-second cadence timer: active ONLY while isMonitoringActive is true
-    Timer {
-        id: monitoringTimer
-        // The Performance tab needs a 1 s live graph; the dashboard summary does
-        // not. A 1 s `metrics` subprocess + JSON parse on the GUI thread was the
-        // measured ~1 s 140% spike while the dashboard was open (the telemetry
-        // card is a monitoring client). Keep 1 s for Performance, 5 s elsewhere.
-        interval: root.isPerfTabVisibleInConfig ? 1000 : 5000
-        running: root.isMonitoringActive
-        repeat: true
-        triggeredOnStart: false
-        onTriggered: {
-            if (root.isMonitoringActive && !sysInfoProc.running) {
-                root.lastFetchTime = Date.now();
-                sysInfoProc.running = true;
-            }
         }
     }
 
@@ -310,11 +332,8 @@ Singleton {
         root.gpuHistory = initArray.slice();
         root.batteryHistory = initArray.slice();
 
-        // Boot state: only start if monitoring is already explicitly requested
-        if (root.isMonitoringActive && !sysInfoProc.running) {
-            root.lastFetchTime = Date.now();
-            sysInfoProc.running = true;
-        }
+        // Monitoring starts only on explicit demand; never at boot.
+        if (root.isMonitoringActive && !sysInfoProc.running) root.startMonitoringStream();
     }
 
     Process {

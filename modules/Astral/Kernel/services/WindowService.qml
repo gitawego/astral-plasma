@@ -611,7 +611,13 @@ Singleton {
 
     PreviewCycle {
         id: overviewCycle
-        interval: 120
+        // Capture one window per second, not ~8 per second: each preview spawns
+        // the daemon, asks KWin ScreenShot2, encodes a PNG and re-reads it in
+        // Quickshell. At 120 ms pacing a 6-window overview measured ~360
+        // captures/min and >20% child CPU; 1000 ms cuts that by ~8x while still
+        // freshening every window in the rotation.
+        interval: 1000
+        firstPassInterval: 1000
         runner: key => {
             overviewCaptureProc.requestedWinKey = key;
             overviewCaptureProc.command = [root.daemonBin, "preview", key, "" + root.overviewThumbWidth];

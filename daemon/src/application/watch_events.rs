@@ -10,15 +10,17 @@ use crate::domain::model::{
     WindowsListPayload,
 };
 use crate::domain::ports::{DynResult, TrayPort, WindowManagerPort};
+use crate::infrastructure::media::WinePlayerRegistry;
+use futures_util::StreamExt;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::sync::Mutex;
 use zbus::connection::Builder;
 
@@ -28,6 +30,29 @@ pub fn emit_stdout_line(line: &str) {
 }
 
 const KWIN_SCRIPT_NAME: &str = branding::KWIN_SCRIPT_WATCHER;
+
+/// Does this resolved window belong to a Wine media player?
+///
+/// KWin's pushed list carries raw `resourceClass` (`cloudmusic.exe`), but the
+/// `Window` model stores the *resolved* identity: for the live NetEase window
+/// that is `app_id/desktop_file/app_name = "网易云音乐"`, with the Wine icon
+/// path in `icon_name`. Checking only `.exe` on the resolved fields missed it
+/// and the lazily-attached MPRIS bridge never appeared. Match the shared
+/// player registry against every identity field (plus the `.exe` marker) so
+/// detection does not depend on one locale's display name.
+pub fn window_is_wine_media(window: &Window) -> bool {
+    let registry = WinePlayerRegistry::new();
+    let fields = [
+        &window.app_id,
+        &window.desktop_file,
+        &window.icon_name,
+        &window.app_name,
+    ];
+    fields.iter().any(|field| {
+        crate::infrastructure::x11_input::is_wine_class(field)
+            || registry.is_wine_media_window(field, "")
+    })
+}
 
 /// Identifier tokens inside the KWin JavaScript. Rust values cannot be
 /// interpolated into a raw JS literal without escaping every brace, so the
@@ -499,33 +524,11 @@ impl WatcherService {
             }
         }
     }
-
-    /// Push the tray again, but only when an icon actually appeared or left.
-    ///
-    /// The registration list is one bus read; the per-item query behind
-    /// [`WatcherService::refresh_tray`] spawns a process per item and decodes
-    /// icons, so it only runs when the set changed.
-    pub async fn refresh_tray_if_registrations_changed(&self) {
-        let tray_port = Arc::clone(&self.tray);
-        let Ok(live) = blocking(move || tray_port.registered_item_keys()).await else {
-            return;
-        };
-        {
-            let st = self.state.lock().await;
-            if !tray_registrations_changed(&st.tray_registered_keys, &live) {
-                return;
-            }
-        }
-        self.refresh_tray().await;
-    }
 }
 
-/// How often the watcher checks whether the tray registrations changed.
-///
-/// The shell renders what this daemon pushed, so a new icon has to show up
-/// without the user clicking anything; one cheap bus read every few seconds is
-/// the cost of never showing a stale tray.
-const TRAY_REGISTRATION_POLL: Duration = Duration::from_secs(3);
+/// How often the KWin watcher script is checked in-process (zbus method call,
+/// no subprocess) as a safety net for a compositor restart. Registration and
+/// tray changes are event-driven through D-Bus signals instead of polls.
 
 /// Sorted, de-duplicated identity of a set of tray registrations.
 ///
@@ -899,16 +902,21 @@ pub async fn run_event_daemon() -> DynResult<()> {
     let wine_mpris: WineMprisSlot = Arc::new(std::sync::RwLock::new(None));
     {
         let slot = Arc::clone(&wine_mpris);
-        let initial = initial_wins.clone();
+        let wine_state = Arc::clone(&state);
         tokio::spawn(async move {
-            // This task owns the slot for the whole session: the bridge - and the
-            // bus name it holds - must live as long as the daemon, so the shell
-            // always has the Wine player to show. A service that stops owning its
-            // name (a lost connection, a restart race) is replaced, and the media
-            // that is already playing is re-published onto the new one.
-            let mut interval = tokio::time::interval(Duration::from_secs(5));
+            // Attach only when a Wine window actually exists. Previously the
+            // bridge always owned `org.mpris.MediaPlayer2.cloudmusic`, so every
+            // MPRIS client (and the shell's own player arbitration) saw a
+            // phantom stopped/playing NetEase player all session long. Once
+            // attached it stays alive for the session so background Wine
+            // playback is not lost when its window closes.
+            let mut wait = Duration::ZERO;
+            let mut attach_failures = 0u32;
             loop {
-                interval.tick().await;
+                if !wait.is_zero() {
+                    tokio::time::sleep(wait).await;
+                }
+                wait = Duration::from_secs(5);
 
                 let healthy = match slot.read().ok().and_then(|guard| guard.clone()) {
                     Some(service) => service.is_name_owner().await,
@@ -918,10 +926,23 @@ pub async fn run_event_daemon() -> DynResult<()> {
                     continue;
                 }
 
+                let current_windows = {
+                    let st = wine_state.lock().await;
+                    if st.cached_windows.iter().any(window_is_wine_media) {
+                        st.cached_windows.clone()
+                    } else {
+                        Vec::new()
+                    }
+                };
+                if current_windows.is_empty() {
+                    continue;
+                }
+
                 match WineMprisService::new().await {
                     Ok(service) => {
+                        attach_failures = 0;
                         let service = Arc::new(service);
-                        for w in &initial {
+                        for w in &current_windows {
                             if let Some(media) = parse_wine_media(&w.title, &w.app_id)
                                 .or_else(|| parse_wine_media(&w.title, &w.icon_name))
                                 .or_else(|| parse_wine_media(&w.title, &w.app_name))
@@ -939,11 +960,23 @@ pub async fn run_event_daemon() -> DynResult<()> {
                             *guard = Some(service);
                         }
                     }
-                    Err(error) => eprintln!(
-                        "[{}] Wine MPRIS bridge reconnecting: {}",
-                        branding::APP_NAME,
-                        error
-                    ),
+                    Err(error) => {
+                        eprintln!(
+                            "[{}] Wine MPRIS bridge reconnecting: {}",
+                            branding::APP_NAME,
+                            error
+                        );
+                        // A shell reload races the outgoing watcher for the bus
+                        // name; retry quickly instead of leaving the music
+                        // player missing for another 5 seconds.
+                        attach_failures += 1;
+                        wait = if attach_failures <= 8 {
+                            Duration::from_millis(250)
+                        } else {
+                            attach_failures = 0;
+                            Duration::from_secs(5)
+                        };
+                    }
                 }
             }
         });
@@ -973,21 +1006,43 @@ pub async fn run_event_daemon() -> DynResult<()> {
         })
         .await?;
 
-    // The tray is a live list. The shell renders whatever was last pushed, so an
-    // application that registers its icon after this daemon started (Steam, a
-    // download manager, a game) stayed invisible in the dock until the user
-    // happened to click another tray item. Registrations are the cheap signal:
-    // poll them and re-query the items only when the set actually changed.
+    // The tray is a live list. StatusNotifierWatcher emits Registered/Unregistered
+    // signals; subscribe to them instead of polling registrations every 3s and
+    // re-querying every item every 5s. The shell's explicit `RefreshTray` IPC and
+    // Fcitx group changes still trigger a full refresh on demand.
     {
         let service = watcher_service.clone();
+        let conn = _conn.clone();
         tokio::spawn(async move {
-            let mut interval = tokio::time::interval(TRAY_REGISTRATION_POLL);
-            // The first tick is immediate; the startup push above already queried
-            // the tray and baselined its registrations.
-            interval.tick().await;
-            loop {
-                interval.tick().await;
-                service.refresh_tray_if_registrations_changed().await;
+            let Ok(mut signals) = zbus::MessageStream::for_match_rule(
+                "type='signal',interface='org.kde.StatusNotifierWatcher'",
+                &conn,
+                Some(64),
+            )
+            .await
+            else {
+                return;
+            };
+            while signals.next().await.is_some() {
+                service.refresh_tray().await;
+            }
+        });
+    }
+    {
+        let service = watcher_service.clone();
+        let conn = _conn.clone();
+        tokio::spawn(async move {
+            let Ok(mut signals) = zbus::MessageStream::for_match_rule(
+                "type='signal',interface='org.fcitx.Fcitx.Controller1'",
+                &conn,
+                Some(16),
+            )
+            .await
+            else {
+                return;
+            };
+            while signals.next().await.is_some() {
+                service.refresh_tray().await;
             }
         });
     }
@@ -1032,25 +1087,45 @@ pub async fn run_event_daemon() -> DynResult<()> {
             use crate::application::audio_streams::{another_app_owns_audio, audible_streams};
             use crate::application::wine_mpris::WINE_MPRIS_BUS_NAME;
 
-            let mut interval = tokio::time::interval(Duration::from_millis(2000));
-            loop {
-                interval.tick().await;
-                // The bridge may not be attached yet (see above); skip until it is.
+            // Event-driven sound-server arbitration: one persistent
+            // `pactl subscribe`; only a sink-input change triggers a query.
+            // The old 2s timer forked `pactl list sink-inputs` forever while
+            // music was playing, even when nothing else owned the sound.
+            let mut cmd = tokio::process::Command::new("pactl");
+            cmd.arg("subscribe")
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            // Do not leave an orphaned `pactl subscribe` behind if the watcher
+            // is terminated during a shell reload/restart.
+            unsafe {
+                cmd.pre_exec(|| {
+                    libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                    Ok(())
+                });
+            }
+            let mut child = match cmd.spawn() {
+                Ok(child) => child,
+                Err(_) => return,
+            };
+            let Some(stdout) = child.stdout.take() else {
+                let _ = child.kill().await;
+                return;
+            };
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if !(line.contains("on sink-input")
+                    || line.contains("on server")
+                    || line.contains("on sink "))
+                {
+                    continue;
+                }
                 let Some(mpris_audio) = slot.read().ok().and_then(|guard| guard.clone()) else {
                     continue;
                 };
-                // Only arbitrate when the Wine bridge currently claims to be playing;
-                // otherwise update_playback_status(false) is a no-op and spawning pactl is wasted.
                 if !mpris_audio.is_playing().await {
                     continue;
                 }
-                // The sound server decides who owns the audio. Asking the other
-                // MPRIS players (as this used to) let a browser session that
-                // merely claims Playing silence the bridge while the bridge was
-                // the one actually making sound.
                 let identity = mpris_audio.identity().await;
-                // `audible_streams` shells out to `pactl`; keep it off the
-                // runtime workers like every other blocking port call.
                 let streams = blocking(audible_streams).await;
                 if let Ok(streams) = streams {
                     if another_app_owns_audio(&streams, &identity, WINE_MPRIS_BUS_NAME) {
@@ -1058,6 +1133,7 @@ pub async fn run_event_daemon() -> DynResult<()> {
                     }
                 }
             }
+            let _ = child.kill().await;
         });
     }
 
@@ -1155,48 +1231,53 @@ pub async fn run_event_daemon() -> DynResult<()> {
             })
             .await;
 
-            // KWin Script Watchdog: if KWin restarts or script is unloaded, restore it
+            // KWin Script Watchdog: zbus method calls on the existing session
+            // connection; the old implementation forked two qdbus6 processes
+            // every 5 seconds even when the script was loaded.
+            let watchdog_conn = _conn.clone();
             tokio::spawn(async move {
-                let mut interval = tokio::time::interval(Duration::from_secs(5));
+                let mut interval = tokio::time::interval(Duration::from_secs(15));
+                interval.tick().await; // startup already loaded the script
                 loop {
                     interval.tick().await;
-                    let is_loaded = blocking(|| {
-                        Command::new("qdbus6")
-                            .args([
-                                "org.kde.KWin",
-                                "/Scripting",
-                                "org.kde.kwin.Scripting.isScriptLoaded",
-                                KWIN_SCRIPT_NAME,
-                            ])
-                            .output()
-                            .map(|out| String::from_utf8_lossy(&out.stdout).trim() == "true")
-                            .unwrap_or(false)
-                    })
-                    .await;
-
-                    if !is_loaded {
-                        blocking(|| {
-                            let script_file = branding::tmp_file("kwin_watcher.js");
-                            let _ = fs::write(&script_file, get_kwin_watcher_script());
-                            let _ = Command::new("qdbus6")
-                                .args([
-                                    "org.kde.KWin",
-                                    "/Scripting",
-                                    "org.kde.kwin.Scripting.loadScript",
-                                    &script_file.to_string_lossy(),
-                                    KWIN_SCRIPT_NAME,
-                                ])
-                                .output();
-                            let _ = Command::new("qdbus6")
-                                .args([
-                                    "org.kde.KWin",
-                                    "/Scripting",
-                                    "org.kde.kwin.Scripting.start",
-                                ])
-                                .output();
-                        })
-                        .await;
+                    let loaded = watchdog_conn
+                        .call_method(
+                            Some("org.kde.KWin"),
+                            "/Scripting",
+                            Some("org.kde.kwin.Scripting"),
+                            "isScriptLoaded",
+                            &(KWIN_SCRIPT_NAME,),
+                        )
+                        .await
+                        .ok()
+                        .and_then(|reply| reply.body().deserialize::<bool>().ok())
+                        .unwrap_or(false);
+                    if loaded {
+                        continue;
                     }
+                    let script_file = branding::tmp_file("kwin_watcher.js");
+                    if fs::write(&script_file, get_kwin_watcher_script()).is_err() {
+                        continue;
+                    }
+                    let path = script_file.to_string_lossy().to_string();
+                    let _ = watchdog_conn
+                        .call_method(
+                            Some("org.kde.KWin"),
+                            "/Scripting",
+                            Some("org.kde.kwin.Scripting"),
+                            "loadScript",
+                            &(path.as_str(), KWIN_SCRIPT_NAME),
+                        )
+                        .await;
+                    let _ = watchdog_conn
+                        .call_method(
+                            Some("org.kde.KWin"),
+                            "/Scripting",
+                            Some("org.kde.kwin.Scripting"),
+                            "start",
+                            &(),
+                        )
+                        .await;
                 }
             });
         }
@@ -1248,31 +1329,8 @@ pub async fn run_event_daemon() -> DynResult<()> {
     let ai_activity_port = crate::infrastructure::desktop_factory::create_ai_activity_port();
     ai_activity_port.start_background_watcher();
 
-    // Spawn periodic tray poller (registrations are already checked every 3s above;
-    // this 5s pass refreshes cached items and input-method badge state without 1Hz subprocess churn)
-    let tray_state = Arc::clone(&state);
-    let tray_poller_port = Arc::clone(&tray_port);
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(5000));
-        loop {
-            interval.tick().await;
-            let poll_port = Arc::clone(&tray_poller_port);
-            if let Ok(new_tray) = blocking(move || poll_port.query_tray()).await {
-                let mut st = tray_state.lock().await;
-                st.tray_registered_keys = tray_item_keys(&new_tray);
-                if new_tray != st.cached_tray {
-                    st.cached_tray = new_tray.clone();
-                    let payload = TrayPayload {
-                        msg_type: "tray".to_string(),
-                        tray: new_tray,
-                    };
-                    if let Ok(serialized) = serde_json::to_string(&payload) {
-                        emit_stdout_line(&serialized);
-                    }
-                }
-            }
-        }
-    });
+    // Tray updates arrive from the StatusNotifierWatcher / Fcitx D-Bus signal
+    // subscriptions above; no 5s poller is needed.
 
     // Watch stdin for EOF
     tokio::spawn(async {

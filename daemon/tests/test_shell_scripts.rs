@@ -61,6 +61,23 @@ fn launcher_script_still_launches_the_shell_when_none_is_running() {
 }
 
 #[test]
+fn run_sh_prefers_the_release_daemon_binary() {
+    let source = read("run.sh");
+    assert!(
+        source.contains("target/release/astral-plasma"),
+        "run.sh must prefer the stripped release daemon binary"
+    );
+    assert!(
+        source.contains("ASTRAL_PLASMA_USE_DEBUG"),
+        "debug binaries must be an explicit opt-in, not silently selected by mtime"
+    );
+    assert!(
+        !source.contains("DEBUG_BIN\" -nt \"$BUILT\""),
+        "run.sh must not pick debug over release merely because debug was built later"
+    );
+}
+
+#[test]
 fn shell_entry_points_agree_on_the_resolved_path() {
     // run.sh launches the shell; if it kept a logical (symlinked) path, the IPC
     // scripts resolving to the physical path would no longer match the instance.

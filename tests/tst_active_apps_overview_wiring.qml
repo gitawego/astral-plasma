@@ -142,6 +142,9 @@ Item {
             "WindowService must expose stopOverviewThumbnails()");
         assert(/overviewThumbnails/.test(ws),
             "WindowService must publish the per-window thumbnail map");
+        const cycleMatch = ws.match(/PreviewCycle\s*\{[\s\S]{0,500}?interval:\s*(\d+)/);
+        assert(cycleMatch !== null && Number(cycleMatch[1]) >= 1000,
+            "overview PreviewCycle must be paced at >=1000ms, not 120ms per window");
 
         // ---- 11. UnifiedShell keyboard-focus hand-back -------------------------------
         // The shell's own surfaces request keyboard focus too (the Downloads add

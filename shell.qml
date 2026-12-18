@@ -657,7 +657,7 @@ ShellRoot {
             Config.activeSettingsPage = page;
         }
         function scroll(y: real): void {
-            settingsWindow.scrollTo(y);
+            if (settingsLoader.item) settingsLoader.item.scrollTo(y);
         }
         // A downloaded artifact can hand itself to the consent card (a browser's "open
         // with", or a file manager). Nothing is installed: this only inspects.
@@ -684,9 +684,17 @@ ShellRoot {
         function open(): void { Config.openDownloadsWindow(); }
         function settings(): void {
             Config.openDownloadsWindow();
-            downloadsWindow.openSettings();
+            // The window is lazy-loaded on visibility; wait one event-loop turn
+            // so its Loader has instantiated the item before calling into it.
+            Qt.callLater(function () {
+                if (downloadsLoader.item) downloadsLoader.item.openSettings();
+            });
         }
-        function raise(): void { downloadsWindow.raiseWindow(); }
+        function raise(): void {
+            Qt.callLater(function () {
+                if (downloadsLoader.item) downloadsLoader.item.raiseWindow();
+            });
+        }
         function close(): void { Config.closeDownloadsWindow(); }
         function toggle(): void { Config.toggleDownloadsWindow(); }
     }
@@ -828,21 +836,24 @@ ShellRoot {
         }
         function openPicker(): void {
             Config.openAssistant();
-            if (assistantWindow && assistantWindow.drawerItem) {
-                assistantWindow.drawerItem.imagePickerVisible = true;
-            }
+            Qt.callLater(function () {
+                const w = assistantLoader.item;
+                if (w && w.drawerItem) w.drawerItem.imagePickerVisible = true;
+            });
         }
         function togglePicker(): void {
             Config.openAssistant();
-            if (assistantWindow && assistantWindow.drawerItem) {
-                assistantWindow.drawerItem.imagePickerVisible = !assistantWindow.drawerItem.imagePickerVisible;
-            }
+            Qt.callLater(function () {
+                const w = assistantLoader.item;
+                if (w && w.drawerItem) w.drawerItem.imagePickerVisible = !w.drawerItem.imagePickerVisible;
+            });
         }
         function toggleSessions(): void {
             Config.openAssistant();
-            if (assistantWindow && assistantWindow.drawerItem) {
-                assistantWindow.drawerItem.sessionsVisible = !assistantWindow.drawerItem.sessionsVisible;
-            }
+            Qt.callLater(function () {
+                const w = assistantLoader.item;
+                if (w && w.drawerItem) w.drawerItem.sessionsVisible = !w.drawerItem.sessionsVisible;
+            });
         }
         function selectSession(id: string): void {
             Config.openAssistant();
@@ -854,9 +865,12 @@ ShellRoot {
         }
         function openFileDialog(): void {
             Config.openAssistant();
-            if (assistantWindow && assistantWindow.drawerItem && assistantWindow.drawerItem.chatInputItem) {
-                assistantWindow.drawerItem.chatInputItem.openNativeFileDialog();
-            }
+            Qt.callLater(function () {
+                const w = assistantLoader.item;
+                if (w && w.drawerItem && w.drawerItem.chatInputItem) {
+                    w.drawerItem.chatInputItem.openNativeFileDialog();
+                }
+            });
         }
         function dismissCrashes(): void {
             AssistantService.dismissAllCrashes();
@@ -1102,13 +1116,22 @@ ShellRoot {
         SkillsApp { design: themePort }
     }
 
-    // Settings GUI Window
-    SettingsWindow {
-        id: settingsWindow
-        targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-        // Which app owns which surface, from the registry — the settings rail hides a page whose
-        // app is disabled (spec C.35).
-        integrations: AppStates.integrations
+    // Settings GUI Window — lazy: closing the window destroys its component
+    // tree and render threads instead of leaving a hidden 0.6 GB-class scene in
+    // memory for the rest of the session.
+    Component {
+        id: settingsWindowComponent
+        SettingsWindow {
+            targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+            // Which app owns which surface, from the registry — the settings rail hides a page whose
+            // app is disabled (spec C.35).
+            integrations: AppStates.integrations
+        }
+    }
+    Loader {
+        id: settingsLoader
+        active: Config.settingsVisible
+        sourceComponent: settingsWindowComponent
     }
 
     // Update curtain: the short surface shown while an update restarts the
@@ -1127,21 +1150,43 @@ ShellRoot {
         value: ({ theme: Theme, colors: Colors })
     }
 
-    // AI Assistant Copilot Window
-    AssistantWindow {
-        design: themePort
-        assistant: AssistantPort
-        shellState: shellState
-        intents: intents
-        id: assistantWindow
-        targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    // AI Assistant Copilot Window — lazy for the same reason as Settings.
+    // Injected ports are assigned in onLoaded: inside a Component definition
+    // the bare ids `shellState`/`intents` would resolve to the window's own
+    // same-named properties (null) instead of the ShellRoot's ids.
+    Component {
+        id: assistantWindowComponent
+        AssistantWindow {
+            design: themePort
+            targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        }
+    }
+    Loader {
+        id: assistantLoader
+        active: Config.assistantVisible
+        sourceComponent: assistantWindowComponent
+        onLoaded: {
+            item.assistant = AssistantPort;
+            item.shellState = shellState;
+            item.intents = intents;
+            AssistantContext.assistant = AssistantPort;
+            AssistantContext.shellState = shellState;
+            AssistantContext.intents = intents;
+        }
     }
 
     // Dedicated download manager Window (real toplevel, opened from the drawer)
-    DownloadsWindow {
-        appComponent: downloadsApp
-        id: downloadsWindow
-        targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    Component {
+        id: downloadsWindowComponent
+        DownloadsWindow {
+            appComponent: downloadsApp
+            targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        }
+    }
+    Loader {
+        id: downloadsLoader
+        active: Config.downloadsWindowVisible
+        sourceComponent: downloadsWindowComponent
     }
 
     // Embedded DSH web UI. Lazy: the window (and its WebEngineView) is only

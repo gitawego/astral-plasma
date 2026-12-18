@@ -948,13 +948,13 @@ Singleton {
         }
     }
 
-    // Periodic crash monitor timer
-    Timer {
-        interval: 15000
-        repeat: true
-        running: (typeof Config !== "undefined") ? Config.assistantAutoProactiveCrash : true
-        onTriggered: {
-            root.refreshCrashes();
+    // Crash records only matter when the Copilot surface is actually open;
+    // refreshing there avoids a daemon spawn every 15s for a closed panel.
+    Connections {
+        target: (typeof Config !== "undefined") ? Config : null
+        ignoreUnknownSignals: true
+        function onAssistantVisibleChanged() {
+            if (Config.assistantVisible) root.refreshCrashes();
         }
     }
 }

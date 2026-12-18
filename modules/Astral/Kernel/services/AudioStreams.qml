@@ -11,6 +11,11 @@ import "../components"
 /// The daemon reads them from the sound server; the shell uses them to decide
 /// which MPRIS player is *really* playing, so a browser session that merely
 /// claims `Playing` cannot outrank the music the user is listening to.
+///
+/// Updates are event-driven: `pactl subscribe` is one long-lived child and
+/// triggers a daemon query only when a sink-input appears, changes or leaves.
+/// The previous 2-second timer forked `astral-plasma audio streams` + `pactl`
+/// 30 times a minute even when nothing was playing.
 Singleton {
     id: root
 
@@ -27,6 +32,10 @@ Singleton {
     }
 
     property string _lastRaw: ""
+
+    function refreshStreams() {
+        if (!streamsProc.running) streamsProc.running = true;
+    }
 
     Process {
         id: streamsProc
@@ -51,25 +60,49 @@ Singleton {
         }
     }
 
-    readonly property bool needsPolling: {
-        if (typeof MprisMedia === "undefined" || !MprisMedia) return true;
-        return (MprisMedia.players && MprisMedia.players.length > 0) ||
-               (typeof AudioVisualizer !== "undefined" && AudioVisualizer && AudioVisualizer.isStreaming);
+    // One persistent subscription to PipeWire/PulseAudio stream events. The
+    // event line shapes are `Event 'new' on sink-input #N`, `Event 'change' on
+    // sink-input #N`, `Event 'remove' on sink-input #N`; server events can
+    // invalidate all ids at once, so re-read then too.
+    Process {
+        id: subscribeProc
+        command: ["pactl", "subscribe"]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (raw) => {
+                const line = raw.trim();
+                if (!line) return;
+                if (line.indexOf("on sink-input") !== -1
+                        || line.indexOf("on server") !== -1
+                        || line.indexOf("on sink ") !== -1) {
+                    refreshDebounce.restart();
+                }
+            }
+        }
+        onExited: retrySubscribe.restart()
+    }
+
+    Timer {
+        id: refreshDebounce
+        interval: 120
+        repeat: false
+        onTriggered: root.refreshStreams()
+    }
+
+    // Only fires if `pactl subscribe` itself exits (sound server restart or
+    // missing pactl); does not create periodic idle work while it is alive.
+    Timer {
+        id: retrySubscribe
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (!subscribeProc.running) subscribeProc.running = true;
+            root.refreshStreams();
+        }
     }
 
     Component.onCompleted: {
-        if (!streamsProc.running) streamsProc.running = true;
-    }
-
-    // A sound server stream appears and disappears with playback, so a short
-    // poll keeps the arbitration honest without any event source to subscribe to.
-    Timer {
-        interval: 2000
-        repeat: true
-        running: root.needsPolling
-        triggeredOnStart: false
-        onTriggered: {
-            if (!streamsProc.running) streamsProc.running = true;
-        }
+        root.refreshStreams();
+        subscribeProc.running = true;
     }
 }

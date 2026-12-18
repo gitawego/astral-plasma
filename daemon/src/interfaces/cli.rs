@@ -658,6 +658,18 @@ pub async fn run_cli() -> DynResult<()> {
         "visualizer" | "audio-vis" => {
             crate::application::audio_visualizer::run_audio_visualizer(None)?;
         }
+        "power" => {
+            let sub = args.get(2).map(|s| s.as_str()).unwrap_or("watch");
+            match sub {
+                "watch" => {
+                    crate::application::power_watch::run_power_watch().await?;
+                }
+                _ => {
+                    eprintln!("Usage: astral-plasma power watch");
+                    std::process::exit(2);
+                }
+            }
+        }
         "settings" => {
             let sub = args.get(2).map(|s| s.as_str()).unwrap_or("toggle");
             match sub {
@@ -1144,6 +1156,9 @@ pub async fn run_cli() -> DynResult<()> {
                 "query"
             };
             match sub {
+                "watch" => {
+                    crate::application::workspace_watch::run_workspaces_watch().await?;
+                }
                 "query" => {
                     let json = ws_ctrl.query_json()?;
                     println!("{}", json);
@@ -1366,8 +1381,33 @@ pub async fn run_cli() -> DynResult<()> {
 
         "metrics" => {
             let metrics_ctrl = GetMetricsUseCase::new(ProcMetricsAdapter::new());
-            let json = metrics_ctrl.execute_json()?;
-            println!("{}", json);
+            if args.get(2).map(String::as_str) == Some("watch") {
+                // One long-lived sampler for the Performance tab: keeps CPU
+                // previous-sample state in one process instead of spawning the
+                // daemon every second.
+                let interval_ms = args
+                    .windows(2)
+                    .find(|pair| pair[0] == "--interval-ms")
+                    .and_then(|pair| pair[1].parse::<u64>().ok())
+                    .unwrap_or(1000)
+                    .clamp(100, 60_000);
+                loop {
+                    match metrics_ctrl.execute_json() {
+                        Ok(json) => {
+                            use std::io::Write;
+                            let mut out = std::io::stdout();
+                            if writeln!(out, "{}", json).is_err() || out.flush().is_err() {
+                                break;
+                            }
+                        }
+                        Err(error) => eprintln!("[metrics watch] {error}"),
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(interval_ms)).await;
+                }
+            } else {
+                let json = metrics_ctrl.execute_json()?;
+                println!("{}", json);
+            }
         }
         // Raw GT busy counters, printed in the state-cache format. This is what
         // the privileged helper runs: file capabilities are ignored on a nosuid

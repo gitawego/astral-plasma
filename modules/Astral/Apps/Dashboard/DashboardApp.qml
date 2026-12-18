@@ -213,7 +213,41 @@ Item {
         }
     }
 
-    onIsShownChanged: if (root.isShown) root.mountAllTabs()
+    property var _mountedTabProviders: ({})
+
+    function rememberMountedProvider(provider) {
+        if (!provider) return;
+        const next = Object.assign({}, root._mountedTabProviders);
+        next[provider] = true;
+        root._mountedTabProviders = next;
+    }
+
+    function releaseTabApps() {
+        const surfaces = [mediaAppSurface, perfAppSurface, aiAppSurface, wsAppSurface, dlAppHostSurface];
+        for (let i = 0; i < surfaces.length; i++) {
+            const surface = surfaces[i];
+            if (!surface) continue;
+            for (let j = surface.children.length - 1; j >= 0; j--) {
+                surface.children[j].parent = null;
+            }
+        }
+        const providers = Object.keys(root._mountedTabProviders || {});
+        root._mountedTabProviders = ({});
+        if (!root.appHost || typeof root.appHost.release !== "function") return;
+        for (let i = 0; i < providers.length; i++) {
+            root.appHost.release(providers[i]);
+        }
+    }
+
+    onIsShownChanged: {
+        if (root.isShown) {
+            root.mountAllTabs();
+        } else {
+            // Destroy tab app items once the close animation has finished;
+            // opening the dashboard re-activates the selected tab lazily.
+            root.releaseTabApps();
+        }
+    }
 
     function mountTab(tabId, surface) {
         if (!root.appHost || typeof root.appHost.providerForTab !== "function") {
@@ -229,6 +263,7 @@ Item {
         if (root.appHost.loaderFor(provider) === null) {
             return null;
         }
+        root.rememberMountedProvider(provider);
         // Mount when the pane is empty, or when it holds something else (a stale item from
         // a disabled app, or an item this instance lost to another screen). Identity, not a
         // child count: a count says "occupied" even when the occupant is dead.

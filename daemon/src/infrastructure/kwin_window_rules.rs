@@ -75,11 +75,17 @@ impl KWinWindowRulesAdapter {
     pub fn apply(&self) -> DynResult<bool> {
         let path = self.kwinrules_path();
         let existing = fs::read_to_string(&path).unwrap_or_default();
-        let rendered = Self::render_kwinrulesrc(
-            &existing,
-            crate::domain::branding::KWIN_RULE_ASSISTANT_DESCRIPTION,
-            crate::domain::branding::WINDOW_CLASS_QUICKSHELL,
-        );
+        let description = crate::domain::branding::KWIN_RULE_ASSISTANT_DESCRIPTION;
+        let wm_class = crate::domain::branding::WINDOW_CLASS_QUICKSHELL;
+        // KWin rewrites `kwinrulesrc` after a reconfigure: it drops legacy
+        // `[General] count/rules` bookkeeping and migrates `noborder` to
+        // `decorationpolicy=none`. Compare the rule semantically so the next
+        // reconciler tick sees a healthy desktop instead of rewriting the file
+        // (and reconfiguring KWin) every 5 seconds forever.
+        if Self::frameless_rule_present_in(&existing, description, wm_class) {
+            return Ok(false);
+        }
+        let rendered = Self::render_kwinrulesrc(&existing, description, wm_class);
         if rendered == existing {
             return Ok(false);
         }
@@ -91,17 +97,41 @@ impl KWinWindowRulesAdapter {
         Ok(true)
     }
 
-    /// Is the frameless rule already exactly what [`Self::apply`] would write?
+    /// Does `existing` already describe a frameless rule for `wm_class`?
+    ///
+    /// Accepts both the daemon's legacy spelling (`noborder=true`,
+    /// `noborderrule=2`) and KWin's own normalized spelling
+    /// (`decorationpolicy=none`, `decorationpolicyrule=2`), and ignores
+    /// unrelated keys KWin adds or removes in `[General]`.
+    pub fn frameless_rule_present_in(existing: &str, description: &str, wm_class: &str) -> bool {
+        let ini = KdeIniFile::parse(existing);
+        let Some(group) = Self::existing_marker_group(&ini, description) else {
+            return false;
+        };
+        let Some(rule) = ini.groups.get(&group) else {
+            return false;
+        };
+        let matches_class = rule.get("wmclass").map(String::as_str) == Some(wm_class)
+            && rule.get("wmclassmatch").map(String::as_str) == Some("1");
+        let legacy_frameless = rule.get("noborder").map(String::as_str) == Some("true")
+            && rule.get("noborderrule").map(String::as_str) == Some("2");
+        let normalized_frameless =
+            rule.get("decorationpolicy").map(String::as_str) == Some("none")
+                && rule.get("decorationpolicyrule").map(String::as_str) == Some("2");
+        matches_class && (legacy_frameless || normalized_frameless)
+    }
+
+    /// Is the frameless rule already present in the live `kwinrulesrc`?
     ///
     /// The reconciler asks this instead of re-applying blindly: applying is
     /// cheap, but knowing the answer is what makes "no drift" observable.
     pub fn frameless_rule_present(&self) -> bool {
         let existing = fs::read_to_string(self.kwinrules_path()).unwrap_or_default();
-        Self::render_kwinrulesrc(
+        Self::frameless_rule_present_in(
             &existing,
             crate::domain::branding::KWIN_RULE_ASSISTANT_DESCRIPTION,
             crate::domain::branding::WINDOW_CLASS_QUICKSHELL,
-        ) == existing
+        )
     }
 
     /// Ask the running compositor to re-read its window rules. Best-effort: a

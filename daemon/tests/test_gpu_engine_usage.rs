@@ -11,6 +11,17 @@
 //! `drm-engine-<name>: <ns>` (busy nanoseconds). These tests pin the parser and
 //! the delta accounting that turn those counters into a percentage.
 
+#[test]
+fn fdinfo_scan_filters_to_drm_fds_only() {
+    use astral_plasma::infrastructure::gpu_engine_probe::is_drm_fd_target;
+    use std::path::Path;
+    assert!(is_drm_fd_target(Path::new("/dev/dri/card1")));
+    assert!(is_drm_fd_target(Path::new("/dev/dri/renderD128")));
+    assert!(!is_drm_fd_target(Path::new("pipe:[12345]")));
+    assert!(!is_drm_fd_target(Path::new("/dev/null")));
+    assert!(!is_drm_fd_target(Path::new("/dev/dri_other/foo")));
+}
+
 use astral_plasma::domain::gpu_engine::{
     aggregate_engine_busy, encode_engine_state, gpu_usage_percent, parse_engine_state,
     parse_fdinfo_engine_busy, pdev_matches_pci_slot, rates_from_state, EngineSample, PdevKey,

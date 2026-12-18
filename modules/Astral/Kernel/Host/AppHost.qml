@@ -315,6 +315,20 @@ Item {
         return loader.item;
     }
 
+    /// Destroy an activated app's item tree when its surface closes.
+    ///
+    /// A Loader stays active for the whole session once activated; that kept
+    /// every dashboard tab (Performance canvases, AI/Media/Skills models) in
+    /// memory after the dashboard had closed. Callers must detach the item
+    /// from its host surface first; the next `activate()` reloads it cleanly
+    /// from its manifest and re-injects the shared ports.
+    function release(id) {
+        const loader = loaderFor(id);
+        if (!loader) return false;
+        if (loader.active) loader.active = false;
+        return true;
+    }
+
     Component.onCompleted: {
         const ids = root.eager || [];
         for (let index = 0; index < ids.length; index++) {

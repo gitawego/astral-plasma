@@ -118,8 +118,8 @@ Item {
         // the battery slot stays reachable when only power profiles exist.
         assert(powerSrc.indexOf("property bool hasPowerProfiles") >= 0,
             "PowerService must expose whether a power-profile backend answered");
-        assert(/hasPowerProfiles\s*=\s*true/.test(powerSrc),
-            "PowerService must mark profiles available when powerprofilesctl answers");
+        assert(/hasPowerProfiles\s*=\s*Boolean\(data\.hasPowerProfiles\)/.test(powerSrc),
+            "PowerService must mark profiles available from the power watch stream");
         assert(batteryBlock.indexOf("PowerService.hasPowerProfiles") >= 0,
             "the battery indicator must stay visible for profile-only desktops");
 

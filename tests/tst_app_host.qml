@@ -213,6 +213,24 @@ Item {
         failures = [];
         loadedEvents = [];
 
+        // ---- release destroys the item so closed surfaces stop holding memory --
+        appHost = build([entry("io.github.fixture.good")]);
+        const first = appHost.activate("io.github.fixture.good");
+        assert(first !== null, "app is active before release");
+        assert(appHost.release("io.github.fixture.good") === true, "release reports it handled the id");
+        assert(appHost.loaders["io.github.fixture.good"].active === false,
+            "released loader is inactive so its component tree is destroyed");
+        assert(appHost.itemFor("io.github.fixture.good") === null,
+            "a released app has no instantiated item");
+        const second = appHost.activate("io.github.fixture.good");
+        assert(second !== null, "a released app can be activated again");
+        assert(second !== first, "re-activation builds a fresh item after release");
+        assert(appHost.release("io.github.fixture.ghost") === false,
+            "releasing an unknown id is reported as false, not a throw");
+        appHost.destroy();
+        failures = [];
+        loadedEvents = [];
+
         // ---- the shell only uses host API that exists -------------------------
         // A scripted edit once dropped `itemFor` from AppHost while leaving
         // `shell.qml` calling it: nothing failed at load, only when that IPC ran. This

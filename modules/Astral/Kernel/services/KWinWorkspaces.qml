@@ -16,16 +16,51 @@ Singleton {
     /// own directory, because that silently breaks the day the directory moves.
     readonly property string daemonBin: Paths.daemonBin
 
+    function applyState(data) {
+        if (!data) return;
+        root.currentId = data.current || "";
+        root.count = data.count !== undefined ? data.count : (data.items ? data.items.length : 0);
+        root.desktops = data.items || [];
+    }
+
+    // Long-lived event stream backed by KWin's VirtualDesktopManager D-Bus
+    // signals; the daemon emits the same JSON shape as `workspaces query`.
+    Process {
+        id: watchProc
+        command: [root.daemonBin, "workspaces", "watch"]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (raw) => {
+                const text = raw.trim();
+                if (!text) return;
+                try {
+                    root.applyState(JSON.parse(text));
+                } catch (e) {}
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: watchRetry.restart()
+    }
+
+    Timer {
+        id: watchRetry
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (!watchProc.running) watchProc.running = true;
+        }
+    }
+
+    // One-shot fallback for explicit refreshes while the stream is down. While
+    // `workspaces watch` is connected it already publishes every change, so no
+    // `workspaces query` subprocess is needed.
     Process {
         id: queryDesktops
         command: [root.daemonBin, "workspaces", "query"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const data = JSON.parse(this.text.trim());
-                    root.currentId = data.current;
-                    root.count = data.count;
-                    root.desktops = data.items;
+                    root.applyState(JSON.parse(this.text.trim()));
                 } catch (e) {}
             }
         }
@@ -53,6 +88,7 @@ Singleton {
     }
 
     function refresh() {
+        if (watchProc.running) return;
         if (!queryDesktops.running) queryDesktops.running = true;
     }
 
@@ -119,13 +155,7 @@ Singleton {
         actionProc.running = true;
     }
 
-    Timer {
-        interval: 6000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!queryDesktops.running) queryDesktops.running = true;
-        }
+    Component.onCompleted: {
+        watchProc.running = true;
     }
 }

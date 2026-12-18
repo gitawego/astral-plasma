@@ -422,16 +422,8 @@ Singleton {
         }
     }
 
-    // Fallback heartbeat when players exist (Instantiator already handles reactive signals)
-    Timer {
-        id: playerWatcher
-        interval: 1000
-        repeat: true
-        running: root.players !== null && root.players !== undefined && root.players.length > 0
-        triggeredOnStart: true
-        onTriggered: root.updateActivePlayer()
-    }
-
+    // Player-list and per-player state changes arrive through the reactive
+    // signals above (Instantiator + onPlayersChanged); no 1s heartbeat is needed.
     onPlayersChanged: updateActivePlayer()
 
     readonly property string identity: {
@@ -596,16 +588,9 @@ Singleton {
         }
     }
 
-    // The bridge advertises the Wine player's state to every MPRIS client, but our
-    // own view comes from the audio and settles a moment after start-up. Keep it
-    // in step instead of trusting a single transition (the push is idempotent: the
-    // daemon only emits a change when the value actually differs).
-    Timer {
-        interval: 5000
-        repeat: true
-        running: root.activePlayer !== null && root.isWinePlayer(root.activePlayer)
-        onTriggered: WindowService.updateWinePlaybackStatus(root.isPlaying)
-    }
+    // The bridge state is synced on active-player / playback-state changes above
+    // and once at startup. A 5s heartbeat used to fork qdbus6 forever even when
+    // the value had not changed, so it is intentionally gone.
 
     onTitleChanged: checkTrackNotification(false)
     onArtUrlChanged: {

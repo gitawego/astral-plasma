@@ -190,13 +190,20 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Status is cheap (a state file); poll it so a check made by the daemon's own
-    // six-hour timer appears without the user opening Settings.
-    Timer {
-        interval: 120000
-        repeat: true
-        running: !root.testMode
-        triggeredOnStart: true
-        onTriggered: root.refresh()
+    // Load once at startup and refresh when Settings opens; an idle shell must
+    // not fork `update status` + `changelog --json` every two minutes.
+    Component.onCompleted: root.refresh()
+
+    Connections {
+        target: (typeof Config !== "undefined") ? Config : null
+        ignoreUnknownSignals: true
+        function onSettingsVisibleChanged() {
+            if (!root.testMode && Config.settingsVisible) root.refresh();
+        }
+        function onActiveSettingsPageChanged() {
+            if (!root.testMode && Config.settingsVisible && Config.activeSettingsPage === "updates") {
+                root.refresh();
+            }
+        }
     }
 }

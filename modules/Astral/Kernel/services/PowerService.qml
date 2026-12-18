@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../config"
 
 Singleton {
     id: root
@@ -167,60 +168,52 @@ Singleton {
         return "battery_full";
     }
 
-    // Refresh profile on timer
-    Process {
-        id: readProfile
-        command: ["powerprofilesctl", "get"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = this.text.trim();
-                if (p === "performance" || p === "balanced" || p === "power-saver") {
-                    root.currentProfile = p;
-                    root.hasPowerProfiles = true;
-                }
-            }
+    function applyState(data) {
+        if (!data) return;
+        if (data.profile === "performance" || data.profile === "balanced" || data.profile === "power-saver") {
+            root.currentProfile = data.profile;
+        }
+        if (data.hasPowerProfiles !== undefined) {
+            root.hasPowerProfiles = Boolean(data.hasPowerProfiles);
+        }
+        if (data.hasBattery !== undefined) {
+            root.hasBattery = Boolean(data.hasBattery);
+            if (data.batteryPercentage !== undefined) root.batteryPercentage = data.batteryPercentage;
+            root.isCharging = Boolean(data.isCharging);
+            root.batteryString = data.batteryString || (root.hasBattery ? root.batteryString : "No battery detected");
         }
     }
 
-    // Refresh battery on timer
+    // One worker keeps the system-bus subscriptions (PowerProfiles + UPower)
+    // and emits JSON only on changes. Replaces the Python powerprofilesctl +
+    // upower subprocess pair every 10s.
     Process {
-        id: readBattery
-        command: ["upower", "-i", "/org/freedesktop/UPower/devices/battery_BAT0"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
+        id: powerWatchProc
+        command: [Paths.daemonBin, "power", "watch"]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (raw) => {
+                const text = raw.trim();
+                if (!text) return;
                 try {
-                    const text = this.text;
-                    if (text.includes("percentage:")) {
-                        root.hasBattery = true;
-                        const pctMatch = text.match(/percentage:\s+([0-9]+)%/);
-                        if (pctMatch) root.batteryPercentage = parseInt(pctMatch[1]);
-
-                        const stateMatch = text.match(/state:\s+([a-zA-Z-]+)/);
-                        const state = stateMatch ? stateMatch[1] : "";
-                        root.isCharging = (state === "charging" || state === "fully-charged");
-
-                        root.batteryString = `Battery: ${root.batteryPercentage}% (${state})`;
-                    } else {
-                        root.hasBattery = false;
-                        root.batteryString = "No battery detected";
-                    }
-                } catch (e) {
-                    root.hasBattery = false;
-                    root.batteryString = "No battery detected";
-                }
+                    root.applyState(JSON.parse(text));
+                } catch (e) {}
             }
         }
+        stderr: StdioCollector {}
+        onExited: retryTimer.restart()
     }
 
     Timer {
-        interval: 10000
-        running: true
-        repeat: true
+        id: retryTimer
+        interval: 5000
+        repeat: false
         onTriggered: {
-            if (!readProfile.running) readProfile.running = true;
-            if (!readBattery.running) readBattery.running = true;
+            if (!powerWatchProc.running) powerWatchProc.running = true;
         }
+    }
+
+    Component.onCompleted: {
+        powerWatchProc.running = true;
     }
 }

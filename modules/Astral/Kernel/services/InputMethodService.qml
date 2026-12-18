@@ -87,6 +87,20 @@ Singleton {
         probeFcitx.running = true;
     }
 
+    /// Cheap steady-state poll: the group's item list changes rarely, only the
+    /// active method changes on user input. Keep the full 3-call chain for the
+    /// initial load and every 30s; between them ask only `CurrentInputMethod`.
+    function refreshCurrentOnly() {
+        if (probeFcitx.running || fcitxGroupInfo.running || fcitxCurrent.running
+                || kdeLayouts.running || kdeCurrent.running) {
+            root.refreshPending = true;
+            return;
+        }
+        fcitxCurrent.running = true;
+    }
+
+    property int pollTicks: 0
+
     function finishRefresh() {
         if (root.refreshPending) {
             root.refreshPending = false;
@@ -244,7 +258,14 @@ Singleton {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.refresh()
+        onTriggered: {
+            root.pollTicks++;
+            if (root.framework === "fcitx5" && root.items.length > 0 && (root.pollTicks % 10) !== 0) {
+                root.refreshCurrentOnly();
+            } else {
+                root.refresh();
+            }
+        }
     }
 
     Component.onCompleted: root.refresh()

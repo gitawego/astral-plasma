@@ -96,18 +96,19 @@ Item {
             "the tray port trait must carry both the query and the registration read"
         );
         assert(
-            watchEventsSource.indexOf("TRAY_REGISTRATION_POLL") >= 0 &&
-                watchEventsSource.indexOf("refresh_tray_if_registrations_changed") >= 0,
-            "the watcher must poll registrations and re-push the tray when they change"
+            watchEventsSource.indexOf("interface='org.kde.StatusNotifierWatcher'") >= 0 &&
+                watchEventsSource.indexOf("service.refresh_tray().await") >= 0,
+            "the watcher must subscribe to StatusNotifierWatcher signals and re-push on changes"
         );
         assert(
-            slice(watchEventsSource, "async fn refresh_tray(", "async fn refresh_tray_if").indexOf(
+            watchEventsSource.indexOf("TRAY_REGISTRATION_POLL") < 0 &&
+                watchEventsSource.indexOf("Duration::from_millis(5000)") < 0,
+            "the watcher must not poll tray registrations/items on 3s/5s timers"
+        );
+        assert(
+            slice(watchEventsSource, "async fn refresh_tray(", "\n    }\n}").indexOf(
                 "tray_registered_keys = tray_item_keys") >= 0,
             "every push must re-baseline the registration keys it reflects"
-        );
-        assert(
-            watchEventsSource.indexOf("TRAY_REGISTRATION_POLL: Duration") >= 0,
-            "the registration poll interval must be a named constant"
         );
         assert(
             watchEventsSource.indexOf("tray_registered_keys") >= 0 &&

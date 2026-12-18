@@ -56,10 +56,14 @@ if [ ! -f "$DIR/bin/astral-plasma" ]; then
     echo "[*] Building astral-plasma daemon binary..."
     cargo build --release --manifest-path "$DIR/daemon/Cargo.toml"
 fi
-# Whichever build is newest: a stale release binary must not shadow a fresh debug one.
+# Prefer the stripped release build. A debug build is only used when explicitly
+# requested (or when no release exists yet); silently picking whichever binary
+# has the newer mtime shipped a 168 MB debug daemon into the live session.
 BUILT="$DIR/daemon/target/release/astral-plasma"
 DEBUG_BIN="$DIR/daemon/target/debug/astral-plasma"
-if [ -f "$DEBUG_BIN" ] && { [ ! -f "$BUILT" ] || [ "$DEBUG_BIN" -nt "$BUILT" ]; }; then
+if [ "${ASTRAL_PLASMA_USE_DEBUG:-0}" = "1" ] && [ -f "$DEBUG_BIN" ]; then
+    BUILT="$DEBUG_BIN"
+elif [ ! -f "$BUILT" ] && [ -f "$DEBUG_BIN" ]; then
     BUILT="$DEBUG_BIN"
 fi
 if [ -f "$BUILT" ]; then

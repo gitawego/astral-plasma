@@ -184,20 +184,39 @@ Singleton {
         }
     }
 
-    // Auto-poll every 2 seconds to capture copied items across apps
-    Timer {
-        id: autoPollTimer
-        interval: 2000
-        running: true
-        repeat: true
-        onTriggered: {
-            if (!readProc.running) {
-                readProc.running = true;
+    // Watch Wayland selection changes instead of forking `clipboard read` every
+    // 2 seconds. `wl-paste --watch` stays alive and runs the daemon only when a
+    // new selection appears; its stdout carries one JSON item per change.
+    Process {
+        id: clipboardWatchProc
+        command: ["wl-paste", "--watch", root.daemonBin, "clipboard", "read"]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (raw) => {
+                const line = raw.trim();
+                if (!line) return;
+                try {
+                    const parsed = JSON.parse(line);
+                    if (parsed && parsed.type) root.applyItem(parsed);
+                } catch (e) {}
             }
+        }
+        stderr: StdioCollector {}
+        onExited: clipboardWatchRetry.restart()
+    }
+
+    Timer {
+        id: clipboardWatchRetry
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (!clipboardWatchProc.running) clipboardWatchProc.running = true;
+            root.refresh();
         }
     }
 
     Component.onCompleted: {
         refresh();
+        clipboardWatchProc.running = true;
     }
 }

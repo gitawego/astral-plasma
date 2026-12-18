@@ -289,6 +289,61 @@ fn crlf_and_whitespace_input_is_parsed_and_normalised() {
 // Marker lookup helper
 // ============================================================================
 
+// ============================================================================
+// Semantic presence check (KWin normalises the file after a write)
+// ============================================================================
+
+#[test]
+fn normalized_kwin_rule_without_general_count_is_considered_present() {
+    // KWin rewrote the file 222 ms after the daemon's write: it drops the
+    // legacy [General] count/rules keys and migrates noborder to KWin's
+    // decorationpolicy spelling. The reconciler must recognise that as
+    // healthy instead of rewriting and reconfiguring every 5 seconds.
+    let normalized = format!(
+        "[7]\nDescription={DESCRIPTION}\ndecorationpolicy=none\ndecorationpolicyrule=2\nwmclass={WM_CLASS}\nwmclassmatch=1\n\n[General]\nOrder=7\nnoborder=true\nnoborderrule=2\nwmclass={WM_CLASS}\nwmclassmatch=1\n"
+    );
+    assert!(
+        KWinWindowRulesAdapter::frameless_rule_present_in(&normalized, DESCRIPTION, WM_CLASS),
+        "KWin-normalized frameless rule must count as present"
+    );
+    assert_ne!(
+        render(&normalized),
+        normalized,
+        "the old exact-text comparison would have rewritten this healthy file"
+    );
+}
+
+#[test]
+fn legacy_rule_with_noborder_is_also_present() {
+    let legacy = format!(
+        "[7]\nDescription={DESCRIPTION}\nnoborder=true\nnoborderrule=2\nwmclass={WM_CLASS}\nwmclassmatch=1\n\n[General]\ncount=1\nrules=7\n"
+    );
+    assert!(KWinWindowRulesAdapter::frameless_rule_present_in(
+        &legacy, DESCRIPTION, WM_CLASS
+    ));
+}
+
+#[test]
+fn missing_or_wrong_frameless_rule_is_absent() {
+    assert!(!KWinWindowRulesAdapter::frameless_rule_present_in(
+        "", DESCRIPTION, WM_CLASS
+    ));
+    let wrong_class = format!(
+        "[7]\nDescription={DESCRIPTION}\nwmclass=other\nwmclassmatch=1\n"
+    );
+    assert!(!KWinWindowRulesAdapter::frameless_rule_present_in(
+        &wrong_class,
+        DESCRIPTION,
+        WM_CLASS
+    ));
+    let bordered = format!(
+        "[7]\nDescription={DESCRIPTION}\nwmclass={WM_CLASS}\nwmclassmatch=1\n"
+    );
+    assert!(!KWinWindowRulesAdapter::frameless_rule_present_in(
+        &bordered, DESCRIPTION, WM_CLASS
+    ));
+}
+
 #[test]
 fn rule_group_id_finds_only_the_marked_numeric_rule() {
     let content = format!("[3]\nDescription={DESCRIPTION}\n\n[General]\ncount=1\nrules=3\n\n");

@@ -13,9 +13,10 @@ use crate::infrastructure::kwin_window_rules::KWinWindowRulesAdapter;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How often drift is looked for. Panels respawn within seconds of being
-/// disabled, so this stays in the range of the watchdog it replaces.
-pub const RECONCILE_INTERVAL: Duration = Duration::from_secs(5);
+/// How often drift is looked for. Each tick performs two sync D-Bus probes via
+/// short-lived `qdbus6` calls; 15s keeps repairs prompt while cutting those
+/// subprocesses (and their wakeups) to one third of the old 5s cadence.
+pub const RECONCILE_INTERVAL: Duration = Duration::from_secs(15);
 
 pub struct DesktopReconciler {
     plasma: Arc<dyn PlasmaControlPort>,
