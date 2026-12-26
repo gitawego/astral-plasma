@@ -23,6 +23,14 @@ Item {
         }
     }
 
+    function readLocalFile(relUrl) {
+        const xhr = new XMLHttpRequest();
+        const bust = (relUrl.indexOf("?") < 0 ? "?v=" : "&v=") + Date.now() + Math.random();
+        xhr.open("GET", Qt.resolvedUrl(relUrl) + bust, false);
+        xhr.send();
+        return xhr.responseText || "";
+    }
+
     function runTests() {
         console.log("RUNNING: Tray Activation Fallback Tests");
 
@@ -48,6 +56,37 @@ Item {
             "no windows means no activation");
         assert(TrayActivation.windowForTray(null, windows) === null,
             "no tray item means no activation");
+
+        // Regression guard: commit 28a794c removed `_pendingTrayActivation`
+        // while refactoring tray menu fetches. Assigning to it in QML threw
+        // `Error: Cannot assign to non-existent property "_pendingTrayActivation"`,
+        // aborting every tray menu click before trayClickProc could run.
+        const wsSrc = readLocalFile("../modules/Astral/Kernel/services/WindowService.qml");
+        assert(wsSrc.length > 500, "WindowService.qml must be readable");
+        assert(/^\s*property\s+\w+\s+_pendingTrayActivation\s*:/m.test(wsSrc),
+            "WindowService.qml must declare _pendingTrayActivation");
+
+        const declared = {};
+        const declRe = /^\s*(?:readonly\s+)?property\s+\S+(?:\s*<\S+>)?\s+(\w+)\s*[:=]/gm;
+        let m;
+        while ((m = declRe.exec(wsSrc)) !== null) declared[m[1]] = true;
+        const fnRe = /^\s*(?:function|signal)\s+(\w+)/gm;
+        while ((m = fnRe.exec(wsSrc)) !== null) declared[m[1]] = true;
+
+        const assignRe = /\broot\.(\w+)\s*(?:=(?!=)|\+\+|--)/g;
+        while ((m = assignRe.exec(wsSrc)) !== null) {
+            assert(Boolean(declared[m[1]]),
+                "WindowService.qml assigns undeclared property root." + m[1]);
+        }
+
+        const triggerIdx = wsSrc.indexOf("function triggerTrayMenuItem(");
+        assert(triggerIdx >= 0, "WindowService.qml must define triggerTrayMenuItem()");
+        const triggerEnd = wsSrc.indexOf("\n    }", triggerIdx);
+        assert(triggerEnd > triggerIdx, "triggerTrayMenuItem() body must terminate cleanly");
+        const triggerBody = wsSrc.substring(triggerIdx, triggerEnd);
+        assert(triggerBody.indexOf("root._pendingTrayActivation") >= 0
+            && triggerBody.indexOf("trayClickProc.running = true") >= 0,
+            "triggerTrayMenuItem() must set _pendingTrayActivation and start trayClickProc");
 
         console.log("PASS: Tray Activation Fallback Tests");
         Qt.exit(0);

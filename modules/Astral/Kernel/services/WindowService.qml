@@ -366,6 +366,9 @@ Singleton {
         }
     }
 
+    /// Window to raise after an open-like tray menu action succeeds.
+    property var _pendingTrayActivation: null
+
     Process {
         id: trayClickProc
         onExited: (exitCode, exitStatus) => {
