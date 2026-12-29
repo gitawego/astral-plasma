@@ -198,3 +198,100 @@ fn resolves_microsoft_edge_to_full_color_icon() {
         path
     );
 }
+
+#[test]
+fn discovers_appimage_desktop_entry_and_caches_icon_durably() {
+    use astral_plasma::infrastructure::window_icons::{
+        appdir_root_from_exe, icon_cache_dir, resolve_appdir_identity_from_roots,
+    };
+
+    let base = std::env::temp_dir().join(format!("astral-appdir-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let mount = base.join(".mount_widgetapp");
+    let icon_dir = mount.join("usr/share/icons/hicolor/512x512/apps");
+    std::fs::create_dir_all(&icon_dir).expect("create fake appimage icon dir");
+    std::fs::write(mount.join("AppRun"), b"#!/bin/sh\n").expect("write AppRun");
+    std::fs::write(mount.join("widget-bin"), b"elf").expect("write exe");
+    std::fs::write(icon_dir.join("widget-app.png"), b"PNGDATA").expect("write icon");
+    std::fs::write(
+        mount.join("widget-app.desktop"),
+        "[Desktop Entry]\n\
+         Name=Widget\n\
+         Exec=AppRun %U\n\
+         Type=Application\n\
+         Icon=widget-app\n\
+         StartupWMClass=widget-app\n\
+         Categories=Development;IDE;\n",
+    )
+    .expect("write desktop entry");
+
+    // Walking up from the running binary finds the mounted AppImage root.
+    assert_eq!(
+        appdir_root_from_exe(&mount.join("widget-bin")),
+        Some(mount.clone())
+    );
+
+    // Exact match via scan (trust_root = false) returns real metadata + durable cached icon.
+    let (entry, cached) =
+        resolve_appdir_identity_from_roots(&[mount.clone()], "widget-app", "widget-app", false)
+            .expect("matching mounted AppImage must resolve");
+    let entry = entry.expect("desktop entry must be parsed");
+    assert_eq!(entry.name, "Widget");
+    assert_eq!(entry.material_icon, "code");
+    assert!(
+        cached.starts_with(icon_cache_dir()),
+        "icon must be copied into durable cache, not left in ephemeral mount: {}",
+        cached.display()
+    );
+    assert_eq!(std::fs::read(&cached).unwrap(), b"PNGDATA");
+
+    // Unrelated app must NOT steal another AppImage's icon when scanning.
+    assert!(
+        resolve_appdir_identity_from_roots(&[mount.clone()], "other-app", "other-app", false)
+            .is_none(),
+        "scan fallback must require an exact identity match"
+    );
+
+    // Direct PID root (trust_root = true) still resolves when class differs from StartupWMClass.
+    let (trusted_entry, trusted_icon) =
+        resolve_appdir_identity_from_roots(&[mount.clone()], "unexpected-cls", "", true)
+            .expect("trusted AppImage root from /proc/<pid>/exe must resolve");
+    assert_eq!(trusted_entry.unwrap().name, "Widget");
+    assert!(trusted_icon.is_file());
+
+    // `.DirIcon` fallback works when no themed icon or matching root icon exists.
+    let dir_icon_mount = base.join(".mount_bareapp");
+    std::fs::create_dir_all(&dir_icon_mount).expect("create bare appdir");
+    std::fs::write(dir_icon_mount.join("AppRun"), b"#!/bin/sh\n").expect("write AppRun");
+    std::fs::write(dir_icon_mount.join(".DirIcon"), b"DIRICON").expect("write .DirIcon");
+    let (_, bare_cached) = resolve_appdir_identity_from_roots(
+        &[dir_icon_mount.clone()],
+        "bare-unique-app",
+        "",
+        true,
+    )
+    .expect("bare AppImage with .DirIcon must resolve");
+    assert_eq!(std::fs::read(&bare_cached).unwrap(), b"DIRICON");
+
+    std::fs::remove_dir_all(&base).ok();
+}
+
+#[test]
+fn icon_index_detects_newly_installed_icons_without_restart() {
+    let root = std::env::temp_dir().join(format!("astral-icon-live-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let apps = root.join("hicolor/256x256/apps");
+    std::fs::create_dir_all(&apps).expect("create apps dir");
+    let roots = vec![root.clone()];
+
+    assert!(!theme_icon_exists_in(&roots, "fresh-installed-app"));
+
+    // Install a new icon into the already-indexed root.
+    std::fs::write(apps.join("fresh-installed-app.svg"), b"<svg/>").expect("write icon");
+    assert!(
+        theme_icon_exists_in(&roots, "fresh-installed-app"),
+        "newly installed icon must be discovered without restarting the daemon"
+    );
+
+    std::fs::remove_dir_all(&root).ok();
+}

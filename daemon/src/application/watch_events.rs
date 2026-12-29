@@ -361,17 +361,19 @@ impl WatcherService {
             let t = item["title"].as_str().unwrap_or_default();
             let c = item["cls"].as_str().unwrap_or_default();
             let a = item["app"].as_str().unwrap_or_default();
+            let pid = item["pid"].as_u64().map(|p| p as u32);
 
             if should_skip_taskbar(item["skipTaskbar"].as_bool().unwrap_or(false), c, a, t) {
                 continue;
             }
 
-            let meta = crate::application::window_identity::resolve_window_identity(
+            let meta = crate::application::window_identity::resolve_window_identity_for_pid(
                 Some(&index),
                 t,
                 c,
                 a,
                 "",
+                pid,
             );
 
             let is_kwin_active = item["active"].as_bool().unwrap_or(false);
@@ -670,6 +672,7 @@ function getWindowList() {
                 title: "" + (w.caption || ""),
                 cls: "" + (w.resourceClass || ""),
                 app: "" + (w.desktopFileName || ""),
+                pid: w.pid || 0,
                 active: ("" + w.internalId).replace("{","").replace("}","") === activeId,
                 maximized: (w.maximizeMode === 3) && !w.minimized && onCurrent,
                 fullScreen: Boolean(w.fullScreen) && !w.minimized && onCurrent,

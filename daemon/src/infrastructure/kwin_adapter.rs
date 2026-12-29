@@ -212,6 +212,7 @@ for (var i = 0; i < wins.length; i++) {
             title: w.caption,
             cls: '' + w.resourceClass,
             app: '' + w.desktopFileName,
+            pid: w.pid || 0,
             active: ('' + w.internalId).replace('{','').replace('}','') === activeId,
             maximized: (w.maximizeMode === 3) && !w.minimized && onCurrent,
             fullScreen: Boolean(w.fullScreen) && !w.minimized && onCurrent,
@@ -317,12 +318,14 @@ impl WindowManagerPort for KWinAdapter {
                 let on_all_desktops = item["onAllDesktops"].as_bool().unwrap_or(false);
 
                 let k_icon = krunner_icons.get(title).map(|s| s.as_str()).unwrap_or("");
-                let meta = crate::application::window_identity::resolve_window_identity(
+                let pid = item["pid"].as_u64().map(|p| p as u32);
+                let meta = crate::application::window_identity::resolve_window_identity_for_pid(
                     Some(&index),
                     title,
                     cls,
                     app,
                     k_icon,
+                    pid,
                 );
 
                 let win_obj = Window {

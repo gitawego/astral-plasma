@@ -28,7 +28,8 @@ fn every_window_source_uses_the_shared_identity_resolver() {
     for (path, what) in sources {
         let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
         assert!(
-            source.contains("resolve_window_identity("),
+            source.contains("resolve_window_identity(")
+                || source.contains("resolve_window_identity_for_pid("),
             "{path} ({what}) must resolve identity through window_identity::resolve_window_identity"
         );
         assert!(

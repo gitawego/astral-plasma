@@ -5,6 +5,7 @@
 //! their identity: identity resolution is data-driven, and a generic Wine glyph
 //! is not the application's icon.
 
+use crate::domain::app_identity::{parse_desktop_entry, AppIdentityIndex, DesktopApp};
 use crate::domain::branding;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -156,21 +157,37 @@ pub fn default_icon_roots() -> Vec<PathBuf> {
 
 /// Can the icon theme draw `name`?
 ///
-/// Memoized per name and per root: the answer only changes when a package is
-/// installed, and the caller asks once per window identity.
+/// Memoized against the current icon-root directory stamp: the answer updates
+/// immediately when a new application or icon is installed while the shell runs.
 pub fn theme_icon_exists(name: &str) -> bool {
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, bool>>> =
+    struct ThemeExistsCache {
+        stamp: u64,
+        entries: std::collections::HashMap<String, bool>,
+    }
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<ThemeExistsCache>> =
         std::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let roots = default_icon_roots();
+    let stamp = roots_stamp(&roots);
+    let cache = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(ThemeExistsCache {
+            stamp,
+            entries: std::collections::HashMap::new(),
+        })
+    });
     let key = name.trim().to_ascii_lowercase();
-    if let Ok(guard) = cache.lock() {
-        if let Some(hit) = guard.get(&key) {
+    if let Ok(mut guard) = cache.lock() {
+        if guard.stamp != stamp {
+            guard.stamp = stamp;
+            guard.entries.clear();
+        } else if let Some(hit) = guard.entries.get(&key) {
             return *hit;
         }
     }
-    let found = theme_icon_exists_in(&default_icon_roots(), &key);
+    let found = theme_icon_exists_in(&roots, &key);
     if let Ok(mut guard) = cache.lock() {
-        guard.insert(key, found);
+        if guard.stamp == stamp {
+            guard.entries.insert(key, found);
+        }
     }
     found
 }
@@ -305,27 +322,73 @@ pub fn theme_icon_exists_in(roots: &[PathBuf], name: &str) -> bool {
 /// kind of file is not an icon the theme can draw.
 const ICON_EXTENSIONS: [&str; 4] = ["png", "svg", "svgz", "xpm"];
 
-/// Map of icon names to file paths under a root, indexed once per process.
+/// Lightweight change stamp for an icon directory tree (max mtime XOR entry count).
+///
+/// Combining mtime and entry count detects newly installed icons even when they
+/// land inside the same filesystem timestamp tick.
+fn dir_tree_stamp(dir: &Path, depth: usize, max_mtime: &mut u64, count: &mut u64) {
+    let Ok(meta) = fs::metadata(dir) else {
+        return;
+    };
+    if let Ok(time) = meta.modified() {
+        if let Ok(dur) = time.duration_since(std::time::UNIX_EPOCH) {
+            let ns = dur.as_nanos() as u64;
+            if ns > *max_mtime {
+                *max_mtime = ns;
+            }
+        }
+    }
+    if depth == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        *count = count.wrapping_add(1);
+        let path = entry.path();
+        if path.is_dir() {
+            dir_tree_stamp(&path, depth - 1, max_mtime, count);
+        }
+    }
+}
+
+fn root_stamp(root: &Path) -> u64 {
+    let mut max_mtime = 0u64;
+    let mut count = 0u64;
+    dir_tree_stamp(root, 3, &mut max_mtime, &mut count);
+    max_mtime ^ count.rotate_left(17)
+}
+
+fn roots_stamp(roots: &[PathBuf]) -> u64 {
+    let mut acc = 0u64;
+    for (i, r) in roots.iter().enumerate() {
+        acc ^= root_stamp(r).rotate_left(((i * 7) % 64) as u32);
+    }
+    acc
+}
+
+/// Map of icon names to file paths under a root, rebuilt automatically when
+/// the root directory changes (e.g. a new app or icon package is installed).
 fn icon_map_under(root: &Path) -> std::sync::Arc<std::collections::HashMap<String, PathBuf>> {
+    type CachedMap = (u64, std::sync::Arc<std::collections::HashMap<String, PathBuf>>);
     static INDEX: std::sync::OnceLock<
-        std::sync::Mutex<
-            std::collections::HashMap<
-                PathBuf,
-                std::sync::Arc<std::collections::HashMap<String, PathBuf>>,
-            >,
-        >,
+        std::sync::Mutex<std::collections::HashMap<PathBuf, CachedMap>>,
     > = std::sync::OnceLock::new();
+    let stamp = root_stamp(root);
     let index = INDEX.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     if let Ok(guard) = index.lock() {
-        if let Some(hit) = guard.get(root) {
-            return std::sync::Arc::clone(hit);
+        if let Some((cached_stamp, hit)) = guard.get(root) {
+            if *cached_stamp == stamp {
+                return std::sync::Arc::clone(hit);
+            }
         }
     }
     let mut map = std::collections::HashMap::new();
     collect_icon_map(root, 4, &mut map);
     let map = std::sync::Arc::new(map);
     if let Ok(mut guard) = index.lock() {
-        guard.insert(root.to_path_buf(), std::sync::Arc::clone(&map));
+        guard.insert(root.to_path_buf(), (stamp, std::sync::Arc::clone(&map)));
     }
     map
 }
@@ -369,6 +432,242 @@ fn collect_icon_map(
     }
 }
 
+/// Look up an already-cached icon file for `class`, honoring any supported
+/// image extension (`.png`, `.svg`, `.svgz`, `.xpm`).
+fn find_cached_icon(class: &str) -> Option<PathBuf> {
+    let raw = class.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let cache_dir = icon_cache_dir();
+    let sanitized = icon_cache_path(raw);
+    let base_stem = sanitized.file_stem()?.to_string_lossy().to_string();
+    let mut stems = vec![base_stem.clone()];
+    if let Some(stripped) = base_stem.strip_suffix(".exe") {
+        if !stripped.is_empty() {
+            stems.push(stripped.to_string());
+        }
+    } else {
+        stems.push(format!("{base_stem}.exe"));
+    }
+    for stem in stems {
+        for ext in ICON_EXTENSIONS {
+            let p = cache_dir.join(format!("{stem}.{ext}"));
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+/// Durably copy an icon (e.g. from an ephemeral `/tmp/.mount_*` AppImage) into
+/// `icon_cache_dir()`, preserving its file extension. Written atomically via a
+/// sibling temp file so a crash can never leave a corrupt cache entry.
+pub fn cache_icon_file(class: &str, source: &Path) -> Option<PathBuf> {
+    if !source.is_file() {
+        return None;
+    }
+    let ext = source
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .filter(|e| ICON_EXTENSIONS.contains(&e.as_str()))
+        .unwrap_or_else(|| "png".to_string());
+    let base = icon_cache_path(class);
+    let dest = base.with_extension(&ext);
+    if dest.is_file() {
+        return Some(dest);
+    }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).ok()?;
+    }
+    let tmp = dest.with_extension(format!("{ext}.tmp"));
+    fs::copy(source, &tmp).ok()?;
+    fs::rename(&tmp, &dest).ok()?;
+    Some(dest)
+}
+
+/// Walk up from an executable path (e.g. `/proc/<pid>/exe`) to its mounted
+/// AppImage / AppDir root, if it lives inside one.
+pub fn appdir_root_from_exe(exe_path: &Path) -> Option<PathBuf> {
+    let mut cur = exe_path.parent()?;
+    loop {
+        let name = cur
+            .file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default();
+        if name.starts_with(".mount_") || is_appdir(cur) {
+            return Some(cur.to_path_buf());
+        }
+        cur = cur.parent()?;
+    }
+}
+
+fn is_appdir(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    if dir.join("AppRun").is_file() {
+        return true;
+    }
+    if let Ok(entries) = fs::read_dir(dir) {
+        return entries
+            .flatten()
+            .any(|e| e.path().extension().and_then(|x| x.to_str()) == Some("desktop"));
+    }
+    false
+}
+
+/// Readable mounted AppImage directories under `/tmp/.mount_*`.
+pub fn mounted_appdir_roots() -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir("/tmp") else {
+        return Vec::new();
+    };
+    let mut roots = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().starts_with(".mount_") {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() && fs::read_dir(&path).is_ok() {
+            roots.push(path);
+        }
+    }
+    roots
+}
+
+/// Locate the icon file shipped inside an AppDir following standard AppImage /
+/// freedesktop layout (`usr/share/icons`, `usr/share/pixmaps`, root icon, `.DirIcon`).
+fn find_icon_in_appdir(appdir: &Path, candidates: &[&str]) -> Option<PathBuf> {
+    let icon_roots = [
+        appdir.join("usr/share/icons"),
+        appdir.join("usr/share/pixmaps"),
+    ];
+    for candidate in candidates {
+        let c = candidate.trim();
+        if c.is_empty() {
+            continue;
+        }
+        if let Some(p) = find_theme_icon_in(&icon_roots, c) {
+            return Some(p);
+        }
+        let lower = c.to_ascii_lowercase();
+        for ext in ICON_EXTENSIONS {
+            for name in [c, lower.as_str()] {
+                let p = appdir.join(format!("{name}.{ext}"));
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    let dir_icon = appdir.join(".DirIcon");
+    if dir_icon.is_file() {
+        return Some(dir_icon);
+    }
+    None
+}
+
+/// Read all top-level `*.desktop` files from an AppDir using the shared parser.
+fn read_appdir_desktop_entries(appdir: &Path) -> Vec<DesktopApp> {
+    let Ok(entries) = fs::read_dir(appdir) else {
+        return Vec::new();
+    };
+    let mut apps = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("desktop") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Some(app) = parse_desktop_entry(&content, stem) {
+            apps.push(app);
+        }
+    }
+    apps
+}
+
+/// Resolve an unregistered AppImage / AppDir's desktop identity and cache its
+/// icon durably.
+///
+/// When `trust_root` is `true` (because the root came directly from the window's
+/// own `/proc/<pid>/exe`), the single `.desktop` entry inside that bundle is
+/// accepted even if `StartupWMClass` differs from the class KWin reported. When
+/// `trust_root` is `false` (scanning `/tmp/.mount_*`), an exact match against
+/// `StartupWMClass`, desktop id, alias, or `Exec=` binary is required so one
+/// AppImage never steals another app's icon.
+pub fn resolve_appdir_identity_from_roots(
+    roots: &[PathBuf],
+    cls: &str,
+    app: &str,
+    trust_root: bool,
+) -> Option<(Option<DesktopApp>, PathBuf)> {
+    let cache_key = if !app.trim().is_empty() { app } else { cls };
+    for root in roots {
+        let entries = read_appdir_desktop_entries(root);
+        let matched = if !entries.is_empty() {
+            let idx = AppIdentityIndex::from_entries(entries.clone());
+            idx.resolve(cls, app).cloned().or_else(|| {
+                if trust_root && entries.len() == 1 {
+                    Some(entries[0].clone())
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
+
+        if matched.is_none() && !trust_root {
+            continue;
+        }
+
+        let mut candidates: Vec<&str> = Vec::new();
+        if let Some(ref entry) = matched {
+            candidates.push(&entry.icon);
+            candidates.push(&entry.desktop_id);
+        }
+        candidates.push(app);
+        candidates.push(cls);
+
+        if let Some(icon_src) = find_icon_in_appdir(root, &candidates) {
+            let cached = cache_icon_file(cache_key, &icon_src).unwrap_or(icon_src);
+            return Some((matched, cached));
+        }
+    }
+    None
+}
+
+/// Resolve identity and durable cached icon from the window's own AppImage /
+/// AppDir (via `/proc/<pid>/exe` first, then mounted `/tmp/.mount_*` roots).
+pub fn resolve_appdir_identity(
+    cls: &str,
+    app: &str,
+    pid: Option<u32>,
+) -> Option<(Option<DesktopApp>, PathBuf)> {
+    if let Some(p) = pid.filter(|&v| v > 0) {
+        let exe_link = PathBuf::from(format!("/proc/{p}/exe"));
+        if let Ok(exe_path) = fs::read_link(&exe_link) {
+            if let Some(root) = appdir_root_from_exe(&exe_path) {
+                if let Some(found) = resolve_appdir_identity_from_roots(&[root], cls, app, true) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    let mounted = mounted_appdir_roots();
+    if !mounted.is_empty() {
+        return resolve_appdir_identity_from_roots(&mounted, cls, app, false);
+    }
+    None
+}
+
 /// Find an existing icon file for `name` on disk.
 /// Searches window-icons cache, bundled assets, loose user icons, pixmaps, and theme roots.
 pub fn find_icon_path(name: &str) -> Option<PathBuf> {
@@ -386,18 +685,8 @@ pub fn find_icon_path(name: &str) -> Option<PathBuf> {
     let safe_stem = clean.to_ascii_lowercase();
 
     // 1. Check window-icons cache directly
-    let cache_dir = icon_cache_dir();
-    for suffix in ["", ".exe"] {
-        let p = cache_dir.join(format!("{safe_stem}{suffix}.png"));
-        if p.is_file() {
-            return Some(p);
-        }
-    }
-    if let Some(stripped) = safe_stem.strip_suffix(".exe") {
-        let p = cache_dir.join(format!("{stripped}.png"));
-        if p.is_file() {
-            return Some(p);
-        }
+    if let Some(p) = find_cached_icon(clean) {
+        return Some(p);
     }
 
     // 2. Check bundled Astral Plasma icons: theme/assets/icons/<name>.svg
@@ -461,24 +750,10 @@ pub fn resolve_window_icon(class: &str, resolved_icon: &str) -> Option<PathBuf> 
         }
     }
 
-    // 2. Check window-icons cache directly (e.g. cloudmusic.exe.png)
-    let cache_dir = icon_cache_dir();
+    // 2. Check window-icons cache directly (e.g. cloudmusic.exe.png, orca-ide.png)
     for candidate in [class, resolved_icon] {
-        let c = candidate.trim().to_ascii_lowercase();
-        if c.is_empty() {
-            continue;
-        }
-        for ext in [".png", ".exe.png"] {
-            let p = cache_dir.join(format!("{c}{ext}"));
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-        if let Some(stripped) = c.strip_suffix(".exe") {
-            let p = cache_dir.join(format!("{stripped}.png"));
-            if p.is_file() {
-                return Some(p);
-            }
+        if let Some(p) = find_cached_icon(candidate) {
+            return Some(p);
         }
     }
 
@@ -491,6 +766,11 @@ pub fn resolve_window_icon(class: &str, resolved_icon: &str) -> Option<PathBuf> 
 
     // 4. Find icon file on disk for resolved_icon or class
     if let Some(path) = find_icon_path(resolved_icon).or_else(|| find_icon_path(class)) {
+        return Some(path);
+    }
+
+    // 5. Fallback for unregistered Wayland AppImages / mounted bundles
+    if let Some((_, path)) = resolve_appdir_identity(class, resolved_icon, None) {
         return Some(path);
     }
 
