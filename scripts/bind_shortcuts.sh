@@ -44,8 +44,9 @@ case "$MODE" in
         echo "[*] Setting Astral Plasma Launcher shortcut to: Meta key (Super key alone)"
         LAUNCHER_KEY="Meta"
         OVERVIEW_KEY="Meta+W"
-        # The launcher claims Meta, so plasmashell releases its binding entirely
-        PLASMA_LAUNCHER_BIND="none,none,Activate Application Launcher"
+        # The launcher claims Meta, so plasmashell releases its active binding
+        # while preserving the Plasma default slot (Meta<TAB>Alt+F1).
+        PLASMA_LAUNCHER_BIND=$'none,Meta\tAlt+F1,Activate Application Launcher'
         ;;
     "alt-space")
         echo "[*] Setting Astral Plasma Launcher shortcut to: Alt+Space"
@@ -110,8 +111,11 @@ kwriteconfig6 --file kglobalshortcutsrc --group "kwin" --key "AstralOverview" "$
 kwriteconfig6 --file kglobalshortcutsrc --group "kwin" --key "AstralDashboard" "Meta+D,none,Astral Plasma: Toggle Dashboard"
 kwriteconfig6 --file kglobalshortcutsrc --group "kwin" --key "AstralSettings" "Meta+\\,,none,Astral Plasma: Toggle Settings"
 
-# Ensure plasmashell does not claim or steal bare Meta
-PLASMA_LAUNCHER_BIND="${PLASMA_LAUNCHER_BIND:-Alt+F1,none,Activate Application Launcher}"
+# Ensure plasmashell does not claim or steal bare Meta while active,
+# preserving its Plasma default slot (Meta<TAB>Alt+F1) for restore.
+if [ -z "${PLASMA_LAUNCHER_BIND:-}" ]; then
+    PLASMA_LAUNCHER_BIND=$'Alt+F1,Meta\tAlt+F1,Activate Application Launcher'
+fi
 kwriteconfig6 --file kglobalshortcutsrc --group "plasmashell" --key "activate application launcher" "$PLASMA_LAUNCHER_BIND"
 
 # Clear .desktop services so KWin action has single conflict-free ownership

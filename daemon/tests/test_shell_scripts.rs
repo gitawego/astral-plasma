@@ -394,6 +394,19 @@ fn the_fallback_restore_rearms_the_recorded_live_keys() {
         script.contains("data.get('displaced_actions'"),
         "displaced actions must be re-armed too"
     );
+    assert!(
+        script.contains("restored_entry_value")
+            && script.contains("restored_entry_keys")
+            && script.contains("16777250"),
+        "the fallback restore must also heal a poisoned Plasma launcher missing bare Meta"
+    );
+
+    let bind = read("scripts/bind_shortcuts.sh");
+    assert!(
+        bind.contains("Alt+F1,Meta\\tAlt+F1,Activate Application Launcher")
+            && bind.contains("none,Meta\\tAlt+F1,Activate Application Launcher"),
+        "bind_shortcuts.sh must preserve Plasma's default Meta\\tAlt+F1 slot"
+    );
 }
 
 #[test]

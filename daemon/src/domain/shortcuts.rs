@@ -61,6 +61,80 @@ pub struct AstralShortcutSessionBackup {
 pub const LAUNCHER_BINDING_LABEL: &str = "Astral Plasma: Toggle Launcher";
 /// Display label for the overview action, same contract as the launcher's.
 pub const OVERVIEW_BINDING_LABEL: &str = "Astral Plasma: Active Apps Overview";
+/// `Qt::Key_Meta` (bare Win/Super key) as stored by KGlobalAccel.
+pub const QT_KEY_META: i32 = 16777250;
+/// `Qt::AltModifier | Qt::Key_F1` as stored by KGlobalAccel.
+pub const QT_KEY_ALT_F1: i32 = 150994992;
+
+fn is_plasma_launcher(group: &str, key: &str) -> bool {
+    group == "plasmashell" && key == "activate application launcher"
+}
+
+fn binding_has_meta(binding: &str) -> bool {
+    binding
+        .replace("\\t", "\t")
+        .split('\t')
+        .any(|part| part.trim().eq_ignore_ascii_case("Meta"))
+}
+
+/// The `kglobalshortcutsrc` value to write when releasing a snapshotted entry.
+///
+/// In KDE Plasma 6.1+, `[ModifierOnlyShortcuts]` is gone and the bare Win/Meta
+/// key belongs solely to `plasmashell/activate application launcher` (whose
+/// default is `Meta\tAlt+F1`). Earlier Astral sessions ran
+/// `setForeignShortcut(..., [Alt+F1])`, which stripped `Meta` from the active
+/// field and left `Alt+F1,Meta\tAlt+F1,Activate Application Launcher` on disk;
+/// later snapshots faithfully recorded that poisoned value and left the Win
+/// key dead after exit. When restoring that exact poisoned shape (active is
+/// `Alt+F1` only while default includes `Meta`), reinstate the default active
+/// binding. Explicit `none` disables and custom bindings are left untouched.
+pub fn restored_entry_value(group: &str, key: &str, previous_value: &str) -> String {
+    if !is_plasma_launcher(group, key) {
+        return previous_value.to_string();
+    }
+    let normalized = previous_value.replace("\\t", "\t");
+    let mut parts = normalized.splitn(3, ',');
+    let active = parts.next().unwrap_or("").trim();
+    let default = parts.next().unwrap_or("").trim();
+    let label = parts.next();
+    if active.eq_ignore_ascii_case("Alt+F1") && binding_has_meta(default) {
+        let escaped_default = default.replace('\t', "\\t");
+        match label {
+            Some(l) => format!("{escaped_default},{escaped_default},{l}"),
+            None => format!("{escaped_default},{escaped_default}"),
+        }
+    } else {
+        previous_value.to_string()
+    }
+}
+
+/// Live KGlobalAccel key codes to re-arm when releasing a snapshotted entry.
+///
+/// Mirrors [`restored_entry_value`]: when handing back a Plasma launcher entry
+/// whose restored active field includes `Meta`, ensure `QT_KEY_META` is in the
+/// replayed key list so the Win key works immediately without a re-login.
+pub fn restored_entry_keys(
+    group: &str,
+    key: &str,
+    previous_value: Option<&str>,
+    recorded_keys: &[i32],
+) -> Vec<i32> {
+    let mut keys = recorded_keys.to_vec();
+    if !is_plasma_launcher(group, key) {
+        return keys;
+    }
+    if let Some(prev) = previous_value {
+        let healed = restored_entry_value(group, key, prev);
+        let active = healed.split(',').next().unwrap_or("");
+        if binding_has_meta(active) && !keys.contains(&QT_KEY_META) {
+            if !keys.contains(&QT_KEY_ALT_F1) && active.to_ascii_lowercase().contains("alt+f1") {
+                keys.push(QT_KEY_ALT_F1);
+            }
+            keys.push(QT_KEY_META);
+        }
+    }
+    keys
+}
 
 /// The `kglobalshortcutsrc` value the launcher action takes in a given mode.
 ///
@@ -261,5 +335,86 @@ mod tests {
             Some(launcher.as_str()),
             true
         ));
+    }
+
+    #[test]
+    fn poisoned_plasma_launcher_reclaims_bare_meta() {
+        let poisoned = "Alt+F1,Meta\\tAlt+F1,Activate Application Launcher";
+        assert_eq!(
+            restored_entry_value("plasmashell", "activate application launcher", poisoned),
+            "Meta\\tAlt+F1,Meta\\tAlt+F1,Activate Application Launcher"
+        );
+        assert_eq!(
+            restored_entry_keys(
+                "plasmashell",
+                "activate application launcher",
+                Some(poisoned),
+                &[QT_KEY_ALT_F1]
+            ),
+            vec![QT_KEY_ALT_F1, QT_KEY_META]
+        );
+    }
+
+    #[test]
+    fn healthy_custom_or_disabled_bindings_are_preserved() {
+        let healthy = "Meta\\tAlt+F1,Meta\\tAlt+F1,Activate Application Launcher";
+        assert_eq!(
+            restored_entry_value("plasmashell", "activate application launcher", healthy),
+            healthy
+        );
+        assert_eq!(
+            restored_entry_keys(
+                "plasmashell",
+                "activate application launcher",
+                Some(healthy),
+                &[QT_KEY_META, QT_KEY_ALT_F1]
+            ),
+            vec![QT_KEY_META, QT_KEY_ALT_F1]
+        );
+        // Legacy journal without captured codes still restores Meta + Alt+F1 when active contains Meta.
+        assert_eq!(
+            restored_entry_keys(
+                "plasmashell",
+                "activate application launcher",
+                Some(healthy),
+                &[]
+            ),
+            vec![QT_KEY_ALT_F1, QT_KEY_META]
+        );
+        // Explicit user disable or custom binding stays untouched.
+        let disabled = "none,Meta\\tAlt+F1,Activate Application Launcher";
+        assert_eq!(
+            restored_entry_value("plasmashell", "activate application launcher", disabled),
+            disabled
+        );
+        assert!(restored_entry_keys(
+            "plasmashell",
+            "activate application launcher",
+            Some(disabled),
+            &[]
+        )
+        .is_empty());
+
+        let custom = "Ctrl+Esc,Meta\\tAlt+F1,Activate Application Launcher";
+        assert_eq!(
+            restored_entry_value("plasmashell", "activate application launcher", custom),
+            custom
+        );
+        assert_eq!(
+            restored_entry_keys(
+                "plasmashell",
+                "activate application launcher",
+                Some(custom),
+                &[12345]
+            ),
+            vec![12345]
+        );
+        // Non-launcher actions stay untouched.
+        let other = "Alt+F1,Meta\\tAlt+F1,Something Else";
+        assert_eq!(restored_entry_value("kwin", "Overview", other), other);
+        assert_eq!(
+            restored_entry_keys("kwin", "Overview", Some(other), &[QT_KEY_ALT_F1]),
+            vec![QT_KEY_ALT_F1]
+        );
     }
 }

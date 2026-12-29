@@ -266,11 +266,17 @@ pub fn rearm_snippet(backup: &AstralShortcutSessionBackup) -> String {
     };
 
     for entry in &backup.affected_entries {
-        push(
+        let keys = crate::domain::shortcuts::restored_entry_keys(
             &entry.group,
             &entry.key,
             entry.previous_value.as_deref(),
             &entry.keys,
+        );
+        push(
+            &entry.group,
+            &entry.key,
+            entry.previous_value.as_deref(),
+            &keys,
         );
     }
     for displaced in &backup.displaced_actions {
@@ -599,7 +605,12 @@ impl ShortcutControlPort for KWinShortcutsAdapter {
             for entry in &backup.affected_entries {
                 match &entry.previous_value {
                     Some(val) => {
-                        ini.set(&entry.group, &entry.key, val);
+                        let restored = crate::domain::shortcuts::restored_entry_value(
+                            &entry.group,
+                            &entry.key,
+                            val,
+                        );
+                        ini.set(&entry.group, &entry.key, &restored);
                     }
                     None => {
                         ini.remove(&entry.group, &entry.key);

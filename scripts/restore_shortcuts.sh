@@ -35,6 +35,31 @@ import os
 import subprocess
 
 backup_file = os.path.expanduser("~/.local/share/astral-plasma/shortcuts-backup/shortcuts_backup.json")
+def has_bare_meta(binding):
+    return any(part.strip().lower() == "meta" for part in str(binding or "").replace("\\t", "\t").split("\t"))
+
+def restored_entry_value(grp, key, prev):
+    if grp == "plasmashell" and key == "activate application launcher" and prev is not None:
+        normalized = prev.replace("\\t", "\t")
+        parts = normalized.split(",", 2)
+        active = parts[0].strip() if len(parts) > 0 else ""
+        default = parts[1].strip() if len(parts) > 1 else ""
+        if active.lower() == "alt+f1" and has_bare_meta(default):
+            # Pass a literal tab so kwriteconfig6 serializes it as `\t`, not `\\t`.
+            return f"{default},{default},{parts[2]}" if len(parts) > 2 else f"{default},{default}"
+    return prev
+
+def restored_entry_keys(grp, key, prev, codes):
+    out = [int(c) for c in (codes or [])]
+    if grp == "plasmashell" and key == "activate application launcher" and prev is not None:
+        healed = restored_entry_value(grp, key, prev)
+        active = healed.split(",", 1)[0]
+        if has_bare_meta(active) and 16777250 not in out:
+            if 150994992 not in out and "alt+f1" in active.lower():
+                out.append(150994992)
+            out.append(16777250)
+    return out
+
 if not os.path.exists(backup_file):
     print("[*] No active shortcuts backup file found. Ensuring Astral shortcuts are deactivated.")
     # Safe cleanup even if no backup file exists
@@ -56,8 +81,10 @@ else:
                     # Key was absent before the session: remove it
                     subprocess.run(["kwriteconfig6", "--file", "kglobalshortcutsrc", "--group", grp, "--key", key, "--delete"], check=False)
                 else:
-                    # Key existed before: restore its exact previous value
-                    subprocess.run(["kwriteconfig6", "--file", "kglobalshortcutsrc", "--group", grp, "--key", key, prev], check=False)
+                    # Key existed before: restore its exact previous value (healing
+                    # a poisoned Plasma launcher that lost bare Meta to Alt+F1)
+                    restored = restored_entry_value(grp, key, prev)
+                    subprocess.run(["kwriteconfig6", "--file", "kglobalshortcutsrc", "--group", grp, "--key", key, restored], check=False)
 
         # 2. Restore displaced shortcuts if other actions had them
         for disp in data.get("displaced_actions", []):
@@ -119,16 +146,19 @@ try:
         fields = str(value or '').split(',')
         return fields[2].strip() if len(fields) > 2 and fields[2].strip() else None
 
-    def rearm(entries, value_of):
+    def rearm(entries, value_of, heal_launcher=False):
         for entry in entries:
             group, key = entry.get('group'), entry.get('key')
+            prev = value_of(entry)
             codes = entry.get('keys') or []
-            label = action_label(value_of(entry))
+            if heal_launcher:
+                codes = restored_entry_keys(group, key, prev, codes)
+            label = action_label(prev)
             if not (group and key and codes and label):
                 continue
             accel.setForeignShortcut([group, key, group, label], [dbus.Int32(int(code)) for code in codes])
 
-    rearm(data.get('affected_entries', []), lambda e: e.get('previous_value'))
+    rearm(data.get('affected_entries', []), lambda e: e.get('previous_value'), heal_launcher=True)
     displaced = list(data.get('displaced_actions', []))
     if data.get('displaced_action'):
         displaced.append(data['displaced_action'])

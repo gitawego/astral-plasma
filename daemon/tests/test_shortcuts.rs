@@ -329,3 +329,96 @@ fn restore_replays_the_live_keys() {
         "the snapshot must capture the live keys before the session claims them"
     );
 }
+
+/// Regression: in KDE Plasma 6.1+, `[ModifierOnlyShortcuts]` is gone and the
+/// bare Win/Meta key belongs solely to `plasmashell/activate application launcher`
+/// (`default = Meta\tAlt+F1`). Previous Astral sessions stripped `Meta` down to
+/// `Alt+F1` only, so later snapshots recorded `Alt+F1,Meta\tAlt+F1,...` with
+/// `keys: [150994992]`. Restoring that value left the Win key dead after exit.
+#[test]
+fn restore_hands_bare_meta_back_to_poisoned_plasma_launcher() {
+    use astral_plasma::domain::ports::ShortcutControlPort;
+    use astral_plasma::infrastructure::kwin_shortcuts::{
+        rearm_snippet, KdeIniFile, KWinShortcutsAdapter,
+    };
+
+    let root = std::env::temp_dir().join(format!("astral_meta_restore_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let config_dir = root.join("config");
+    let backup_dir = root.join("backup");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::create_dir_all(&backup_dir).unwrap();
+
+    std::fs::write(
+        config_dir.join("kglobalshortcutsrc"),
+        "[kwin]\nAstralOverview=Meta\\tMeta+W,none,Astral Plasma: Active Apps Overview\n\n\
+         [plasmashell]\nactivate application launcher=Alt+F1,Meta\\tAlt+F1,Activate Application Launcher\n",
+    )
+    .unwrap();
+    std::fs::write(
+        config_dir.join("kwinrc"),
+        "[Plugins]\nastral-plasma-shortcutsEnabled=true\n",
+    )
+    .unwrap();
+
+    let backup = AstralShortcutSessionBackup {
+        timestamp: 1,
+        affected_entries: vec![
+            GranularShortcutSnapshot {
+                group: "kwin".to_string(),
+                key: "AstralOverview".to_string(),
+                previous_value: Some("none,none,Astral Plasma: Active Apps Overview".to_string()),
+                keys: Vec::new(),
+            },
+            GranularShortcutSnapshot {
+                group: "plasmashell".to_string(),
+                key: "activate application launcher".to_string(),
+                previous_value: Some(
+                    "Alt+F1,Meta\\tAlt+F1,Activate Application Launcher".to_string(),
+                ),
+                keys: vec![150994992],
+            },
+        ],
+        previous_kwin_plugin_enabled: false,
+        displaced_action: None,
+        displaced_actions: Vec::new(),
+        mode: Some("meta-space".to_string()),
+        boot_id: None,
+    };
+
+    // 1. Live replay must re-arm both Alt+F1 (150994992) and bare Meta (16777250).
+    let snippet = rearm_snippet(&backup);
+    assert!(
+        snippet.contains("16777250") && snippet.contains("150994992"),
+        "poisoned Plasma launcher must re-arm both Alt+F1 and bare Meta:\n{snippet}"
+    );
+
+    // 2. Restored config file must reinstate Meta\tAlt+F1 in the active field.
+    std::fs::write(
+        backup_dir.join("shortcuts_backup.json"),
+        serde_json::to_string_pretty(&backup).unwrap(),
+    )
+    .unwrap();
+
+    std::env::set_var("ASTRAL_PLASMA_TEST_MODE", "1");
+    std::env::set_var("XDG_CONFIG_HOME", &config_dir);
+    std::env::set_var("ASTRAL_PLASMA_SHORTCUTS_BACKUP_DIR", &backup_dir);
+
+    let adapter = KWinShortcutsAdapter::new();
+    let restored = adapter.restore_relevant_shortcuts().unwrap();
+    assert!(restored);
+
+    let content = std::fs::read_to_string(config_dir.join("kglobalshortcutsrc")).unwrap();
+    let ini = KdeIniFile::parse(&content);
+    assert_eq!(
+        ini.get("plasmashell", "activate application launcher")
+            .as_deref(),
+        Some("Meta\\tAlt+F1,Meta\\tAlt+F1,Activate Application Launcher"),
+        "active field must include bare Meta again"
+    );
+
+    std::env::remove_var("ASTRAL_PLASMA_SHORTCUTS_BACKUP_DIR");
+    std::env::remove_var("XDG_CONFIG_HOME");
+    std::env::remove_var("ASTRAL_PLASMA_TEST_MODE");
+    let _ = std::fs::remove_dir_all(&root);
+}
