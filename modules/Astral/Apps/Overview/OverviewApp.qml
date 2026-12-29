@@ -89,18 +89,27 @@ PanelWindow {
 
     // Entrance/exit progress. The window stays mapped while the close
     // animation still has frames (CentralDropdown's proven pattern).
-    // Snappy 280ms entrance / 220ms exit with custom smooth decel curve
-    // ensures instant responsiveness without animation lag at 240Hz.
+    // Uses canonical 6-float Theme bezier splines and effect durations so Qt
+    // Quick executes real deceleration instead of falling back to linear.
     property real offsetProgress: openRequested ? 1.0 : 0.0
     Behavior on offsetProgress {
         NumberAnimation {
-            duration: root.openRequested ? 280 : 220
+            duration: root.openRequested
+                ? (theme.animExpressiveDefaultEffects !== undefined ? theme.animExpressiveDefaultEffects : 200)
+                : (theme.animExpressiveFastEffects !== undefined ? theme.animExpressiveFastEffects : 150)
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0]
+            easing.bezierCurve: root.openRequested
+                ? (theme.curveEmphasizedDecel || [0.05, 0.70, 0.10, 1.0, 1.0, 1.0])
+                : (theme.curveExpressiveFastEffects || [0.31, 0.94, 0.34, 1.0, 1.0, 1.0])
         }
     }
 
     visible: offsetProgress > 0.001
+    onVisibleChanged: {
+        if (!visible && !openRequested) {
+            root.queryText = "";
+        }
+    }
 
     anchors {
         top: true
@@ -480,7 +489,6 @@ PanelWindow {
                     focusRestoreProc.running = true;
                 }
                 root.pickedWindowId = "";
-                root.queryText = "";
             }
         }
     }
@@ -754,25 +762,28 @@ PanelWindow {
         { gap: root.gridGap })
     readonly property bool gridOverflow: root.grid.gridH > root.availH
 
-    // macOS Exposé dispersal entrance: board glides vertically and springs into place
+    // macOS Exposé dispersal entrance: board glides vertically and settles cleanly.
+    // Search-mode crossfade lives on its own property so show/hide offsetProgress
+    // drives opacity directly with zero competing Behavior lag, and no offscreen
+    // FBO layer sits on the animated transform container (docs/LESSONS.md §34).
     Item {
         id: content
         anchors.fill: parent
+        property real gridModeOpacity: root.searchQuery.length === 0 ? 1.0 : 0.0
+        Behavior on gridModeOpacity {
+            NumberAnimation {
+                duration: theme.animExpressiveFastEffects !== undefined ? theme.animExpressiveFastEffects : 150
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: theme.curveExpressiveFastEffects || [0.31, 0.94, 0.34, 1.0, 1.0, 1.0]
+            }
+        }
         visible: root.searchQuery.length === 0
-        opacity: (root.searchQuery.length === 0 ? 1.0 : 0.0) * root.offsetProgress
-        scale: 0.94 + 0.06 * root.offsetProgress
+        opacity: gridModeOpacity * root.offsetProgress
+        scale: 0.95 + 0.05 * root.offsetProgress
         transform: Translate {
-            y: (1.0 - root.offsetProgress) * 20
+            y: (1.0 - root.offsetProgress) * 18
         }
         transformOrigin: Item.Center
-
-        // Hardware-accelerated GPU layer caching during entrance/exit transitions:
-        // Caches the complex grid and all card geometries into an offscreen texture FBO,
-        // transforming a single quad at 240Hz without re-tessellating 70+ items per vsync tick.
-        layer.enabled: root.offsetProgress > 0.001 && root.offsetProgress < 0.999
-        layer.smooth: true
-
-        Behavior on opacity { NumberAnimation { duration: theme.animExpressiveFastEffects } }
 
         SmoothGridView {
             id: gridV
@@ -1061,7 +1072,15 @@ PanelWindow {
         }
 
         height: Math.min(estimatedContentHeight, Math.min(root.height - searchCapsule.y - searchCapsule.height - 40, 560))
-        opacity: (root.searchQuery.length > 0 || root.isCommandMode) ? 1.0 : 0.0
+        property real searchModeOpacity: (root.searchQuery.length > 0 || root.isCommandMode) ? 1.0 : 0.0
+        Behavior on searchModeOpacity {
+            NumberAnimation {
+                duration: theme.animExpressiveFastEffects !== undefined ? theme.animExpressiveFastEffects : 150
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: theme.curveExpressiveFastEffects || [0.31, 0.94, 0.34, 1.0, 1.0, 1.0]
+            }
+        }
+        opacity: searchModeOpacity * root.offsetProgress
         scale: (root.searchQuery.length > 0 || root.isCommandMode) ? 1.0 : 0.96
         transform: Translate {
             y: (root.searchQuery.length > 0 || root.isCommandMode) ? 0 : 16
@@ -1081,7 +1100,6 @@ PanelWindow {
                 easing.bezierCurve: theme.curveExpressiveDefaultSpatial
             }
         }
-        Behavior on opacity { NumberAnimation { duration: theme.animExpressiveFastEffects } }
         Behavior on scale {
             NumberAnimation {
                 duration: theme.animExpressiveFastSpatial

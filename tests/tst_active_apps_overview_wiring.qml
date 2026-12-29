@@ -164,6 +164,32 @@ Item {
         assert(/"focus",\s*"restore"/.test(unified),
             "releasing keyboard focus must hand compositor activation back (focus restore)");
 
+        // ---- 12. Overview show/hide animation invariants -----------------------------
+        // 1) offsetProgress must use a valid 6-float Theme bezier spline and Theme
+        //    durations; the old 4-float [0.22, 1.0, 0.36, 1.0] silently fell back
+        //    to linear easing in Qt Quick.
+        const offsetBehavior = surface.match(/Behavior on offsetProgress\s*\{[\s\S]{0,600}?\}/);
+        assert(offsetBehavior !== null, "OverviewApp must define Behavior on offsetProgress");
+        assert(!/bezierCurve:\s*\[\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*\]/.test(surface),
+            "OverviewApp must not use an invalid 4-float easing.bezierCurve (Qt falls back to linear)");
+        assert(/theme\.curve(EmphasizedDecel|Expressive)/.test(offsetBehavior[0]),
+            "offsetProgress must use a canonical Theme bezier curve");
+        assert(/theme\.animExpressive/.test(offsetBehavior[0]),
+            "offsetProgress must use canonical Theme expressive durations");
+
+        // 2) content must not attach Behavior on opacity directly to an expression
+        //    multiplied by offsetProgress (restarts a 150ms animation every frame,
+        //    lagging behind the scrim and cutting off mid-fade on close).
+        const contentMatch = surface.match(/id:\s*content\b[\s\S]{0,900}SmoothGridView/);
+        assert(contentMatch !== null, "OverviewApp must declare the content container before SmoothGridView");
+        assert(!/Behavior on opacity/.test(contentMatch[0]),
+            "content must not attach Behavior on opacity to an offsetProgress-driven opacity");
+
+        // 3) Per docs/LESSONS.md §34, do not allocate a full-screen FBO layer on
+        //    the same item carrying animated scale/Translate/opacity.
+        assert(!/layer\.enabled\s*:/.test(contentMatch[0]),
+            "content must not enable an offscreen layer on the animated transform container");
+
         console.log("PASS: Active apps overview Meta wiring tests passed");
         Qt.exit(0);
     }
